@@ -1532,6 +1532,14 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
         }
         for button in buttons
     ]
+    button_currents_ma: dict[str, float] = {}
+    for button in buttons:
+        current = 0.0
+        if solved and button["pressed"]:
+            va = voltages.get(button["a"], 0.0)
+            vb = voltages.get(button["b"], 0.0)
+            current = abs(va - vb) / BUTTON_CLOSED_OHMS
+        button_currents_ma[button["part_id"]] = _ma(current)
 
     supply_current = 0.0
     d13_current = 0.0
@@ -1679,6 +1687,7 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
             "current_ma": _ma(supply_current),
             "d13_current_ma": _ma(d13_current),
         },
+        "button_currents_ma": button_currents_ma,
         "net_voltages": net_voltages,
         "probes": probes,
         "lesson": lesson,
