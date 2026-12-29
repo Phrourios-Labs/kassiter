@@ -163,16 +163,10 @@ export function PcbPanel() {
   );
 
   useEffect(() => {
-    if (!projectId || !serverOnline || isPreview) {
-      previewToken.current += 1;
-      clearPreviewUrl();
-      setPreview({ state: 'idle' });
-      return;
-    }
-    const controller = new AbortController();
-    loadPreview(projectId, controller.signal);
-    return () => controller.abort();
-  }, [projectId, serverOnline, isPreview, serverRevision, loadPreview, clearPreviewUrl]);
+    previewToken.current += 1;
+    clearPreviewUrl();
+    setPreview({ state: 'idle' });
+  }, [projectId, serverOnline, isPreview, serverRevision, clearPreviewUrl]);
 
   const routedNets = useMemo(() => {
     if (!spec) return [];
@@ -441,12 +435,16 @@ export function PcbPanel() {
           disabled={
             blocked || preview.state === 'loading' || busy !== null
           }
-          title={blockedMessage ?? 'Regenerate the PCB SVG preview'}
+          title={blockedMessage ?? 'Generate the PCB SVG preview'}
           onClick={() => {
             if (projectId) loadPreview(projectId);
           }}
         >
-          Refresh preview
+          {preview.state === 'loading'
+            ? 'Generating preview...'
+            : preview.state === 'idle'
+              ? 'Generate preview'
+              : 'Refresh preview'}
         </button>
       </div>
       {preview.state === 'loading' && (
