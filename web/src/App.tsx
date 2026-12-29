@@ -12,6 +12,7 @@ import { MobileDockTabs, type MobileDockTab } from './components/MobileDockTabs'
 import { PartsTray } from './components/PartsTray';
 import { PhotoPanel } from './components/PhotoPanel';
 import { ProjectList } from './components/ProjectList';
+import { SchematicPanel } from './components/SchematicPanel';
 import { CloseIcon } from './components/Icons';
 import { initInstallPrompt, promptInstall, subscribeInstallState } from './pwa';
 import { Bench } from './scene/Bench';
@@ -356,9 +357,12 @@ export default function App() {
           </div>
         </aside>
 
-        <aside className="dock dock-right" aria-label="Inspector, firmware and local agent">
+        <aside className="dock dock-right" aria-label="Inspector, schematic, firmware, diagnostics and local agent">
           <div className="dock-group" data-group="parts">
             <Inspector />
+          </div>
+          <div className="dock-group" data-group="guide">
+            <SchematicPanel />
           </div>
           <div className="dock-group" data-group="firmware">
             <FirmwarePanel />
