@@ -1,0 +1,55 @@
+# References and licences
+
+Checked 2026-12-28. Padstack takes behaviour and architecture lessons from these projects. It does not copy code or assets from any project without a permissive licence.
+
+## The projects behind the original brief
+
+| Project | Stars | Licence | What to learn | What not to do |
+|---|---|---|---|---|
+| `DhananiParita/Robotics-Lab` | 0 | none (all rights reserved) | The exact site in the reference screenshots: Next.js + React Three Fiber procedural boards, breadboard with a small nodal solver, Learn/Build/Wire flow, recorder. | Do not copy code, part models, layout or name. Facts only. |
+| `Albatany/VoltCraft` | 14 | MIT | Closest full browser workbench: 3D table, 146 parts, guided projects, code runner, English and Indonesian. Its README cites Robotics Lab as inspiration. | Keep attribution if any code is reused. Prefer writing our own and use it as a behaviour reference. |
+| `davidmonterocrespo24/velxio` | 4.7k | AGPLv3 plus commercial licence | Architecture: browser AVR and RP2040 with `avr8js`/`rp2040js`, server QEMU for ESP32 and STM32, compile/flash, serial, instruments, MCP server. | Do not fork or copy code unless Padstack is AGPL. The self-hosted build drops STM32, Pi Linux and branded boards. |
+| `SimonThuillier/simple-circuit-engine` | 11 | MIT | Three.js circuit editor and simulation library with a simple discrete graph model for teaching. | Its model is not physical; good for lessons, not for analog accuracy. |
+| `paliguid/BreadBoard` | 0 | none | React + three.js procedural part models with a nodal solver. | No licence; read ideas only. |
+| `ryyansafar/openbreadboard` | 2 | none | Browser 3D breadboard scaffold, early. | No licence. |
+| `RephilStudios/Breadboard-3D` | 0 | none | Single-page breadboard with a local Ollama circuit prompt. | No licence. |
+| `GeneralElectrician/interactive-circuit-simulator` | 0 | none | Three.js breadboard with modified nodal analysis and LED current lighting. | No licence. |
+| `ShafinRME/robosim-studio` | 1 | MIT | Early circuit lab with a broad roadmap. | Very early. |
+| `wokwi/wokwi-elements` | 278 | MIT | Web components for electronics part visuals. Wokwi simulator itself is closed. | 2D part visuals, not a 3D bench. |
+| `tscircuit/tscircuit` | 3.2k | MIT | Electronics as code with a 3D PCB viewer. | PCB-first, not breadboard-first. |
+
+Wokwi and Tinkercad Circuits are closed products. Fritzing is a desktop application with a 2D breadboard view. CircuitJS is GPL-2.0.
+
+## Libraries Padstack can build on
+
+| Component | Licence | Use |
+|---|---|---|
+| `wokwi/avr8js` | MIT | AVR emulation in a Web Worker |
+| `wokwi/rp2040js` | MIT | RP2040 emulation in a Web Worker |
+| `eecircuit-engine` | MIT | Optional later SPICE layer through ngspice compiled to WASM |
+| Three.js, React Three Fiber, drei, Zustand | MIT | 3D bench and UI state |
+| React, Vite, TypeScript | MIT / Apache-2.0 | PWA build and runtime |
+| Replicator (`T-Crypt/replicator`) | MIT | Enclosure modelling, print checks, STL/3MF, Cycles renders over MCP |
+| QEMU | GPL-2.0 (project licence) | ESP32 and other server-side emulation as a separate process |
+| KiCad CLI | GPL-3.0 | ERC, DRC, Gerber, Excellon, BOM and CPL as a separate process |
+
+## Local services the app calls
+
+These are lab services on the workstation, not third-party cloud endpoints:
+
+- llama-swap at `http://127.0.0.1:9090/v1` on workstation, with roles `fast`, `agent`, `coder`, `review` and `vision`.
+- Berth gateway on workstation for the dense Halocline vision model.
+- Kokoro TTS at `http://127.0.0.1:8880` (CPU service on workstation; another Kokoro endpoint exists on gpu-host).
+- `whisper-cli` with a local ggml model for speech to text. The binary is at `/usr/bin/whisper-cli` on workstation.
+
+All of these stay loopback or tailnet. No app traffic goes to an outside host.
+
+## Hardware tools to grow into
+
+- `hardware-lab/software/lab-mcp`: read-only tools first; gated writes with audit; plain refusal for dangerous calls.
+- `hardware-lab/docs/ai-integration.md`: policy and agent roles.
+- `hardware-lab/docs/software-stack.md`: workstation packages, including KiCad, PlatformIO, OpenOCD and esptool.
+
+## Name checks
+
+On 2026-12-28: `padstack` is free as a GitHub username, npm package name and PyPI project name. Unrelated repos using the word are minimal. Considered and set aside: `Batholith`, `Fiducial`, `Benthal` (sounds close to the existing `T-Crypt/bathyal` repo). Domains and trademarks were not checked.
