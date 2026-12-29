@@ -1,8 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from padstack_server.config import Settings
-from padstack_server.main import create_app
+from kassiter_server.config import Settings
+from kassiter_server.main import create_app
 
 NAME = "bench.example.ts.net"
 
@@ -60,5 +60,5 @@ def test_cross_site_subresource_is_refused_but_a_link_works(client):
 
 
 def test_allowed_hosts_come_from_the_environment(monkeypatch):
-    monkeypatch.setenv("PADSTACK_ALLOWED_HOSTS", f" {NAME} ,, other.example ")
+    monkeypatch.setenv("KASSITER_ALLOWED_HOSTS", f" {NAME} ,, other.example ")
     assert Settings.from_env().allowed_hosts == (NAME, "other.example")

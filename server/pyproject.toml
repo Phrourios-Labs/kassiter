@@ -3,9 +3,9 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "padstack-server"
+name = "kassiter-server"
 version = "0.2.0"
-description = "Local-first engineering lab server for Padstack."
+description = "Local-first engineering lab server for Kassiter."
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
 dependencies = [
@@ -23,10 +23,10 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["padstack_server*"]
+include = ["kassiter_server*"]
 
 [tool.setuptools.package-data]
-padstack_server = ["*.json"]
+kassiter_server = ["*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

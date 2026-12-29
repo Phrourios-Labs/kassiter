@@ -1,9 +1,9 @@
 """Refuse requests that another website could send to this local server.
 
-Padstack has no login. Binding loopback keeps other machines out, but not a web
+Kassiter has no login. Binding loopback keeps other machines out, but not a web
 page open in the user's own browser. Two checks close that:
 
-* Host must be loopback or a name in PADSTACK_ALLOWED_HOSTS. This stops DNS
+* Host must be loopback or a name in KASSITER_ALLOWED_HOSTS. This stops DNS
   rebinding, where a hostile name resolves to 127.0.0.1.
 * A browser request that carries an Origin from another site is refused.
 """
@@ -63,8 +63,8 @@ class OriginGuard:
             return JSONResponse(
                 {
                     "error": "host_not_allowed",
-                    "message": "Padstack does not answer to this host name. "
-                    "Add it to PADSTACK_ALLOWED_HOSTS.",
+                    "message": "Kassiter does not answer to this host name. "
+                    "Add it to KASSITER_ALLOWED_HOSTS.",
                 },
                 status_code=400,
             )
@@ -88,7 +88,7 @@ class OriginGuard:
         return JSONResponse(
             {
                 "error": "cross_origin_refused",
-                "message": "Padstack refuses requests from other sites.",
+                "message": "Kassiter refuses requests from other sites.",
             },
             status_code=403,
         )

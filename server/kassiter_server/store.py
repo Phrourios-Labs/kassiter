@@ -1,4 +1,4 @@
-"""Persistent project store for Padstack.
+"""Persistent project store for Kassiter.
 
 Projects live under ``data_dir/projects/<project_id>/`` with ``project.json``,
 ``assets/`` and ``chat.json``. Writes are atomic and guarded by a re-entrant
@@ -69,7 +69,7 @@ _SAFE_ASSET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 _UNO_BOARD = {
     "id": "uno-1",
     "template": "arduino-uno-r3",
-    "position": [-7.2, 0, 1.8],
+    "position": [-8.6, 0, 1.3],
     "rotation": [0, 0.28, 0],
 }
 
@@ -376,7 +376,7 @@ def _validate_annotation(mark: Any, index: int) -> dict[str, Any]:
 
 
 class ProjectStore:
-    """File-backed store for Padstack projects."""
+    """File-backed store for Kassiter projects."""
 
     def __init__(self, data_dir: Path) -> None:
         self.data_dir = Path(data_dir)

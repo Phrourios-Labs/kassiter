@@ -1,4 +1,4 @@
-"""Local speech services for Padstack: whisper.cpp STT and Kokoro TTS."""
+"""Local speech services for Kassiter: whisper.cpp STT and Kokoro TTS."""
 
 from __future__ import annotations
 
@@ -77,7 +77,7 @@ def transcribe_wav(settings: Settings, data: bytes) -> str:
     model = Path(settings.whisper_model).expanduser()
     if not model.is_file():
         raise VoiceUnavailable(
-            f"Whisper model not found at {model}. Set PADSTACK_WHISPER_MODEL."
+            f"Whisper model not found at {model}. Set KASSITER_WHISPER_MODEL."
         )
 
     tmp_path = ""

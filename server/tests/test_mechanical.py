@@ -9,10 +9,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from padstack_server import mechanical
-from padstack_server.api_mechanical import router as mechanical_router
-from padstack_server.api_projects import router as projects_router
-from padstack_server.store import (
+from kassiter_server import mechanical
+from kassiter_server.api_mechanical import router as mechanical_router
+from kassiter_server.api_projects import router as projects_router
+from kassiter_server.store import (
     ProjectConflict,
     ProjectStore,
     ProjectValidationError,
@@ -252,8 +252,8 @@ def test_generated_program_passes_real_replicator_tools() -> None:
 def test_replicator_helper_reports_unavailable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("PADSTACK_REPLICATOR_HOME", str(tmp_path / "missing"))
-    monkeypatch.delenv("PADSTACK_REPLICATOR_PYTHON", raising=False)
+    monkeypatch.setenv("KASSITER_REPLICATOR_HOME", str(tmp_path / "missing"))
+    monkeypatch.delenv("KASSITER_REPLICATOR_PYTHON", raising=False)
     result = mechanical.check_program_with_replicator(
         mechanical.build_enclosure(UNO_PROJECT)
     )
@@ -263,16 +263,16 @@ def test_replicator_helper_reports_unavailable(
     assert result["check"] is None
     assert result["print_report"] is None
 
-    monkeypatch.setenv("PADSTACK_REPLICATOR_HOME", str(tmp_path))
+    monkeypatch.setenv("KASSITER_REPLICATOR_HOME", str(tmp_path))
     (tmp_path / "tools").mkdir()
     (tmp_path / "tools" / "check.py").write_text("")
     (tmp_path / "tools" / "printcheck.py").write_text("")
-    monkeypatch.setenv("PADSTACK_REPLICATOR_PYTHON", str(tmp_path / "no-python"))
+    monkeypatch.setenv("KASSITER_REPLICATOR_PYTHON", str(tmp_path / "no-python"))
     result = mechanical.check_program_with_replicator(
         mechanical.build_enclosure(UNO_PROJECT)
     )
     assert result["available"] is False
-    assert "PADSTACK_REPLICATOR_PYTHON" in result["warning"]
+    assert "KASSITER_REPLICATOR_PYTHON" in result["warning"]
 
 
 # ---------------------------------------------------------------------------
@@ -838,7 +838,7 @@ def test_api_import_multipart_persists_and_detects_conflict(
     updated = body["project"]
     assert updated["revision"] == base_revision + 1
     record = updated["mechanical"]
-    assert record["format"] == "padstack-casing"
+    assert record["format"] == "kassiter-casing"
     assert record["version"] == 1
     assert record["package"] == package
     assert record["review"] == body["review"]

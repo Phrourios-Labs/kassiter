@@ -1,10 +1,10 @@
-# Padstack
+# Kassiter
 
-![Padstack desktop workbench with a wired Uno R3, breadboard, live schematic, firmware panel and lesson](docs/images/hero.webp)
+![Kassiter desktop workbench with a wired Uno R3, breadboard, live schematic, firmware panel and lesson](docs/images/hero.webp)
 
 <p align="center"><sub>Blink on Uno: a 924-byte sketch compiled with arduino-cli 1.6.1, running in avr8js at 16 MHz. D13 drives the bench, schematic and 12.96 mA LED.</sub></p>
 
-Padstack is a local-first electronics workshop in the browser. One project carries an idea from breadboard to circuit check, firmware, measurements, schematic, custom carrier PCB, printed enclosure and final build review. It runs on your machine or tailnet, with no cloud account.
+Kassiter is a local-first electronics workshop in the browser. One project carries an idea from breadboard to circuit check, firmware, measurements, schematic, custom carrier PCB, printed enclosure and final build review. It runs on your machine or tailnet, with no cloud account.
 
 Status: December 2026, v0.2.0. A [Phrourios Labs](https://labs.phrourios.com/) project.
 
@@ -17,7 +17,7 @@ Status: December 2026, v0.2.0. A [Phrourios Labs](https://labs.phrourios.com/) p
 - **Live schematic.** Generates an SVG schematic from the solved netlist with ANSI resistor, LED, pushbutton, supply and ground symbols, current labels and SVG download.
 - **Firmware.** Edit `main.ino`, compile on the server with `arduino-cli` for `arduino:avr:uno`, and run the returned Intel HEX in `avr8js` with Timer0/1/2. PB5 drives D13 on the bench; compiler errors show in the panel. A built-in Blink image works without the toolchain.
 - **Carrier PCB.** Builds an Uno R3 shield spec from the project parts, headers and nets. Exports a tscircuit TSX project, Gerbers, KiCad project, PCB and schematic SVG, Circuit JSON and readable netlist through a local `tsci` CLI. A true-scale fit check prints on Letter or A4 paper to compare with your real board.
-- **Casing and build review.** Generates a two-part Replicator BuildProgram with standoffs, M3 screw holes and port openings. Import a `padstack-casing/v1` package from Replicator to check fit, alignment, openings, component clearance and print report. Build review combines circuit, firmware compile, casing, print and export checks into one Ready, Review warnings or Not ready result.
+- **Casing and build review.** Generates a two-part Replicator BuildProgram with standoffs, M3 screw holes and port openings. Import a `kassiter-casing/v1` package from Replicator to check fit, alignment, openings, component clearance and print report. Build review combines circuit, firmware compile, casing, print and export checks into one Ready, Review warnings or Not ready result.
 - **Hardware probe.** Scans serial ports and compares live bench-probe readings with the saved project's expected voltages through a read-only JSON-lines protocol. The ESP32 sketch documents 3.3 V limits and divider requirements.
 - **Local agent, camera, voice and photos.** A bounded local tool loop reads the project, checks the circuit, highlights parts, proposes patches for Apply, requests camera frames and annotates photos. Push-to-talk uses `whisper-cli`; responses can speak through local Kokoro.
 - **Local-first PWA.** Phone layout keeps the bench above a tabbed dock sheet with 44px targets and 16px inputs. A WebGL failure shows a readable fallback. Archive download and import cover the project, chat, firmware and assets.
@@ -28,7 +28,7 @@ Status: December 2026, v0.2.0. A [Phrourios Labs](https://labs.phrourios.com/) p
 | --- | --- |
 | ![Imported casing that passes 11 fit checks, next to a Ready build review](docs/images/casing.webp) | ![Uno R3 shield layout at true scale with the printable fit check](docs/images/pcb.webp) |
 
-<p align="center"><img src="docs/images/mobile.webp" width="300" alt="Padstack phone layout with a fixed bench, tabbed dock sheet and lesson selector"></p>
+<p align="center"><img src="docs/images/mobile.webp" width="300" alt="Kassiter phone layout with a fixed bench, tabbed dock sheet and lesson selector"></p>
 
 ## Quick start
 
@@ -42,7 +42,7 @@ pip install -e "server[dev]"
 npm --prefix web install
 npm --prefix web run build
 
-python -m padstack_server
+python -m kassiter_server
 # open http://127.0.0.1:8768
 ```
 
@@ -56,26 +56,26 @@ arduino-cli core install arduino:avr
 npm install -g tscircuit
 ```
 
-The server finds `arduino-cli` and `tsci` on `PATH` or through `PADSTACK_ARDUINO_CLI` and `PADSTACK_TSCI_BIN`. Casing generation runs without Replicator installed. Set `PADSTACK_REPLICATOR_HOME` to use a local Replicator checkout for validation. See [deploy/padstack.env.example](deploy/padstack.env.example).
+The server finds `arduino-cli` and `tsci` on `PATH` or through `KASSITER_ARDUINO_CLI` and `KASSITER_TSCI_BIN`. Casing generation runs without Replicator installed. Set `KASSITER_REPLICATOR_HOME` to use a local Replicator checkout for validation. See [deploy/kassiter.env.example](deploy/kassiter.env.example).
 
 ## Local services
 
-Padstack binds loopback and serves same-origin assets. Runtime calls go only to the local or tailnet services you configure:
+Kassiter binds loopback and serves same-origin assets. Runtime calls go only to the local or tailnet services you configure:
 
 | Variable | Default | Use |
 | --- | --- | --- |
-| `PADSTACK_LLM_URL` | `http://127.0.0.1:9090/v1` | llama-swap OpenAI-compatible endpoint |
-| `PADSTACK_AGENT_MODEL` | `agent` | text model alias |
-| `PADSTACK_VISION_MODEL` | `vision` | vision model alias |
-| `PADSTACK_TTS_URL` | `http://127.0.0.1:8880` | Kokoro speech endpoint |
-| `PADSTACK_WHISPER_BIN` | `/usr/bin/whisper-cli` | local speech-to-text binary |
-| `PADSTACK_ARDUINO_CLI` | `arduino-cli` on `PATH` | Uno firmware compiler |
-| `PADSTACK_TSCI_BIN` | `tsci` on `PATH` | tscircuit PCB exporter |
-| `PADSTACK_REPLICATOR_HOME` | `~/projects/replicator` | optional Replicator validation |
-| `PADSTACK_ALLOWED_HOSTS` | empty | extra host names the server answers to, comma separated |
-| `PADSTACK_DATA` | `~/.local/share/padstack` | project folders |
+| `KASSITER_LLM_URL` | `http://127.0.0.1:9090/v1` | llama-swap OpenAI-compatible endpoint |
+| `KASSITER_AGENT_MODEL` | `agent` | text model alias |
+| `KASSITER_VISION_MODEL` | `vision` | vision model alias |
+| `KASSITER_TTS_URL` | `http://127.0.0.1:8880` | Kokoro speech endpoint |
+| `KASSITER_WHISPER_BIN` | `/usr/bin/whisper-cli` | local speech-to-text binary |
+| `KASSITER_ARDUINO_CLI` | `arduino-cli` on `PATH` | Uno firmware compiler |
+| `KASSITER_TSCI_BIN` | `tsci` on `PATH` | tscircuit PCB exporter |
+| `KASSITER_REPLICATOR_HOME` | `~/projects/replicator` | optional Replicator validation |
+| `KASSITER_ALLOWED_HOSTS` | empty | extra host names the server answers to, comma separated |
+| `KASSITER_DATA` | `~/.local/share/kassiter` | project folders |
 
-Padstack has no login. Keep it on loopback, or publish it on a private network and add that name to `PADSTACK_ALLOWED_HOSTS`. See [SECURITY.md](SECURITY.md).
+Kassiter has no login. Keep it on loopback, or publish it on a private network and add that name to `KASSITER_ALLOWED_HOSTS`. See [SECURITY.md](SECURITY.md).
 
 The bench, circuit check, meter, lessons and Blink simulation need none of these services.
 
@@ -97,7 +97,7 @@ python3 scripts/check_local_only.py
 
 ## Research and sources
 
-Padstack uses published learning, solver and verification work. The full annotated list of 36 sources and the decisions it drove is in [docs/RESEARCH.md](docs/RESEARCH.md).
+Kassiter uses published learning, solver and verification work. The full annotated list of 36 sources and the decisions it drove is in [docs/RESEARCH.md](docs/RESEARCH.md).
 
 - Learning and feedback: retrieval practice ([Roediger and Karpicke 2006](https://doi.org/10.1111/j.1467-9280.2006.01693.x)), feedback ([Hattie and Timperley 2007](https://doi.org/10.3102/003465430298487)) and guided simulations ([Wieman et al. 2008](https://doi.org/10.1126/science.1161948)).
 - Circuit tutoring and agent grounding: [AITEE](https://arxiv.org/abs/2505.21582), [CircuTutor](https://arxiv.org/abs/2609.08254), [Wire Your Way](https://arxiv.org/abs/2603.05085) and [Chat Debugging](https://arxiv.org/abs/2608.02955).
@@ -109,7 +109,7 @@ Licences and prior art are in [docs/REFERENCES.md](docs/REFERENCES.md).
 ## Scope and limits
 
 - The DC solver covers 5 V, 3V3, D13, resistors, LEDs and buttons. It is not a transient or AC SPICE engine.
-- PCB export targets the Uno R3 shield layout, with positions from KiCad's Uno footprint. No board has been made from it yet: print the fit check, lay it on your Uno and verify the fabrication files before ordering. Padstack does not claim electrical sign-off.
+- PCB export targets the Uno R3 shield layout, with positions from KiCad's Uno footprint. No board has been made from it yet: print the fit check, lay it on your Uno and verify the fabrication files before ordering. Kassiter does not claim electrical sign-off.
 - Casing checks use modeled geometry and a print report. Test print and physical fit checks remain necessary.
 - ESP32 emulation is not built. The ESP32 bench-probe sketch is provided for live measurements and has not been compiled or tested on hardware here.
 - Live browser checks used software WebGL in headless Chromium. Physical touch, camera, microphone and live model turns need verification on the target device.
@@ -125,4 +125,4 @@ Licences and prior art are in [docs/REFERENCES.md](docs/REFERENCES.md).
 
 ## Licence
 
-[Apache-2.0](LICENSE). Copyright 2026 Soteria Solutions LLC and Padstack contributors. The licence does not cover the Padstack or Phrourios Labs names; see [NOTICE](NOTICE).
+[Apache-2.0](LICENSE). Copyright 2026 Soteria Solutions LLC and Kassiter contributors. The licence does not cover the Kassiter or Phrourios Labs names; see [NOTICE](NOTICE).

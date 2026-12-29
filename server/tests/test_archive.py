@@ -14,10 +14,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from padstack_server import archive as archive_module
-from padstack_server import store as store_module
-from padstack_server.config import Settings
-from padstack_server.main import create_app
+from kassiter_server import archive as archive_module
+from kassiter_server import store as store_module
+from kassiter_server.config import Settings
+from kassiter_server.main import create_app
 
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"fake image payload\x00\x01\x02"
 TIMESTAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$")
@@ -233,7 +233,7 @@ def test_roundtrip_preserves_project_under_new_id_and_keeps_source(
     assert response.headers["content-type"].startswith("application/zip")
     assert (
         response.headers["content-disposition"]
-        == f'attachment; filename="{project_id}-padstack.zip"'
+        == f'attachment; filename="{project_id}-kassiter.zip"'
     )
     raw = response.content
     assert client.get(f"/api/projects/{project_id}/archive.zip").content == raw

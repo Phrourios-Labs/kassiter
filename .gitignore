@@ -12,4 +12,4 @@ dist/
 data/
 captures/
 .env
-deploy/padstack.env
+deploy/kassiter.env

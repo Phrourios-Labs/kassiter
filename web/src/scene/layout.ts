@@ -1,4 +1,4 @@
-import unoR3 from '../../../server/padstack_server/uno_r3.json';
+import unoR3 from '../../../server/kassiter_server/uno_r3.json';
 
 export type Vec3 = [number, number, number];
 

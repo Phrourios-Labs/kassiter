@@ -1,4 +1,4 @@
-"""HTTP API for the Padstack build readiness review."""
+"""HTTP API for the Kassiter build readiness review."""
 
 from __future__ import annotations
 

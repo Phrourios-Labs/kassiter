@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from padstack_server.circuit import analyze_project
-from padstack_server.lessons import LESSON_IDS
-from padstack_server.store import ProjectStore, ProjectValidationError
+from kassiter_server.circuit import analyze_project
+from kassiter_server.lessons import LESSON_IDS
+from kassiter_server.store import ProjectStore, ProjectValidationError
 
 
 def make_project(

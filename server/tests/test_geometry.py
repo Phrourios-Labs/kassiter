@@ -17,10 +17,10 @@ from xml.etree import ElementTree
 
 import pytest
 
-from padstack_server import mechanical, pcb
-from padstack_server.fit_template import render_fit_template
-from padstack_server.geometry import PIN_POSITIONS_MM, UNO_R3, connector_overhang_mm
-from padstack_server.pcb_tscircuit import export_pcb_with_tsci
+from kassiter_server import mechanical, pcb
+from kassiter_server.fit_template import render_fit_template
+from kassiter_server.geometry import PIN_POSITIONS_MM, UNO_R3, connector_overhang_mm
+from kassiter_server.pcb_tscircuit import export_pcb_with_tsci
 
 KICAD_CENTRE = (6.35, 24.13)
 KICAD_PADS = {
@@ -105,8 +105,8 @@ def test_fit_check_prints_at_true_scale(view: str, size: tuple[str, str]) -> Non
 def test_fit_check_route(tmp_path: Path) -> None:
     from fastapi.testclient import TestClient
 
-    from padstack_server.config import Settings
-    from padstack_server.main import create_app
+    from kassiter_server.config import Settings
+    from kassiter_server.main import create_app
 
     client = TestClient(create_app(Settings(data_dir=tmp_path)))
     created = client.post("/api/projects", json={"name": "Fit"}).json()
@@ -129,7 +129,7 @@ def test_fit_check_escapes_names() -> None:
 
 
 def _tsci() -> str | None:
-    configured = os.environ.get("PADSTACK_TSCI_BIN", "")
+    configured = os.environ.get("KASSITER_TSCI_BIN", "")
     return configured if configured and Path(configured).is_file() else shutil.which("tsci")
 
 

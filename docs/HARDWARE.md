@@ -1,4 +1,4 @@
-# Padstack hardware probe
+# Kassiter hardware probe
 
 Status: Phase 4 serial bench probe, protocol 1. Built and tested on the server with
 fake serial ports and a Linux pty. Not tested against physical hardware, and the

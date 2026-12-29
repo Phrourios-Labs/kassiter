@@ -1,4 +1,4 @@
-# Padstack plan
+# Kassiter plan
 
 Each phase ends with a check that proves it. A phase stays open until the check passes in a clean shell.
 
@@ -12,7 +12,7 @@ Each phase ends with a check that proves it. A phase stays open until the check 
 
 ## Phase 1: the bench and the agent (built 2026-12-28; UI/3D pass 2026-12-29; field check pending)
 
-Goal: the loop that makes Padstack different works on one project.
+Goal: the loop that makes Kassiter different works on one project.
 
 Delivered:
 
@@ -36,7 +36,7 @@ Still open for the exit check:
 
 - Browser visual and touch check (Browser switch was off during the build session): place parts and wires by hand, confirm labels, highlights and mobile layout.
 - Live model call through llama-swap (`agent`/`vision` aliases) was not run because no chat model was loaded and the GPU was left idle. Test with a small prompt once allowed.
-- Kokoro TTS could not be verified live: gpu-host was offline and `PADSTACK_TTS_URL` timed out; the API returns the documented 503 until Kokoro is running.
+- Kokoro TTS could not be verified live: `KASSITER_TTS_URL` timed out; the API returns the documented 503 until Kokoro is running.
 - Real microphone capture in a browser and phone camera permissions over HTTPS are unverified on hardware.
 
 Added 2026-12-29:
@@ -79,15 +79,15 @@ Built 2026-12-29:
 - Backend fabrication exports: deterministic netlist JSON, BOM CSV and build-sheet Markdown from the project and solver nets, with tests. Routes live under `/api/projects/{id}/export/`; the Exports panel flushes pending saves and downloads them.
 - Project archives: `GET /api/projects/{id}/archive.zip` and `POST /api/projects/import` with path, size, hash and shape checks; import creates a new project id at revision 1.
 - Carrier PCB export built 2026-12-29: Uno R3 shield spec, deterministic tscircuit TSX, Gerbers ZIP, KiCad ZIP, PCB and schematic SVG, Circuit JSON and readable netlist. Real `tsci` 0.0.3393 export verified on Blink; exports cache per saved revision. Connector positions are modeled.
-- Casing loop built 2026-12-29: Replicator BuildProgram with base, lid, standoffs, holes and port openings; real Replicator `tools.check` reported 18 ops, 2 parts, 151 x 24 x 60 mm, 0.04 kg and zero issues; `printcheck` reported zero issues, 1.144 mm minimum wall. `padstack-casing/v1` import package passes 11 fit, alignment, fingerprint and print checks.
+- Casing loop built 2026-12-29: Replicator BuildProgram with base, lid, standoffs, holes and port openings; real Replicator `tools.check` reported 18 ops, 2 parts, 151 x 24 x 60 mm, 0.04 kg and zero issues; `printcheck` reported zero issues, 1.144 mm minimum wall. `kassiter-casing/v1` import package passes 11 fit, alignment, fingerprint and print checks.
 - Build review built 2026-12-29: combines circuit, on-demand firmware compile, bench, casing, print, hardware note and fabrication inputs. Blink with the imported casing reports Ready: 5 pass, 2 notes.
 
 Still open:
 
 - Direct `kicad-cli` ERC, DRC and Gerber runs; current KiCad files come from tscircuit.
-- Replicator MCP bridge for live solid editing, STL/3MF export from Padstack and Cycles renders inside the project view. The BuildProgram export and casing import review exist now.
+- Replicator MCP bridge for live solid editing, STL/3MF export from Kassiter and Cycles renders inside the project view. The BuildProgram export and casing import review exist now.
 - Repair workflow: photo or microscope capture, crop and zoom, model marks parts and test points, checklist with meter or scope steps; originals kept, findings labelled.
-- Part inventory linked to `hardware-lab/docs/bom.csv` and `lab-inventory.md`; project log entries with photos, measurements and settings.
+- Part inventory linked to a parts list file; project log entries with photos, measurements and settings.
 - More carrier templates and connector footprints: Raspberry Pi HAT, ESP32 DevKit carrier, HDMI, USB, FPC and ribbon connectors.
 
 Exit check: one project produces a fab-ready Gerber set and BOM, a printable enclosure checked by Replicator, and a render; a board photo yields an annotated repair sheet with at least one verified identification.

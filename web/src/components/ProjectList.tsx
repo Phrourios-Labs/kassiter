@@ -50,7 +50,7 @@ export function ProjectList() {
           type="button"
           className="btn archive-import"
           disabled={loading || !serverOnline}
-          title={projectDisabledTitle ?? 'Import a Padstack project archive'}
+          title={projectDisabledTitle ?? 'Import a Kassiter project archive'}
           onClick={() => importRef.current?.click()}
         >
           Import archive

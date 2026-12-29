@@ -1,4 +1,4 @@
-"""Padstack project archive format: zip backup and restore helpers."""
+"""Kassiter project archive format: zip backup and restore helpers."""
 
 from __future__ import annotations
 

@@ -253,10 +253,10 @@ Rules:
   `tts_voice` (`af_heart`), `tts_model` (`kokoro`), `whisper_bin`
   (`/usr/bin/whisper-cli`), `whisper_model`
   (`~/.local/share/voxtype/models/ggml-base.en.bin`), `llm_timeout_s` (180).
-  Env names are `PADSTACK_LLM_URL`, `PADSTACK_AGENT_MODEL`,
-  `PADSTACK_VISION_MODEL`, `PADSTACK_TTS_URL`, `PADSTACK_TTS_VOICE`,
-  `PADSTACK_TTS_MODEL`, `PADSTACK_WHISPER_BIN`, `PADSTACK_WHISPER_MODEL`,
-  `PADSTACK_LLM_TIMEOUT_S`.
+  Env names are `KASSITER_LLM_URL`, `KASSITER_AGENT_MODEL`,
+  `KASSITER_VISION_MODEL`, `KASSITER_TTS_URL`, `KASSITER_TTS_VOICE`,
+  `KASSITER_TTS_MODEL`, `KASSITER_WHISPER_BIN`, `KASSITER_WHISPER_MODEL`,
+  `KASSITER_LLM_TIMEOUT_S`.
 
 ## Web UI state (Phase 1)
 

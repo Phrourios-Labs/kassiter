@@ -124,7 +124,7 @@ def render_fit_template(spec: dict[str, Any], view: str = "board") -> str:
         left, top = 0.0, 0.0
         width, height = PAGES_MM[view]
         cx, cy = width / 2, 116.0
-        name = str(spec.get("project", {}).get("name") or "Padstack")[:48]
+        name = str(spec.get("project", {}).get("name") or "Kassiter")[:48]
         body = [
             _text(20, 20, f"{name}: fit check", 5, color["ink"], "start"),
             _text(20, 28, "Print at 100% (Actual size). Turn off Fit to page.", 3.4, color["ink"], "start"),

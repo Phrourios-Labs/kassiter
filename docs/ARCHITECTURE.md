@@ -1,8 +1,8 @@
-# Padstack architecture
+# Kassiter architecture
 
 Status: working build, 2026-12-29 (v0.2.0). Phase 1 built the bench and agent (2026-12-28). The 2026-12-29 build added firmware compile with `arduino-cli`, a tabbed phone dock sheet with installable PWA icons, project archive export and import, a read-only hardware probe bridge, structured circuit diagnostics, a live schematic, a virtual meter, five solver-graded lessons, Uno shield PCB exports through tscircuit, Replicator casing generation and import review, and one build-readiness check. This document is the source of truth for boundaries. Features arrive in the order set by `docs/PLAN.md`. The exact Phase 1 data, store, solver and agent contract is in `docs/PHASE1_SPEC.md`. Research notes live in `docs/RESEARCH.md`, board details in `docs/PCB.md`, casing details in `docs/CASING.md` and the bench-probe protocol in `docs/HARDWARE.md`.
 
-## What Padstack is
+## What Kassiter is
 
 A local-first engineering lab in a browser tab. One project document carries a design through prototype, firmware, emulation, real hardware, PCB, enclosure, print and render. One application shell holds the 3D bench, the instruments and an agent that can read the project, see the bench through a camera, talk with the user and call tools.
 
@@ -15,10 +15,10 @@ The modes change UI depth and agent policy. They never own separate data.
 
 ## Non-goals
 
-- Padstack does not replace Replicator's solid kernel, print checks or Cycles renders. It calls Replicator.
-- Padstack does not replace KiCad. It hands off to KiCad CLI for ERC, DRC, Gerber, Excellon, BOM and placement files.
-- Padstack does not host or train models. It calls the lab's local model and speech services.
-- Padstack does not require a cloud account, telemetry or an internet connection at runtime.
+- Kassiter does not replace Replicator's solid kernel, print checks or Cycles renders. It calls Replicator.
+- Kassiter does not replace KiCad. It hands off to KiCad CLI for ERC, DRC, Gerber, Excellon, BOM and placement files.
+- Kassiter does not host or train models. It calls the lab's local model and speech services.
+- Kassiter does not require a cloud account, telemetry or an internet connection at runtime.
 
 ## Runtime topology
 
@@ -27,21 +27,21 @@ desktop browser / phone PWA            (tailnet only, HTTPS from tailscale serve
         |
         |  /api + /ws  (same origin)
         v
-FastAPI on 127.0.0.1:8768              (workstation, user unit padstack.service)
+FastAPI on 127.0.0.1:8768              (workstation, user unit kassiter.service)
   |-- project store: projects/<id>/{project.json, assets/, chat.json}, atomic writes
   |-- archive: validated zip export and import under size and path limits
   |-- circuit solver: nets, DC analysis, diagnostics, probes, lesson progress
   |-- instruments: voltage, current, power, resistance and continuity API
   |-- firmware compile: arduino-cli 1.6.1, arduino:avr core, temp build, Intel HEX response
   |-- PCB export: Uno shield spec, tscircuit TSX, cached tsci exports
-  |-- casing: Replicator BuildProgram generation and padstack-casing/v1 review
+  |-- casing: Replicator BuildProgram generation and kassiter-casing/v1 review
   |-- readiness: combined circuit, firmware, bench, casing, print and export review
   |-- hardware probe: pyserial port scan and read-only JSON-lines serial probe
   |-- agent runtime: bounded tool loop, frame-request sessions, visible chat log
   |-- /api/health, /api/circuit/check, static PWA from web/dist
   |
   |-- llama-swap http://127.0.0.1:9090/v1   agent role (and vision role) via env config
-  |-- Kokoro TTS https://gpu-host.example.ts.net:8880   sentence audio, CPU, via env
+  |-- Kokoro TTS http://127.0.0.1:8880   sentence audio, CPU, via env
   |-- whisper-cli /usr/bin/whisper-cli      CPU only (-ng), 16 kHz mono WAV input
   |
   |-- tscircuit CLI        local Node process for Gerber, KiCad, SVG and JSON exports
@@ -68,11 +68,11 @@ The browser never talks to a model, compiler, USB device or tool directly. The s
 ## Server
 
 - Python 3.11+, FastAPI, Uvicorn, pydantic, httpx, python-multipart, pyserial.
-- Binds `127.0.0.1` by default (port 8768; 8765 is taken by Repograph on devbox). `tailscale serve` provides HTTPS and the tailnet-only URL. On workstation a user systemd unit reads `deploy/padstack.env`.
+- Binds `127.0.0.1` by default (port 8768). `tailscale serve` provides HTTPS and the tailnet-only URL. On workstation a user systemd unit reads `deploy/kassiter.env`.
 - Serves `web/dist` at `/` when present and `/api/*` for data.
 - Modules: `store.py` (project folders, revisions, firmware files, assets, annotations, chat, archive, optional casing record), `archive.py` (zip parsing and safety checks), `api_projects.py` (project, asset, chat, archive routes), `boards.py` (Uno pin map), `circuit.py` (nets, nodal DC solver, diagnostics, lesson dispatch), `lessons.py` (five solver-graded lessons), `instruments.py` and `api_instruments.py` (meter API), `fabrication.py` (netlist, BOM, build sheet), `api_fabrication.py` (export routes), `firmware_compile.py` and `api_firmware.py` (arduino-cli compile endpoint), `pcb.py`, `pcb_tscircuit.py` and `api_pcb.py` (shield spec, TSX and cached tsci exports), `mechanical.py` and `api_mechanical.py` (Replicator program, casing validation, fit review), `readiness.py` and `api_readiness.py` (combined build review), `hardware.py` and `api_hardware.py` (serial port scan and bench-probe compare), `agent.py` (tool loop, frame sessions), `voice.py` (whisper-cli and Kokoro client), `api_agent.py` (chat and voice routes), `main.py` (app, headers, health, `/api/circuit/check`).
 - Security headers on every response: CSP with `default-src 'self'`, no framing, camera and microphone limited to self, no referrer.
-- Project folders default to `~/.local/share/padstack` via `PADSTACK_DATA`; the store never writes outside a project folder. Chat transcripts live in `chat.json` beside `project.json`.
+- Project folders default to `~/.local/share/kassiter` via `KASSITER_DATA`; the store never writes outside a project folder. Chat transcripts live in `chat.json` beside `project.json`.
 
 ## One project document
 
@@ -90,7 +90,7 @@ Actual shape (see `docs/PHASE1_SPEC.md` for the full contract):
   "created_at": "2026-12-28T22:00:00Z",
   "updated_at": "2026-12-28T22:00:00Z",
   "revision": 1,
-  "boards": [{"id": "uno-1", "template": "arduino-uno-r3", "position": [-7.2, 0, 1.8], "rotation": [0, 0.28, 0]}],
+  "boards": [{"id": "uno-1", "template": "arduino-uno-r3", "position": [-8.6, 0, 1.3], "rotation": [0, 0.28, 0]}],
   "parts": [{"id": "r1", "kind": "resistor", "name": "R1", "value": 220, "pins": {"a": "e14", "b": "e18"}}],
   "wires": [{"id": "w1", "from": "uno-1:D13", "to": "e14", "color": "amber"}],
   "bench": {"power": false, "outputs": {"D13": "high"}},
@@ -113,7 +113,7 @@ Rules:
 
 The agent runs in the server (`agent.py`). It is a bounded (6-step) tool loop against a local OpenAI-compatible endpoint, with the project summary, recent visible transcript and an optional camera or photo frame.
 
-- Model roles: `agent` for tool loops and `vision` for turns with an image; set by `PADSTACK_AGENT_MODEL` and `PADSTACK_VISION_MODEL`. On the lab llama-swap config both aliases resolve to the Halocline A3B console. The server never loads a model itself.
+- Model roles: `agent` for tool loops and `vision` for turns with an image; set by `KASSITER_AGENT_MODEL` and `KASSITER_VISION_MODEL`. The server never loads a model itself.
 - One active model per session; avoid cold-load churn because a load costs 10 to 150 s.
 - Tools are declared server-side and validated before they become UI actions:
 
@@ -127,7 +127,7 @@ The agent runs in the server (`agent.py`). It is a bounded (6-step) tool loop ag
 | `annotate_photo` | propose view | Adds normalized marks to an attachment; the UI stores them with undo |
 | `propose_patch` | propose edit | Returns structured ops (`add_part`, `move_part`, `remove_part`, `add_wire`, `remove_wire`, `set_power`, `set_output`, `swap_led_pins`); the UI applies them only after Apply |
 
-- The agent cannot call arbitrary shell commands, edit files, flash hardware or change the project directly. Gated hardware tools from `hardware-lab/software/lab-mcp` arrive with USB support, using the same policy: read-only first, gated writes with the exact command shown, refusals tested, audit entries.
+- The agent cannot call arbitrary shell commands, edit files, flash hardware or change the project directly. Gated hardware tools arrive with USB support, using the same policy: read-only first, gated writes with the exact command shown, refusals tested, audit entries.
 - Pending camera-frame conversations live in server memory for the session id (capped at 16), so a restart drops an unfinished frame request; the visible transcript is saved per project.
 - When the local model endpoint is down or returns an error, the API returns 503 with a plain message and no fabricated reply.
 
@@ -135,7 +135,7 @@ The agent runs in the server (`agent.py`). It is a bounded (6-step) tool loop ag
 
 - **Sources**: desktop webcam, phone rear camera through the PWA, microscope camera through v4l2 or OBS. All captured in the browser with `getUserMedia` over HTTPS. The camera preview has an explicit LIVE indicator.
 - **Frames**: a frame is sent when the user asks (See bench or a message while the camera is active) or when the agent requests one and the client resumes with it. Frames are kept in memory and resized to 1024 px max JPEG; they are not stored in the project unless uploaded as a photo.
-- **Vision model**: image turns call the configured `vision` role, local only. On the lab llama-swap config it resolves to the same Halocline A3B console as `agent`. No image leaves the tailnet.
+- **Vision model**: image turns call the configured `vision` role, local only. No image leaves the tailnet.
 - **Voice input**: push-to-talk. The browser records, decodes, resamples and encodes 16 kHz mono 16-bit WAV (`web/src/media.ts`), then posts it to `/api/voice/transcribe`. The server runs `whisper-cli -nt -np -l en -ng -m <model>` on CPU with a 120 s timeout. Errors are 400 (bad audio), 503 (binary or model missing) and 502 (whisper failure).
 - **Voice output**: `/api/voice/speak` posts to the configured Kokoro OpenAI-compatible `/v1/audio/speech` endpoint (MP3 by default) and returns audio bytes; an unreachable service returns 503 with a plain reason. The browser plays the blob when `Speak replies` is on and strips markdown before speaking.
 - **Latency**: turn-based conversation is the Phase 1 target. Continuous listening, wake word and barge-in are later work.
@@ -148,10 +148,10 @@ The agent runs in the server (`agent.py`). It is a bounded (6-step) tool loop ag
 - **Lessons (built 2026-12-29)**: Blink on Uno keeps its original six-step check. Ohm's law, series resistors, parallel resistors and LED current add solver-graded topological and numeric checks with hints.
 - **Schematic (built 2026-12-29)**: `web/src/schematic.ts` builds deterministic lanes from the solved netlist; `SchematicPanel` renders ANSI resistor, LED, pushbutton, supply and ground symbols, current labels and SVG download.
 - **Emulation (built 2026-12-29)**: the firmware sketchbook stores sketch files in the project and edits them with undo and autosave. `POST /api/projects/{id}/firmware/compile` saves and compiles `main.ino` with `arduino-cli` (`arduino:avr:uno`), validates paths and size limits, builds in a temporary directory and returns Intel HEX, compiler version, warnings and bounded diagnostics. The browser loads the returned HEX into `avr8js` (`CPU`, `AVRIOPort`, Timer0/1/2), runs 16 MHz time in 16 ms batches capped at 40 ms, watches PB5 (D13) and feeds that state to the bench through a runtime output override. A bundled Blink HEX stays available as a no-toolchain fallback. `npm --prefix web run check:blink` proves the built-in image toggles high, low, high at one-second intervals; a live test compiled the default sketch to 924 bytes and 9 bytes of globals and observed PB5 toggling. Runtime overrides are not saved to the project or undo stack, and simulation never forces bench power on. RP2040/RP2350 (`rp2040js`), ESP32 emulation and multi-board emulation are not built.
-- **Compile (built 2026-12-29)**: server resolves `PADSTACK_ARDUINO_CLI`, `PATH` then `~/.local/bin/arduino-cli`; missing CLI or missing `arduino:avr` core returns 503 `firmware_toolchain_unavailable`. Compile errors return 422 `compile_failed` with diagnostics. Source limits are 64 KiB per file and 256 KiB total across `.ino`, `.h`, `.hpp`, `.c`, `.cpp` and `.S`.
+- **Compile (built 2026-12-29)**: server resolves `KASSITER_ARDUINO_CLI`, `PATH` then `~/.local/bin/arduino-cli`; missing CLI or missing `arduino:avr` core returns 503 `firmware_toolchain_unavailable`. Compile errors return 422 `compile_failed` with diagnostics. Source limits are 64 KiB per file and 256 KiB total across `.ino`, `.h`, `.hpp`, `.c`, `.cpp` and `.S`.
 - **Board templates**: `arduino-uno-r3` pin data and 3D geometry exist. Pico, ESP32 DevKit, Nano, Mega, C3/S3 and Pi 4/5 pin maps come later; none are claimed now. An ESP32 can act as a physical voltage probe through the hardware bridge, not as a simulated board.
 - **PCB export (built 2026-12-29)**: `pcb.py` derives an Uno R3 shield board spec (68.58 x 53.34 x 1.6 mm, four M3 holes, four pin headers J1-J4, placed parts, solved nets and modeled ports). `pcb_tscircuit.py` emits a deterministic TSX board; `api_pcb.py` serves spec, TSX and cached exports through a local `tsci` CLI: Gerbers ZIP, KiCad ZIP, PCB and schematic SVG, Circuit JSON and readable netlist. Export cache keys on project id, saved revision and format. Connector positions are modeled; KiCad ERC/DRC and electrical sign-off are not built.
-- **Casing (built 2026-12-29)**: `mechanical.py` derives board dimensions, holes and ports and generates a two-part Replicator BuildProgram (base, lid, standoffs, M3 holes, USB-B, DC jack and reset openings). Optional Replicator `tools.check` and `tools.printcheck` validation attach when `PADSTACK_REPLICATOR_HOME` exists. `padstack-casing/v1` import packages are validated with strict unknown-field rejection, capped at 1 MiB and reviewed across 11 fit, alignment, fingerprint and print checks. The stored record lives in optional `project.mechanical`; import uses expected-revision locking.
+- **Casing (built 2026-12-29)**: `mechanical.py` derives board dimensions, holes and ports and generates a two-part Replicator BuildProgram (base, lid, standoffs, M3 holes, USB-B, DC jack and reset openings). Optional Replicator `tools.check` and `tools.printcheck` validation attach when `KASSITER_REPLICATOR_HOME` exists. `kassiter-casing/v1` import packages are validated with strict unknown-field rejection, capped at 1 MiB and reviewed across 11 fit, alignment, fingerprint and print checks. The stored record lives in optional `project.mechanical`; import uses expected-revision locking.
 - **Build review (built 2026-12-29)**: `GET /api/projects/{id}/readiness` compiles the sketch on demand and runs circuit, firmware, bench, casing, print, hardware note and fabrication-input checks. Overall status is error, warn or ok. `skip_compile=true` skips compilation.
 - **SPICE-level analog** through `eecircuit-engine` (MIT) or ngspice is a later option if the DC solver is not enough. `docs/RESEARCH.md` lists the cross-check plan.
 
@@ -160,13 +160,13 @@ The agent runs in the server (`agent.py`). It is a bounded (6-step) tool loop ag
 - **Serial bench probe (partial, built 2026-12-29)**: `GET /api/hardware/ports` lists serial ports without opening them. `POST /api/hardware/probe` opens one validated `/dev` path with pyserial, sends `PING` and `SAMPLE` as ASCII JSON lines, validates each reply with size and field limits, closes the port, and compares measured channels with the saved project's expected nets from `analyze_project`. Results carry `ok`, `warn` or `error` findings with plain suggestions. Protocol 1 and safety rules live in `docs/HARDWARE.md`. `firmware/esp32-bench-probe/bench_probe.ino` implements the device side for an ESP32 with 3.3 V-safe channels and divider warnings; it was not compiled against an ESP32 core and no physical hardware was tested.
 - **Boards connect by USB to the workstation**, where the server runs. The PWA on a phone controls the session over the tailnet.
 - **Writes are gated later**: build and flash use arduino-cli or PlatformIO, esptool, avrdude, OpenOCD and picotool. No flashing, erase, reset or supply control exists today. The probe is read-only. The agent sees serial output, build logs, captures and scope snapshots through tools when those arrive. Read-only calls are open; flash, erase and supply changes are gated and audited.
-- The workstation install plan lives in `hardware-lab/docs/software-stack.md`. KiCad, PlatformIO, the flashing tools and OrcaSlicer were not installed on workstation at scaffold time; `arduino-cli` 1.6.1 with `arduino:avr` 1.8.8 is installed for firmware compilation.
+- `arduino-cli` 1.6.1 with `arduino:avr` 1.8.8 is the version tested for firmware compilation.
 
 ## Fabrication
 
-- **Handoff exports (partial, built 2026-12-29)**: pure-Python `fabrication.py` builds a deterministic netlist JSON, BOM CSV and build-sheet Markdown from the project and the circuit solver's nets. Routes are `GET /api/projects/{id}/export/netlist.json`, `bom.csv` and `build-sheet.md`; missing projects return the JSON 404 envelope. The Exports panel flushes pending saves before download. Exports include solver warnings and the note that Padstack did not run electrical sign-off.
-- **PCB**: Padstack exports a project-specific Uno shield PCB through tscircuit, including Gerbers, KiCad project, SVG and Circuit JSON. Direct `kicad-cli` ERC, DRC, Gerber, Excellon, BOM and CPL calls are not built; the KiCad files come from tscircuit. Padstack does not build a browser PCB layout editor in the first phases.
-- **Enclosure and print**: Padstack generates a Replicator BuildProgram from the board spec and imports the resulting casing package for fit, alignment, print-report and fingerprint review. Live Replicator MCP construction, STL/3MF export from Padstack and Cycles renders inside the project view remain to be wired; Replicator owns those outputs today.
+- **Handoff exports (partial, built 2026-12-29)**: pure-Python `fabrication.py` builds a deterministic netlist JSON, BOM CSV and build-sheet Markdown from the project and the circuit solver's nets. Routes are `GET /api/projects/{id}/export/netlist.json`, `bom.csv` and `build-sheet.md`; missing projects return the JSON 404 envelope. The Exports panel flushes pending saves before download. Exports include solver warnings and the note that Kassiter did not run electrical sign-off.
+- **PCB**: Kassiter exports a project-specific Uno shield PCB through tscircuit, including Gerbers, KiCad project, SVG and Circuit JSON. Direct `kicad-cli` ERC, DRC, Gerber, Excellon, BOM and CPL calls are not built; the KiCad files come from tscircuit. Kassiter does not build a browser PCB layout editor in the first phases.
+- **Enclosure and print**: Kassiter generates a Replicator BuildProgram from the board spec and imports the resulting casing package for fit, alignment, print-report and fingerprint review. Live Replicator MCP construction, STL/3MF export from Kassiter and Cycles renders inside the project view remain to be wired; Replicator owns those outputs today.
 - **Rendering**: real-time view for work; Replicator Cycles stills for finished boards and enclosures.
 - **Circuit printing**: assume fab-house outputs first (Gerber, Excellon, BOM, CPL), then SVG/PDF for home etching. Milling or conductive ink is out of scope until requested.
 
@@ -175,7 +175,7 @@ The agent runs in the server (`agent.py`). It is a bounded (6-step) tool loop ag
 1. No external runtime origins. The page loads only same-origin assets.
 2. CSP `default-src 'self'`; `connect-src 'self'`; images limited to self, data and blob.
 3. The service worker ignores cross-origin requests and never caches `/api`.
-4. Server config lists the only outbound endpoints: llama-swap, Kokoro and whisper are local or tailnet; QEMU, KiCad and Replicator are local processes when built. Settings come from `PADSTACK_*` env; the browser never receives service URLs.
+4. Server config lists the only outbound endpoints: llama-swap, Kokoro and whisper are local or tailnet; QEMU, KiCad and Replicator are local processes when built. Settings come from `KASSITER_*` env; the browser never receives service URLs.
 5. `scripts/check_local_only.py` scans the built web bundle for URL literals and fails on anything outside a documented inert allowlist. Keep the allowlist empty of runtime origins.
 6. No analytics, update pings, error reporting SDKs or remote fonts.
 
@@ -183,7 +183,7 @@ The agent runs in the server (`agent.py`). It is a bounded (6-step) tool loop ag
 
 | Date | Decision | Why |
 |---|---|---|
-| 2026-12-28 | New app, not a Replicator mode | Replicator is a desktop solid-modelling workshop; Padstack is a real-time browser lab. Shared engine stays behind MCP. |
+| 2026-12-28 | New app, not a Replicator mode | Replicator is a desktop solid-modelling workshop; Kassiter is a real-time browser lab. Shared engine stays behind MCP. |
 | 2026-12-28 | PWA plus FastAPI | One interface on desktop and phone; server owns USB, compilers, models and files. |
 | 2026-12-28 | Python server | Matches lab-mcp, pyserial, Replicator and hardware tooling. |
 | 2026-12-28 | Vite over Next.js | Local SPA served by FastAPI; no SSR need; smaller surface. |
@@ -211,15 +211,14 @@ The agent runs in the server (`agent.py`). It is a bounded (6-step) tool loop ag
 | 2026-12-29 | Lessons graded by topology and solver readings | Keeps guidance tied to the real circuit instead of fixed part ids or click sequences. |
 | 2026-12-29 | PCB export through a local tscircuit CLI with bounded cache | Reuses a real EDA toolchain without bundling a 90 MB CLI in the browser; caching keeps previews fast per saved revision. |
 | 2026-12-29 | Uno shield is the first carrier board model | Matches the only simulated controller; connector positions stay explicitly modeled until validated against hardware. |
-| 2026-12-29 | Replicator exchange is a generated BuildProgram plus imported casing package | Keeps exact solid modelling and print checks in Replicator while Padstack checks fit, alignment and project fingerprints. |
+| 2026-12-29 | Replicator exchange is a generated BuildProgram plus imported casing package | Keeps exact solid modelling and print checks in Replicator while Kassiter checks fit, alignment and project fingerprints. |
 | 2026-12-29 | Build review compiles firmware on demand and never edits the project | Gives one honest Ready, Review warnings or Not ready result without saving derived state. |
 
 ## Open questions
 
 - Home etching output: SVG/PDF masks, or a KiCad plot preset?
-- Which scope/LA hardware will the first diagnostics phase support (`hardware-lab` has a DHO802 and BM235 planned)?
+- Which scope/LA hardware will the first diagnostics phase support?
 - Should the repo be public (MIT) or private? Dependencies stay permissive either way.
 - Which carrier board template comes after the Uno shield: Raspberry Pi HAT, ESP32 DevKit carrier or a generic connector library?
 - Physical ESP32 bench-probe power conditioning, divider calibration and enclosure fit still need bench verification.
-- Production instance is currently `/home/user/projects/padstack` on workstation as a user unit; move it to a container later only if isolation needs it.
-- Kokoro TTS depends on gpu-host being online; add a fallback local CPU voice or accept the clear 503 until gpu-host is up.
+- Kokoro TTS is optional: add a fallback voice, or accept the clear 503 when it is down.

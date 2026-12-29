@@ -1,4 +1,4 @@
-// Padstack bench probe, serial protocol 1.
+// Kassiter bench probe, serial protocol 1.
 //
 // SAFETY: ESP32 GPIO pins are 3.3 V only. Never connect a 5 V, 12 V or
 // any higher-voltage node directly to an ESP32 pin. Use a resistor divider

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the built Padstack bundle for external runtime origins.
+"""Check the built Kassiter bundle for external runtime origins.
 
 Every absolute URL literal left in web/dist must be on the allowlist. The listed
 strings are inert documentation links or XML namespace identifiers inside

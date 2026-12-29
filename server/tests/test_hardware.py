@@ -14,9 +14,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from padstack_server import hardware
-from padstack_server.config import Settings
-from padstack_server.main import create_app
+from kassiter_server import hardware
+from kassiter_server.config import Settings
+from kassiter_server.main import create_app
 
 
 class FakeSerial:
@@ -617,7 +617,7 @@ def test_probe_rejects_missing_device(
         "/api/hardware/probe",
         json={
             "project_id": project["id"],
-            "port": "/dev/padstack-test-missing-device",
+            "port": "/dev/kassiter-test-missing-device",
             "timeout_ms": 500,
         },
     )

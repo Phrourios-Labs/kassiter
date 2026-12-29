@@ -1,17 +1,17 @@
 # Research and sources
 
-Checked 2026-12-29. This page records the studies, specifications and tools that shape Padstack. Each source lists what it supports and how Padstack uses it. arXiv entries are preprints unless noted. Journal entries carry DOIs. Padstack cites these sources for design decisions; none of them evaluates Padstack itself.
+Checked 2026-12-29. This page records the studies, specifications and tools that shape Kassiter. Each source lists what it supports and how Kassiter uses it. arXiv entries are preprints unless noted. Journal entries carry DOIs. Kassiter cites these sources for design decisions; none of them evaluates Kassiter itself.
 
 ## Method
 
 - Queried the arXiv API on 2026-12-29 for circuit prototyping, electronics education, circuit tutoring, schematic and PCB generation, LLM-assisted EDA, personal fabrication and laboratory simulation.
 - Resolved journal metadata through Crossref and OpenAlex.
 - Checked tool and data-sheet URLs on 2026-12-29. Read abstracts, not every full paper.
-- Selected sources that change a Padstack feature, test or safety rule. Sources that only repeat the premise were dropped.
+- Selected sources that change a Kassiter feature, test or safety rule. Sources that only repeat the premise were dropped.
 
 ## What the evidence changes
 
-| Area | Evidence | Padstack response |
+| Area | Evidence | Kassiter response |
 |---|---|---|
 | Learning | Retrieval practice, feedback and worked guidance improve retention [R20][R21][R22]. Interactive simulations help when tasks guide prediction and sense-making [R23][R24]. | Add predict-then-run prompts, explain state changes with solver numbers, keep hints short, and map wrong answers to likely misconceptions. |
 | Circuit tutoring | CircuTutor computes before and after states and explains causal chains [R4]. AITEE reconstructs circuits, grounds answers in lecture material and SPICE, and uses Socratic dialogue [R3]. | Ground every agent answer in the project document and solver output. Show measured values next to expected values. Ask before giving a full solution. |
@@ -25,7 +25,7 @@ Checked 2026-12-29. This page records the studies, specifications and tools that
 
 ## Simulation scope and electrical model
 
-Padstack currently solves a DC operating point for 5 V, 3.3 V, D13, resistors, LEDs and buttons. It uses nodal conductances, piecewise LED forward drops and fixed supply series resistance. This is useful for checking a breadboard lesson, a short or an overcurrent fault. It is not SPICE.
+Kassiter currently solves a DC operating point for 5 V, 3.3 V, D13, resistors, LEDs and buttons. It uses nodal conductances, piecewise LED forward drops and fixed supply series resistance. This is useful for checking a breadboard lesson, a short or an overcurrent fault. It is not SPICE.
 
 Sources:
 
@@ -103,7 +103,7 @@ Product decisions:
 
 1. Add a canonical netlist model with board, part, pin, net, value and footprint fields. Make exports read this model. The Uno shield implementation is in `docs/PCB.md`.
 2. Generate a human-readable schematic from the same model. Keep schematic and breadboard in sync through the project document.
-3. Add KiCad schematic export, netlist export and `kicad-cli` ERC and DRC runs as separate checks. Never claim electrical sign-off from Padstack's own check. `tscircuit` exports a KiCad project today; direct `kicad-cli` ERC and DRC runs remain open.
+3. Add KiCad schematic export, netlist export and `kicad-cli` ERC and DRC runs as separate checks. Never claim electrical sign-off from Kassiter's own check. `tscircuit` exports a KiCad project today; direct `kicad-cli` ERC and DRC runs remain open.
 4. Use constraint checks and deterministic verifiers before any generative schematic or layout suggestion.
 5. Keep BOM fields useful for real purchasing: reference, kind, value, package, notes and optional manufacturer part number.
 6. Add layout assistance later: stripboard and PCB placement with explicit geometric and electrical constraints. The casing exchange and fit review are documented in `docs/CASING.md`.
@@ -113,12 +113,12 @@ Product decisions:
 Sources and tools:
 
 - avr8js emulates AVR instructions and peripherals in JavaScript under the MIT licence [R27].
-- Arduino CLI builds sketches from the command line; Padstack pins `arduino:avr:uno` and `arduino-cli` 1.6.1 on the server [R28].
+- Arduino CLI builds sketches from the command line; Kassiter pins `arduino:avr:uno` and `arduino-cli` 1.6.1 on the server [R28].
 - The Arduino Uno R3 documentation and ATmega328P datasheet define pin and timer behavior [R29][R30].
 - KiCad CLI documentation defines ERC, DRC, BOM and fabrication exports [R34].
 - Wokwi elements and tscircuit show reusable part visuals and electronics-as-code schemas [R33][R36].
 
-What Padstack proves now:
+What Kassiter proves now:
 
 - The server compiles the saved Blink sketch with `arduino-cli` and returns Intel HEX.
 - `avr8js` executes the returned HEX at 16 MHz with Timer0/1/2 enabled.
@@ -138,7 +138,7 @@ Limits and next steps:
 Sources:
 
 - Web Content Accessibility Guidelines 2.2 defines focus, keyboard, target size, contrast and status rules [R35].
-- Existing Padstack checks enforce local-only runtime assets: `scripts/check_local_only.py` reports no external origins.
+- Existing Kassiter checks enforce local-only runtime assets: `scripts/check_local_only.py` reports no external origins.
 - Headless captures on 2026-12-29 covered 1920x1080, 1440x900, 390x844, 320x568 and 844x390 landscape. The phone layout has no horizontal overflow at 320px.
 
 Product decisions:
@@ -196,7 +196,7 @@ Product decisions:
 
 1. Cross-check every DC result and every diode/LED branch against ngspice on fixed fixtures. Record absolute error in volts and milliamps.
 2. Add SPICE transient and AC simulations only after the DC probe layer is stable. Define which results the UI labels as DC, transient or AC.
-3. Evaluate Padstack with students using a pre/post concept check informed by DIRECT concepts and a short build-and-debug task.
+3. Evaluate Kassiter with students using a pre/post concept check informed by DIRECT concepts and a short build-and-debug task.
 4. Test the physical ESP32 bench probe for input protection, divider tolerance and ADC calibration. Do not publish a fault diagnosis without a measured calibration record.
 5. Measure agent accuracy on a local set of buggy circuits and compile errors. Treat mistakes in voltage, current or pin claims as test failures.
 6. Keep the licence boundary clear. Prior projects with no licence remain behavior references only; licensed libraries keep their notices.

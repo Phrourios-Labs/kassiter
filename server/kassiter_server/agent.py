@@ -1,4 +1,4 @@
-"""Local agent runtime: bounded OpenAI-compatible tool loop for Padstack."""
+"""Local agent runtime: bounded OpenAI-compatible tool loop for Kassiter."""
 
 from __future__ import annotations
 
@@ -170,7 +170,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
     },
 ]
 
-SYSTEM_PROMPT = """You are Padstack's local bench assistant in a local-first engineering lab.
+SYSTEM_PROMPT = """You are Kassiter's local bench assistant in a local-first engineering lab.
 You run on the lab's own model. You have no shell, no internet and no ability to edit the
 project directly. Use tools to inspect the circuit, point at the bench and propose edits.
 For any circuit change, call propose_patch; never say a change is applied before the user

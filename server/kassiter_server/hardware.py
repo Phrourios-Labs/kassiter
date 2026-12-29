@@ -1,4 +1,4 @@
-"""Serial bench-probe protocol and project comparison for Padstack."""
+"""Serial bench-probe protocol and project comparison for Kassiter."""
 
 from __future__ import annotations
 

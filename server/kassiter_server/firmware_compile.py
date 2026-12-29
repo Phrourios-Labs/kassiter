@@ -1,4 +1,4 @@
-"""Compile a Padstack sketch with a local arduino-cli toolchain."""
+"""Compile a Kassiter sketch with a local arduino-cli toolchain."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from typing import Any, Mapping
 from .store import MAX_FIRMWARE_PATH, ProjectValidationError, _validate_firmware
 
 FQBN = "arduino:avr:uno"
-ARDUINO_CLI_ENV = "PADSTACK_ARDUINO_CLI"
+ARDUINO_CLI_ENV = "KASSITER_ARDUINO_CLI"
 COMPILE_TIMEOUT_S = 60.0
 TOOLCHAIN_TIMEOUT_S = 15.0
 MAX_SOURCE_FILE_BYTES = 64 * 1024
@@ -346,7 +346,7 @@ def compile_firmware(
     stem, sources = _prepare_sources(firmware)
     cli = resolve_arduino_cli(cli_path)
     parent = str(temp_parent) if temp_parent is not None else None
-    with tempfile.TemporaryDirectory(prefix="padstack-compile-", dir=parent) as tmp:
+    with tempfile.TemporaryDirectory(prefix="kassiter-compile-", dir=parent) as tmp:
         temp_root = Path(tmp).resolve()
         sketch_dir = temp_root / stem
         sketch_dir.mkdir()

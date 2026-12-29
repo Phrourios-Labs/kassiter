@@ -1,4 +1,4 @@
-# Contributing to Padstack
+# Contributing to Kassiter
 
 Bug reports with a project archive attached are the most useful thing you can send. For anything
 larger than a bug fix, open an issue first. Security problems go through [SECURITY.md](SECURITY.md).
@@ -22,7 +22,7 @@ and `npm --prefix web run dev`.
 
 - Read the invariants in [AGENTS.md](AGENTS.md). The main ones: nothing loads from a remote host,
   numbers come from solvers and datasheets, and writing to hardware needs a person to confirm it.
-- Board positions live in `server/padstack_server/uno_r3.json` only. A new board needs a data file
+- Board positions live in `server/kassiter_server/uno_r3.json` only. A new board needs a data file
   and a test against an independent source, such as its KiCad footprint.
 - Do not copy code, models or artwork from a project without a permissive licence.
   [docs/REFERENCES.md](docs/REFERENCES.md) lists the ones to stay clear of.

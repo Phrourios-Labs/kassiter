@@ -9,10 +9,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from padstack_server import api_agent
-from padstack_server.config import Settings
-from padstack_server.main import create_app
-from padstack_server.voice import (
+from kassiter_server import api_agent
+from kassiter_server.config import Settings
+from kassiter_server.main import create_app
+from kassiter_server.voice import (
     VoiceBadAudio,
     VoiceError,
     VoiceUnavailable,
