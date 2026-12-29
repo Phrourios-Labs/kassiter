@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import archive, mechanical
+from . import archive, lessons, mechanical
 
 __all__ = [
     "MAX_ATTACHMENT_BYTES",
@@ -208,8 +208,14 @@ def _validate_project_shape(project: dict[str, Any]) -> None:
     mode = project.get("mode")
     if mode not in ("learn", "lab"):
         raise ProjectValidationError("Project mode must be 'learn' or 'lab'.")
-    if "lesson" not in project or project["lesson"] not in ("blink-uno", None):
-        raise ProjectValidationError("Project lesson must be 'blink-uno' or null.")
+    if "lesson" not in project or project["lesson"] not in (
+        None,
+        *lessons.LESSON_IDS,
+    ):
+        allowed = ", ".join(repr(item) for item in lessons.LESSON_IDS)
+        raise ProjectValidationError(
+            f"Project lesson must be one of {allowed} or null."
+        )
     if not isinstance(project.get("name"), str):
         raise ProjectValidationError("Project name must be a string.")
     for key in ("boards", "parts", "wires", "attachments", "notes"):

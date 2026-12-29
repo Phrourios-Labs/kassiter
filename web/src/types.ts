@@ -1,5 +1,12 @@
 export type Mode = 'learn' | 'lab';
 
+export type LessonId =
+  | 'blink-uno'
+  | 'ohms-law'
+  | 'series-resistors'
+  | 'parallel-resistors'
+  | 'led-current';
+
 export type BoardTemplateId = 'arduino-uno-r3';
 
 export type Vec3 = [number, number, number];
@@ -107,7 +114,7 @@ export type ProjectDoc = {
   id: string;
   name: string;
   mode: Mode;
-  lesson: 'blink-uno' | null;
+  lesson: LessonId | null;
   created_at: string;
   updated_at: string;
   revision: number;
@@ -124,7 +131,7 @@ export type ProjectSummary = {
   id: string;
   name: string;
   mode: Mode;
-  lesson: 'blink-uno' | null;
+  lesson: LessonId | null;
   updated_at: string;
   revision: number;
 };
@@ -191,7 +198,9 @@ export type LessonStep = {
 };
 
 export type LessonProgress = {
-  id: string;
+  id: LessonId;
+  title?: string;
+  summary?: string;
   complete: boolean;
   steps: LessonStep[];
 };

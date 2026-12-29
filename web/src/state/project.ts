@@ -23,6 +23,7 @@ import type {
   FocusAction,
   HighlightAction,
   LedColor,
+  LessonId,
   Mode,
   OutputState,
   Part,
@@ -109,6 +110,7 @@ type ProjectState = {
   importProject: (file: File) => Promise<void>;
   renameProject: (name: string) => void;
   setMode: (mode: Mode) => void;
+  setLesson: (lessonId: LessonId | null) => void;
   setNotice: (notice: Notice | null) => void;
   clearNotice: () => void;
   save: () => Promise<boolean>;
@@ -645,6 +647,24 @@ export const useProject = create<ProjectState>((set, get) => {
       mutateProject('change mode', (doc) => {
         doc.mode = mode;
       });
+    },
+
+    setLesson(lessonId: LessonId | null) {
+      if (get().project?.lesson === lessonId) return;
+      mutateProject(
+        'change lesson',
+        (doc) => {
+          doc.lesson = lessonId;
+        },
+        {
+          tool: 'select',
+          placeDraft: null,
+          movePartId: null,
+          wireStart: null,
+          selection: { kind: 'none' },
+          hoverAnchor: null,
+        },
+      );
     },
 
     setNotice(notice: Notice | null) {

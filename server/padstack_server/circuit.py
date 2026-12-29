@@ -6,6 +6,7 @@ import math
 import re
 from typing import Any
 
+from . import lessons
 from .boards import BOARD_TEMPLATES, BoardTemplate, pin_anchor
 
 LED_VF: dict[str, float] = {
@@ -539,121 +540,6 @@ def build_nets(
         parsed["button"],
         warnings,
     )
-
-
-def _lesson_step(step_id: str, title: str, done: bool, hint: str) -> dict[str, Any]:
-    return {"id": step_id, "title": title, "done": bool(done), "hint": hint}
-
-
-def _build_lesson(
-    project: dict[str, Any],
-    board_map: dict[str, BoardTemplate],
-    board_order: list[str],
-    net_of: dict[str, str],
-    resistors: list[dict[str, Any]],
-    leds: list[dict[str, Any]],
-    led_results: list[dict[str, Any]],
-    warnings: list[dict[str, Any]],
-    powered: bool,
-) -> dict[str, Any]:
-    d13_nets = {
-        net_of[pin_anchor(board_id, "D13")]
-        for board_id in board_order
-        if pin_anchor(board_id, "D13") in net_of
-    }
-    gnd_nets = {
-        net_of[pin_anchor(board_id, gnd_pin)]
-        for board_id in board_order
-        for gnd_pin in board_map[board_id]["gnd_pins"]
-        if pin_anchor(board_id, gnd_pin) in net_of
-    }
-
-    resistor_choices = [
-        resistor
-        for resistor in resistors
-        if 100 <= resistor["value"] <= 1000
-    ]
-    led_choices = list(leds)
-    led_by_id = {result["part_id"]: result for result in led_results}
-
-    step_resistor = bool(resistor_choices)
-    step_led = bool(led_choices)
-    step_d13 = False
-    step_resistor_to_led = False
-    step_led_to_gnd = False
-    chain_led_ids: set[str] = set()
-
-    for resistor in resistor_choices:
-        pin_a_net = net_of.get(resistor["pins"]["a"])
-        pin_b_net = net_of.get(resistor["pins"]["b"])
-        for first_net, other_net in ((pin_a_net, pin_b_net), (pin_b_net, pin_a_net)):
-            if first_net not in d13_nets:
-                continue
-            step_d13 = True
-            for led in led_choices:
-                anode_net = net_of.get(led["pins"]["anode"])
-                cathode_net = net_of.get(led["pins"]["cathode"])
-                if anode_net != other_net:
-                    continue
-                step_resistor_to_led = True
-                if cathode_net in gnd_nets:
-                    step_led_to_gnd = True
-                    chain_led_ids.add(led["part_id"])
-
-    has_error = any(warning["severity"] == "error" for warning in warnings)
-    step_current = False
-    if powered and not has_error:
-        for led_id in chain_led_ids:
-            result = led_by_id.get(led_id)
-            if result is None:
-                continue
-            if result["on"] and 5.0 <= result["current_ma"] <= 25.0:
-                step_current = True
-                break
-
-    steps = [
-        _lesson_step(
-            "resistor",
-            "Place a resistor",
-            step_resistor,
-            "Which part limits the current? Add a resistor between 100 and 1000 ohms.",
-        ),
-        _lesson_step(
-            "led",
-            "Place an LED",
-            step_led,
-            "Which part should light up? Add an LED to the breadboard.",
-        ),
-        _lesson_step(
-            "d13_to_resistor",
-            "Wire D13 to the resistor",
-            step_d13,
-            "Where should the signal from D13 go? Connect D13 to one resistor pin.",
-        ),
-        _lesson_step(
-            "resistor_to_led",
-            "Wire the resistor to the LED",
-            step_resistor_to_led,
-            "Which LED pin must current enter? Join the other resistor pin to the LED anode.",
-        ),
-        _lesson_step(
-            "led_to_gnd",
-            "Wire the LED to ground",
-            step_led_to_gnd,
-            "Where must the current return? Connect the LED cathode to a GND pin.",
-        ),
-        _lesson_step(
-            "power_and_current",
-            "Power the LED",
-            step_current,
-            "Is the bench power on, and does the LED draw 5 to 25 mA? Turn power on and check.",
-        ),
-    ]
-    return {
-        "id": "blink-uno",
-        "complete": all(step["done"] for step in steps),
-        "steps": steps,
-    }
 
 
 def _board_pin_info(
@@ -1659,19 +1545,18 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
     else:
         status = "ok"
 
-    lesson = None
-    if project.get("lesson") == "blink-uno":
-        lesson = _build_lesson(
-            project,
-            board_map,
-            board_order,
-            net_of,
-            resistors_in,
-            leds_in,
-            led_results,
-            warnings,
-            powered,
-        )
+    lesson = lessons.build_lesson(
+        project.get("lesson"),
+        board_map=board_map,
+        board_order=board_order,
+        net_of=net_of,
+        resistors=resistors_in,
+        leds=leds_in,
+        resistor_results=resistor_results,
+        led_results=led_results,
+        warnings=warnings,
+        powered=powered,
+    )
 
     return {
         "status": status,
