@@ -1,6 +1,6 @@
 # References and licences
 
-Checked 2026-12-28. Padstack takes behaviour and architecture lessons from these projects. It does not copy code or assets from any project without a permissive licence.
+Checked 2026-12-28; updated 2026-12-29. Padstack takes behaviour and architecture lessons from these projects. It does not copy code or assets from any project without a permissive licence.
 
 ## The projects behind the original brief
 
@@ -24,7 +24,7 @@ Wokwi and Tinkercad Circuits are closed products. Fritzing is a desktop applicat
 
 | Component | Licence | Use |
 |---|---|---|
-| `wokwi/avr8js` | MIT | AVR emulation in a Web Worker |
+| `wokwi/avr8js` | MIT | AVR emulation; 0.21.2 runs the built-in Blink image in the browser main thread today, Web Worker later |
 | `wokwi/rp2040js` | MIT | RP2040 emulation in a Web Worker |
 | `eecircuit-engine` | MIT | Optional later SPICE layer through ngspice compiled to WASM |
 | Three.js, React Three Fiber, drei, Zustand | MIT | 3D bench and UI state |
@@ -44,7 +44,7 @@ These are lab services on the workstation, not third-party cloud endpoints:
 
 All of these stay loopback or tailnet. No app traffic goes to an outside host.
 
-Padstack server dependencies are permissive: FastAPI (MIT), Uvicorn (BSD-3-Clause), pydantic (MIT), httpx (BSD-3-Clause), python-multipart (Apache-2.0), pyserial (BSD-3-Clause), pytest (MIT, development only). Frontend dependencies remain MIT/Apache-2.0 as listed above.
+Padstack server dependencies are permissive: FastAPI (MIT), Uvicorn (BSD-3-Clause), pydantic (MIT), httpx (BSD-3-Clause), python-multipart (Apache-2.0), pyserial (BSD-3-Clause), pytest (MIT, development only). Frontend dependencies remain MIT/Apache-2.0 as listed above; the 2026-12-29 firmware slice added `avr8js` 0.21.2 (MIT). Fabrication exports use only the Python standard library and existing solver modules.
 
 Deployment note (2026-12-28): on workstation the whisper model is `/home/user/kaiwa/models/ggml-small.bin`; `whisper-cli` runs with `-ng` on CPU. Kokoro TTS is configured at `https://gpu-host.example.ts.net:8880` but was unreachable while gpu-host was offline; the API reports 503 until the service is up.
 

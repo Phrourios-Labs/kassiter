@@ -110,6 +110,7 @@ type ProjectState = {
   setNotice: (notice: Notice | null) => void;
   clearNotice: () => void;
   save: () => Promise<boolean>;
+  flushSave: () => Promise<boolean>;
   resolveConflict: () => Promise<void>;
 
   undo: () => void;
@@ -633,6 +634,10 @@ export const useProject = create<ProjectState>((set, get) => {
 
     async save() {
       return saveInternal();
+    },
+
+    async flushSave() {
+      return waitForSaved();
     },
 
     async resolveConflict() {

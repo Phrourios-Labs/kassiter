@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AgentPanel } from './components/AgentPanel';
 import { Diagnostics } from './components/Diagnostics';
+import { ExportsPanel } from './components/ExportsPanel';
+import { FirmwarePanel } from './components/FirmwarePanel';
 import { Inspector } from './components/Inspector';
 import { LearnPanel } from './components/LearnPanel';
 import { Mark } from './components/Mark';
@@ -272,6 +274,7 @@ export default function App() {
 
       <aside className="dock dock-left" aria-label="Projects, guide and parts">
         <ProjectList />
+        <ExportsPanel />
         {mode === 'learn' && <LearnPanel />}
         {mode === 'lab' && (
           <section className="dock-section">
@@ -301,15 +304,16 @@ export default function App() {
         {project && <StageOverlay />}
       </main>
 
-      <aside className="dock dock-right" aria-label="Inspector and local agent">
+      <aside className="dock dock-right" aria-label="Inspector, firmware and local agent">
         <Inspector />
+        <FirmwarePanel />
         <Diagnostics />
         <AgentPanel />
         <PhotoPanel />
       </aside>
 
       <footer className="statusbar">
-        <span className="status-left">Phase 1 bench and agent</span>
+        <span className="status-left">Local engineering bench</span>
         <span className="status-mid">
           {mode === 'learn' ? 'Learn mode' : 'Lab mode'}
           {project

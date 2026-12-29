@@ -9,6 +9,12 @@ import type {
   ProjectSummary,
 } from './types';
 
+export type ProjectExportFile = 'netlist.json' | 'bom.csv' | 'build-sheet.md';
+
+export function projectExportUrl(projectId: string, file: ProjectExportFile): string {
+  return `/api/projects/${encodeURIComponent(projectId)}/export/${file}`;
+}
+
 export type Health = {
   name: string;
   version: string;

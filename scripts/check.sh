@@ -15,6 +15,9 @@ fi
 echo "== web typecheck =="
 npm --prefix web run typecheck
 
+echo "== blink firmware check =="
+npm --prefix web run check:blink
+
 echo "== web build =="
 npm --prefix web run build
 

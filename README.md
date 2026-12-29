@@ -2,20 +2,22 @@
 
 A local-first engineering lab that runs in the browser. One project moves from a breadboard idea to firmware, emulation, a real board, a PCB and an enclosure, then to a printed part and a render. A local agent sits inside the bench: it reads the project, sees through a camera, talks with you and calls tools. Nothing leaves your network.
 
-Status: Phase 1 bench and agent (2026-12-28). The interactive breadboard bench, project store, DC circuit check, Learn lesson, local agent tool loop, camera and voice endpoints, and photo annotations are built. Firmware, emulation, hardware tools, KiCad and Replicator bridges arrive in later phases; see [docs/PLAN.md](docs/PLAN.md).
+Status: Phase 2 in progress (2026-12-29). Phase 1 built the interactive breadboard bench, project store, DC circuit check, Learn lesson, local agent tool loop, camera and voice endpoints, and photo annotations. On 2026-12-29 the UI and 3D bench had a visual polish pass, projects gained firmware sketch files with a real ATmega328P Blink simulation in `avr8js`, and the server gained netlist, BOM and build-sheet exports. Source compilation, more boards, hardware tools, KiCad and Replicator bridges remain open; see [docs/PLAN.md](docs/PLAN.md).
 
 Tailnet deployment: `https://workstation.example.ts.net:8768/` (tailnet only, systemd user unit `padstack.service` on workstation).
 
 ## What works now
 
-- **Projects**: create a blink lesson or blank lab bench, open, rename, save, undo and redo. One folder per project under `PADSTACK_DATA` with `project.json`, `assets/` and `chat.json`; saves are atomic and use revision conflict checks.
-- **3D bench**: procedural Uno R3 board with labelled pins, 600-hole breadboard plus four 50-hole rails, parts tray, hole snapping, wiring to holes and board pins, move/delete, selection, inspector and silkscreen labels. Everything is generated in code; no model files.
-- **Circuit check**: DC nodal solver for 5 V/3V3 rails, D13 output, resistors, LEDs and buttons. Reports shorts, overcurrent, LED current, supply current, nets and the six-step blink lesson. It is not a firmware or transient simulator.
+- **Projects**: create a blink lesson or blank lab bench, open, rename, save, undo and redo. One folder per project under `PADSTACK_DATA` with `project.json`, `assets/` and `chat.json`; saves are atomic and use revision conflict checks. Projects include firmware sketch files; older projects without firmware still load and pick up the Blink sketch on open.
+- **3D bench**: procedural Uno R3 board with labelled pins, 600-hole breadboard plus four 50-hole rails, parts tray, hole snapping, wiring to holes and board pins, move/delete, selection, inspector and silkscreen labels. The 2026-12-29 visual pass added local procedural textures, detailed board and breadboard geometry, materials, lighting and grounded shadows. Everything is generated in code; no model files, remote HDRs or image assets.
+- **Circuit check**: DC nodal solver for 5 V/3V3 rails, D13 output, resistors, LEDs and buttons. Reports shorts, overcurrent, LED current, supply current, nets and the six-step blink lesson. It is not a transient simulator.
+- **Firmware sketchbook and Blink simulation**: edit `main.ino` in the Firmware panel with undo and autosave. Run executes a real bare-metal ATmega328P Blink image in `avr8js` at 16 MHz; PB5 (D13) drives the bench through the normal DC check. The panel states plainly that source compilation is not built yet. `npm --prefix web run check:blink` proves the pin toggles at one-second intervals.
+- **Fabrication exports**: `GET /api/projects/{id}/export/netlist.json`, `bom.csv` and `build-sheet.md` build from the saved project and solver nets. The Exports panel downloads them after ensuring the latest edit is saved. No electrical sign-off is claimed.
 - **Learn and Lab**: Learn shows the Blink on Uno steps with hints and live checks. Lab exposes the free bench, inspector and diagnostics.
 - **Local agent**: FastAPI tool loop against an OpenAI-compatible local endpoint (`agent` alias by default). Tools: `read_project`, `check_circuit`, `highlight`, `focus`, `request_camera_frame`, `annotate_photo`, `propose_patch`. Proposed edits need Apply in the UI; the agent never edits silently. A model can request a camera frame; the client sends one and resumes the turn.
 - **Camera, voice and photos**: browser camera preview with explicit LIVE indicator, one-frame capture to the agent, push-to-talk recording converted to 16 kHz mono WAV and sent to `whisper-cli`, spoken replies through Kokoro, photo upload (phone capture supported), normalized annotation overlays, and photo analysis through the agent. Errors, missing services and offline states are shown plainly.
 - **PWA**: installable shell, service worker, manifest and icons. The API stays network-only. All API traffic is same-origin and the built bundle has no external runtime origins.
-- **Phone layout**: under 980 px the bench, inspector, agent and photos stack into one scrollable page with touch-sized controls.
+- **Responsive UI**: a quiet dark instrument bench with 4px spacing, sentence-case copy, visible focus rings and touch targets sized for phones. Under 980 px the bench, firmware, inspector, agent and photos stack into one scrollable page without horizontal overflow.
 
 ## Quick start
 
@@ -81,18 +83,19 @@ Never expose the port publicly. HTTPS from Tailscale is what lets a phone camera
 ./scripts/check.sh
 ```
 
-The script runs the server tests (store, circuit solver, agent loop, speech, API), the web type check, the production build and the local-only bundle check.
+The script runs the server tests (store, circuit solver, agent loop, speech, fabrication exports, firmware store, API), the web type check, the Blink firmware simulation check, the production build and the local-only bundle check.
 
 ```sh
 PYTHONPATH=server python3 -m pytest -q server/tests
+npm --prefix web run check:blink
 python3 scripts/check_local_only.py
 ```
 
 ## Layout
 
 ```
-server/          FastAPI app, project store, circuit solver, agent loop, speech, tests
-web/             React + Vite PWA: 3D bench, Learn and Lab shells, agent, camera, voice, photos
+server/          FastAPI app, project store, circuit solver, fabrication exports, agent loop, speech, tests
+web/             React + Vite PWA: 3D bench, Learn and Lab shells, firmware simulation, agent, camera, voice, photos
 deploy/          systemd unit and environment template for workstation
 docs/            architecture, phased plan, references and licences, brand direction
 scripts/         local checks and helpers

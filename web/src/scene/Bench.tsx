@@ -1,7 +1,8 @@
-import { Environment, Html, Lightformer, OrbitControls, RoundedBox } from '@react-three/drei';
+import { Html, OrbitControls, RoundedBox } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Breadboard } from './Breadboard';
 import { BreadboardParts } from './BreadboardParts';
 import { WiresLayer } from './WiresLayer';
@@ -314,6 +315,27 @@ function BenchStage() {
   );
 }
 
+function LocalEnvironment() {
+  const gl = useThree((state) => state.gl);
+  const scene = useThree((state) => state.scene);
+
+  useEffect(() => {
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const room = new RoomEnvironment();
+    const target = pmrem.fromScene(room, 0.04);
+    scene.environment = target.texture;
+    scene.environmentIntensity = 0.55;
+    return () => {
+      if (scene.environment === target.texture) scene.environment = null;
+      target.dispose();
+      pmrem.dispose();
+      room.dispose();
+    };
+  }, [gl, scene]);
+
+  return null;
+}
+
 export function Bench() {
   return (
     <Canvas
@@ -349,25 +371,7 @@ export function Bench() {
       <directionalLight position={[-18, 11, -12]} intensity={0.62} color="#9fc6dc" />
       <directionalLight position={[-6, 5, 16]} intensity={0.26} color="#d98a54" />
 
-      <Environment resolution={64} frames={1} environmentIntensity={0.55}>
-        <Lightformer
-          form="rect"
-          color="#ffe0b8"
-          intensity={5}
-          position={[10, 14, 10]}
-          scale={[12, 12, 1]}
-          target={[0, 0, 0]}
-        />
-        <Lightformer
-          form="rect"
-          color="#9fc6dc"
-          intensity={2}
-          position={[-12, 8, -10]}
-          scale={[12, 8, 1]}
-          target={[0, 0, 0]}
-        />
-        <Lightformer form="ring" color="#d98a54" intensity={1.1} position={[0, 12, -12]} scale={6} target={[0, 0, 0]} />
-      </Environment>
+      <LocalEnvironment />
 
       <BenchStage />
       <UnoBoard position={UNO.position} rotation={[0, UNO.rotationY, 0]} />

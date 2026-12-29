@@ -10,7 +10,7 @@ Each phase ends with a check that proves it. A phase stays open until the check 
 - PWA manifest, icons, service worker, local-only check script.
 - Proof: `./scripts/check.sh` passes; the built page loads from the server in a browser.
 
-## Phase 1: the bench and the agent (built 2026-12-28; field check pending)
+## Phase 1: the bench and the agent (built 2026-12-28; UI/3D pass 2026-12-29; field check pending)
 
 Goal: the loop that makes Padstack different works on one project.
 
@@ -39,21 +39,47 @@ Still open for the exit check:
 - Kokoro TTS could not be verified live: gpu-host was offline and `PADSTACK_TTS_URL` timed out; the API returns the documented 503 until Kokoro is running.
 - Real microphone capture in a browser and phone camera permissions over HTTPS are unverified on hardware.
 
-## Phase 2: firmware, emulation and real boards
+Added 2026-12-29:
 
-- Firmware editor and file tree; compile with arduino-cli or PlatformIO on the server.
-- AVR emulation with `avr8js` and RP2040 emulation with `rp2040js` in Web Workers, with virtual parts and serial monitor.
-- Circuit coupling: GPIO pins drive the project's virtual parts; the DC/event layer reports state.
+- UI polish pass on the shell, docks, panels, typography, spacing, copy, focus states and mobile layout; 4 px spacing rhythm, sentence-case copy, 16 px icons and touch targets sized for phones.
+- 3D bench visual pass with local procedural textures for the FR4 board, silkscreen, molded breadboard, parts and bench mat; instanced header pins and solder fillets, detailed Uno connectors and chip, warm and cool lights, contact shadows and aspect-aware camera framing. Local `RoomEnvironment` PMREM avoids remote HDRI presets.
+
+Proof (2026-12-29):
+
+- `./scripts/check.sh` exits 0: 93 server tests, web typecheck, `npm --prefix web run check:blink`, Vite production build (611 modules) and local-only bundle check (8 inert URL literals, no runtime origins).
+- `npm --prefix web run check:blink` output: `PASS blink hex: 18 words (36 bytes)`, `PASS machine: PB5 high at 1000 cycles, low at 16001000 cycles, high at 32001001 cycles`, `PASS simulation: pin13 high -> low -> high, stopped at 32032001 cycles`, `PASS defaults: old project without firmware adopts main.ino Blink`.
+- Live HTTP smoke on a test server: create Blink project with firmware, save edited firmware, check circuit with powered D13 (12.955 mA LED), download netlist JSON, BOM CSV and build-sheet Markdown, and verify 404 envelope for a missing project. Built bundle contains the firmware and export panels.
+- Still unverified: browser rendering and interactions for the new UI, 3D scene and FirmwarePanel; the Browser switch was off during the session.
+
+## Phase 2: firmware, emulation and real boards (partial, started 2026-12-29)
+
+Built 2026-12-29:
+
+- Firmware sketchbook in `ProjectDoc.firmware` with default Blink `main.ino`, optional for old projects; `FirmwarePanel` textarea with undo and autosave; reset to built-in Blink source.
+- Real bare-metal ATmega328P Blink Intel HEX generated deterministically by `web/src/firmware/build_blink.py`; avr8js `CPU` and `AVRIOPort` run at 16 MHz in 16 ms batches, watch PB5 (D13) and drive D13 through a runtime output override on the bench. `npm --prefix web run check:blink` proves PB5 toggles at one-second intervals. Source compilation from the editor is not built; the simulation runs the built-in image and says so in the UI.
+- Server tests for firmware defaults, validation and old projects without firmware (16 tests).
+
+Still open:
+
+- Firmware editor and file tree are minimal (entry file plus source editor); compile with arduino-cli or PlatformIO on the server from edited source.
+- AVR emulation beyond the built-in Blink image; RP2040 emulation with `rp2040js` in a Web Worker; multi-board projects; serial monitor.
+- Circuit coupling beyond D13 output override; GPIO inputs and virtual parts.
 - ESP32 first pass on local QEMU, GPIO and serial bridged to the bench.
-- Board templates: Uno R3, Pico, ESP32 DevKit; then Nano, Mega, C3/S3, Pi 4 and 5 pinout-only targets.
+- Board templates: Uno R3 exists; Pico, ESP32 DevKit, Nano, Mega, C3/S3 and Pi 4/5 pinouts come next.
 - Real hardware: serial scan and read from `lab-mcp`; build and flash through esptool, avrdude, OpenOCD, picotool behind explicit approval; audit entries.
 - Lab mode diagnostics: serial console, logic/serial capture import, scope snapshot read.
 
 Exit check: blink on the Uno simulator, then the same project flashes a real board over USB after one approval; the serial monitor confirms the run; the audit log holds the flash command and result.
 
-## Phase 3: fabrication and repair
+## Phase 3: fabrication and repair (partial, started 2026-12-29)
 
-- Netlist export and KiCad handoff; `kicad-cli` ERC, DRC, Gerber, Excellon, BOM and CPL through gated tools.
+Built 2026-12-29:
+
+- Backend fabrication exports: deterministic netlist JSON, BOM CSV and build-sheet Markdown from the project and solver nets, with tests. Routes live under `/api/projects/{id}/export/`; the Exports panel flushes pending saves and downloads them.
+
+Still open:
+
+- KiCad handoff and `kicad-cli` ERC, DRC, Gerber, Excellon, BOM and CPL through gated tools; no KiCad integration yet.
 - Replicator MCP bridge: board dimensions and holes to enclosure solids, printability report, STL/3MF, Cycles render shown inside the project view.
 - Repair workflow: photo or microscope capture, crop and zoom, model marks parts and test points, checklist with meter or scope steps; originals kept, findings labelled.
 - Part inventory linked to `hardware-lab/docs/bom.csv` and `lab-inventory.md`; project log entries with photos, measurements and settings.
@@ -78,4 +104,4 @@ Exit check: one project produces a fab-ready Gerber set and BOM, a printable enc
 
 ## Immediate next step
 
-Verify Phase 1 in a real browser on desktop and phone (Browser switch on), run one live `agent` and `vision` turn with llama-swap, and start Kokoro (gpu-host) to check spoken replies. Then start Phase 2 with the firmware editor and `avr8js` blink simulation for the same Uno project.
+Field-check the redesigned UI, 3D bench and FirmwarePanel in a real browser on desktop and phone with the Browser switch on; place and wire parts, run the Blink simulation, check the exports and mobile layout. Run one live `agent` and `vision` turn with llama-swap. Then add source compilation for the firmware editor and more board templates for Phase 2.

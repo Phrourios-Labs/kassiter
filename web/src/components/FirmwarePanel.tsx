@@ -173,7 +173,7 @@ export function FirmwarePanel() {
                 : 'Simulation idle'}
         </span>
         <span className="mono firmware-readout">
-          D13 {simState.pin13 ? 'HIGH' : 'LOW'} · {formatCycles(simState.cycles)} cycles
+          D13 {simState.pin13 ? 'high' : 'low'}, {formatCycles(simState.cycles)} cycles
         </span>
       </div>
 
