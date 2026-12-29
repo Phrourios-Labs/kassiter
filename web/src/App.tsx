@@ -340,7 +340,6 @@ export default function App() {
           <div className="dock-group" data-group="project">
             <ProjectList />
             <ExportsPanel />
-            <MechanicalPanel />
           </div>
           <div className="dock-group" data-group="guide">
             {mode === 'learn' && <LearnPanel />}
@@ -374,6 +373,9 @@ export default function App() {
             <Diagnostics />
             <MeterPanel />
             <HardwarePanel />
+          </div>
+          <div className="dock-group" data-group="project">
+            <MechanicalPanel />
           </div>
           <div className="dock-group" data-group="agent">
             <AgentPanel />
