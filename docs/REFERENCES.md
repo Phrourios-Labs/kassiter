@@ -57,4 +57,4 @@ Deployment note (2026-12-28): on workstation the whisper model is `/home/user/ka
 
 ## Name checks
 
-On 2026-12-28: `padstack` is free as a GitHub username, npm package name and PyPI project name. Unrelated repos using the word are minimal. Considered and set aside: `Batholith`, `Fiducial`, `Benthal` (sounds close to the existing `T-Crypt/bathyal` repo). Domains and trademarks were not checked.
+On 2026-12-29: `padstack` is free as an npm package name and PyPI project name. The GitHub name is taken: an organization `PadStack` was created on 2026-12-20. Unrelated repos using the word are minimal. Considered and set aside: `Batholith`, `Fiducial`, `Benthal` (sounds close to the existing `T-Crypt/bathyal` repo). Domains and trademarks were not checked.

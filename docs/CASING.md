@@ -301,7 +301,7 @@ path does not swallow these paths.
 | `POST /api/projects/{id}/mechanical/review` | Recomputes review from the stored casing and current board. Optional JSON body `{"expected_revision": n}`. Updates the stored review and bumps revision when the review changed. Returns `{project, review}` |
 
 The optional Replicator helper uses `PADSTACK_REPLICATOR_HOME` (default
-`/home/user/projects/replicator`) and `PADSTACK_REPLICATOR_PYTHON`. It runs
+`~/projects/replicator`) and `PADSTACK_REPLICATOR_PYTHON`. It runs
 `python -m tools.check` and `python -m tools.printcheck --json` with no shell,
 a 60 second timeout, and output capped at 64 KiB per stream. Without a
 checkout or Python it returns the generated program and a warning.

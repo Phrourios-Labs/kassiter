@@ -6,7 +6,7 @@
 
 Padstack is a local-first electronics workshop in the browser. One project carries an idea from breadboard to circuit check, firmware, measurements, schematic, custom carrier PCB, printed enclosure and final build review. It runs on your machine or tailnet, with no cloud account.
 
-Status: December 2026, v0.2.0. Tailnet: <https://workstation.example.ts.net:8768/> (tailnet only).
+Status: December 2026, v0.2.0. A [Phrourios Labs](https://labs.phrourios.com/) project.
 
 ## What it does
 
@@ -71,7 +71,7 @@ Padstack binds loopback and serves same-origin assets. Runtime calls go only to 
 | `PADSTACK_WHISPER_BIN` | `/usr/bin/whisper-cli` | local speech-to-text binary |
 | `PADSTACK_ARDUINO_CLI` | `arduino-cli` on `PATH` | Uno firmware compiler |
 | `PADSTACK_TSCI_BIN` | `tsci` on `PATH` | tscircuit PCB exporter |
-| `PADSTACK_REPLICATOR_HOME` | `/home/user/projects/replicator` | optional Replicator validation |
+| `PADSTACK_REPLICATOR_HOME` | `~/projects/replicator` | optional Replicator validation |
 | `PADSTACK_DATA` | `~/.local/share/padstack` | project folders |
 
 ## Checks
@@ -120,4 +120,4 @@ Licences and prior art are in [docs/REFERENCES.md](docs/REFERENCES.md).
 
 ## Licence
 
-No licence file has been chosen yet. Until one is added, the code is all rights reserved.
+[Apache-2.0](LICENSE). Copyright 2026 Soteria Solutions LLC and Padstack contributors. The licence does not cover the Padstack or Phrourios Labs names; see [NOTICE](NOTICE).

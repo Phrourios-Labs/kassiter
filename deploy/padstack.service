@@ -4,10 +4,10 @@ After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=/home/user/projects/padstack
-EnvironmentFile=/home/user/projects/padstack/deploy/padstack.env
-Environment=PYTHONPATH=/home/user/projects/padstack/server
-ExecStart=/home/user/projects/padstack/.venv/bin/python -m padstack_server
+WorkingDirectory=%h/projects/padstack
+EnvironmentFile=%h/projects/padstack/deploy/padstack.env
+Environment=PYTHONPATH=%h/projects/padstack/server
+ExecStart=%h/projects/padstack/.venv/bin/python -m padstack_server
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true

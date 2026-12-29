@@ -50,13 +50,17 @@ On the server copy `deploy/padstack.env.example` to `deploy/padstack.env` and in
 | `web/src/media.ts` | image resize, camera frame capture, 16 kHz mono WAV encoding |
 | `web/public/` | PWA manifest, service worker, icons |
 | `firmware/esp32-bench-probe/` | ESP32 serial bench-probe sketch (not compiled in this repo) |
-| `deploy/` | systemd user unit and environment template for workstation |
+| `deploy/` | systemd user unit and environment template |
 | `docs/ARCHITECTURE.md` | system boundaries and decisions |
 | `docs/PLAN.md` | phases and proof checks |
 | `docs/PHASE1_SPEC.md` | Phase 1 contract: document shape, anchors, store API, solver output, agent API |
 | `docs/PCB.md`, `docs/CASING.md`, `docs/HARDWARE.md` | board export, casing package, bench-probe protocol and limits |
 | `docs/REFERENCES.md`, `docs/RESEARCH.md` | prior art, licences, annotated research and design implications |
 | `docs/BRAND.md` | name, tokens, visual rules |
+
+## Contributing
+
+The project is Apache-2.0. Work on a feature branch and open a pull request; do not push to `main`. Do not commit private host names, home paths, keys or project data. Commits carry no AI attribution.
 
 ## Invariants
 

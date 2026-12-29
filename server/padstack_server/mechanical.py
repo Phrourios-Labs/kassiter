@@ -155,7 +155,7 @@ STANDOFF_HOLE_DIAMETER_MM = 3.2
 LIP_WALL_MM = 1.6
 LIP_CLEARANCE_MM = 0.3
 
-DEFAULT_REPLICATOR_HOME = "/home/user/projects/replicator"
+DEFAULT_REPLICATOR_HOME = os.path.expanduser("~/projects/replicator")
 REPLICATOR_TIMEOUT_S = 60
 REPLICATOR_MAX_OUTPUT = 64 * 1024
 
