@@ -11,6 +11,7 @@ import {
   saveProject,
   uploadAttachment,
 } from '../api';
+import { normalizeFirmware } from '../firmware';
 import { anchorExists, parseTerminalHole } from '../scene/layout';
 import type {
   AgentAction,
@@ -131,6 +132,7 @@ type ProjectState = {
   setWireColorById: (id: string, color: string) => void;
   setBenchPower: (on: boolean) => void;
   setOutput: (pin: string, state: 'high' | 'low' | 'off') => void;
+  updateFirmwareFile: (path: string, content: string) => void;
 
   sendAgentMessage: (
     message: string,
@@ -432,6 +434,7 @@ export const useProject = create<ProjectState>((set, get) => {
   }
 
   function adoptProject(doc: ProjectDoc, messages: ChatMessage[]) {
+    doc = { ...doc, firmware: normalizeFirmware(doc.firmware) };
     if (circuitTimer) clearTimeout(circuitTimer);
     circuitTimer = null;
     circuitRun += 1;
@@ -953,6 +956,18 @@ export const useProject = create<ProjectState>((set, get) => {
       mutateProject('set output', (doc) => {
         if (state === 'off') delete doc.bench.outputs[pin];
         else doc.bench.outputs[pin] = state;
+      });
+    },
+
+    updateFirmwareFile(path: string, content: string) {
+      const target = get().project?.firmware?.files.find((item) => item.path === path);
+      if (target && target.content === content) return;
+      mutateProject('edit firmware', (doc) => {
+        const firmware = normalizeFirmware(doc.firmware);
+        const file = firmware.files.find((item) => item.path === path);
+        if (!file) throw new Error(`Firmware file ${path} was not found.`);
+        file.content = content;
+        doc.firmware = firmware;
       });
     },
 

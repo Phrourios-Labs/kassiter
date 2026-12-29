@@ -8,11 +8,13 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
+    "check:blink": "node scripts/check-blink-sim.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "avr8js": "^0.21.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.188.0",

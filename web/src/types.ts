@@ -72,6 +72,16 @@ export type Annotation = {
   certainty: 'observed' | 'inferred' | 'unknown';
 };
 
+export type FirmwareFile = {
+  path: string;
+  content: string;
+};
+
+export type Firmware = {
+  entry: string;
+  files: FirmwareFile[];
+};
+
 export type Attachment = {
   id: string;
   file: string;
@@ -96,6 +106,7 @@ export type ProjectDoc = {
   parts: Part[];
   wires: Wire[];
   bench: BenchState;
+  firmware?: Firmware;
   attachments: Attachment[];
   notes: unknown[];
 };

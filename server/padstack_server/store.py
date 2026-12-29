@@ -36,6 +36,29 @@ MAX_CHAT_CONTENT = 8000
 MAX_LABEL_LENGTH = 200
 MAX_COLOR_LENGTH = 32
 MAX_PIN_RADIUS = 0.2
+MAX_FIRMWARE_FILES = 64
+MAX_FIRMWARE_PATH = 200
+MAX_FIRMWARE_CONTENT = 200_000
+
+DEFAULT_BLINK_SKETCH = """// Blink on Uno: toggle the built-in LED on D13 once per second.
+const int LED_PIN = 13;
+
+void setup() {
+  pinMode(LED_PIN, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LED_PIN, HIGH);
+  delay(1000);
+  digitalWrite(LED_PIN, LOW);
+  delay(1000);
+}
+"""
+
+_DEFAULT_FIRMWARE = {
+    "entry": "main.ino",
+    "files": [{"path": "main.ino", "content": DEFAULT_BLINK_SKETCH}],
+}
 
 _SAFE_PROJECT_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 _SAFE_ASSET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -163,6 +186,55 @@ def _validate_project_shape(project: dict[str, Any]) -> None:
             raise ProjectValidationError(f"Project {key} must be a list.")
     if not isinstance(project.get("bench"), dict):
         raise ProjectValidationError("Project bench must be an object.")
+    if "firmware" in project:
+        _validate_firmware(project["firmware"])
+
+
+def _validate_firmware(firmware: Any) -> None:
+    if not isinstance(firmware, dict):
+        raise ProjectValidationError("Project firmware must be an object.")
+    entry = firmware.get("entry")
+    if not isinstance(entry, str) or not entry.strip():
+        raise ProjectValidationError(
+            "Project firmware entry must be a non-empty string."
+        )
+    if len(entry) > MAX_FIRMWARE_PATH:
+        raise ProjectValidationError(
+            f"Project firmware entry must be at most {MAX_FIRMWARE_PATH} characters."
+        )
+    files = firmware.get("files")
+    if not isinstance(files, list) or not files:
+        raise ProjectValidationError("Project firmware files must be a non-empty list.")
+    if len(files) > MAX_FIRMWARE_FILES:
+        raise ProjectValidationError(
+            f"Project firmware can have at most {MAX_FIRMWARE_FILES} files."
+        )
+    seen_paths: set[str] = set()
+    for index, item in enumerate(files):
+        prefix = f"firmware.files[{index}]"
+        if not isinstance(item, dict):
+            raise ProjectValidationError(f"{prefix} must be an object.")
+        path = item.get("path")
+        if not isinstance(path, str) or not path.strip():
+            raise ProjectValidationError(f"{prefix}.path must be a non-empty string.")
+        if len(path) > MAX_FIRMWARE_PATH:
+            raise ProjectValidationError(
+                f"{prefix}.path must be at most {MAX_FIRMWARE_PATH} characters."
+            )
+        content = item.get("content")
+        if not isinstance(content, str):
+            raise ProjectValidationError(f"{prefix}.content must be a string.")
+        if len(content) > MAX_FIRMWARE_CONTENT:
+            raise ProjectValidationError(
+                f"{prefix}.content must be at most {MAX_FIRMWARE_CONTENT} characters."
+            )
+        if path in seen_paths:
+            raise ProjectValidationError(f"{prefix}.path is duplicated: {path!r}.")
+        seen_paths.add(path)
+    if entry not in seen_paths:
+        raise ProjectValidationError(
+            "Project firmware entry must match one of the firmware files."
+        )
 
 
 def _check_number(value: Any, field: str) -> float:
@@ -350,6 +422,7 @@ class ProjectStore:
                 "parts": [],
                 "wires": [],
                 "bench": copy.deepcopy(spec["bench"]),
+                "firmware": copy.deepcopy(_DEFAULT_FIRMWARE),
                 "attachments": [],
                 "notes": [],
             }
