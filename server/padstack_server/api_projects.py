@@ -9,9 +9,10 @@ import json
 from typing import Any, TypeVar
 
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from . import archive
 from .store import (
     AttachmentTooLarge,
     ProjectConflict,
@@ -112,6 +113,64 @@ async def create_project(request: Request):
     try:
         project = store.create_project(name=payload.name, template=payload.template)
     except ProjectValidationError as exc:
+        return _error(400, "validation_error", str(exc))
+    return JSONResponse(status_code=201, content=project)
+
+
+@router.post("/projects/import")
+async def import_project(request: Request):
+    store = _get_store(request)
+    if isinstance(store, JSONResponse):
+        return store
+    content_length = request.headers.get("content-length")
+    if content_length is not None:
+        try:
+            length = int(content_length)
+        except ValueError:
+            length = None
+        if length is not None and length > archive.MAX_ARCHIVE_REQUEST_BYTES:
+            return _error(
+                413,
+                "archive_too_large",
+                "Archive request exceeds the size limit of "
+                f"{archive.MAX_ARCHIVE_REQUEST_BYTES} bytes.",
+            )
+    try:
+        form = await request.form()
+    except Exception:
+        return _error(
+            400, "invalid_request", "Expected multipart form data with a file field."
+        )
+    try:
+        upload = form.get("file")
+        if (
+            upload is None
+            or isinstance(upload, (str, bytes))
+            or not hasattr(upload, "read")
+        ):
+            return _error(
+                400, "validation_error", "Multipart field 'file' is required."
+            )
+        try:
+            data = await upload.read(archive.MAX_ARCHIVE_REQUEST_BYTES + 1)
+        except Exception:
+            return _error(
+                400, "validation_error", "Could not read the uploaded archive."
+            )
+    finally:
+        await form.close()
+    if len(data) > archive.MAX_ARCHIVE_REQUEST_BYTES:
+        return _error(
+            413,
+            "archive_too_large",
+            "Archive exceeds the size limit of "
+            f"{archive.MAX_ARCHIVE_REQUEST_BYTES} bytes.",
+        )
+    try:
+        project = store.import_archive(data)
+    except archive.ArchiveTooLarge as exc:
+        return _error(413, "archive_too_large", str(exc))
+    except (archive.ArchiveError, ProjectValidationError) as exc:
         return _error(400, "validation_error", str(exc))
     return JSONResponse(status_code=201, content=project)
 
@@ -239,6 +298,25 @@ async def put_chat(project_id: str, request: Request):
     except ProjectValidationError as exc:
         return _error(400, "validation_error", str(exc))
     return {"messages": messages}
+
+
+@router.get("/projects/{project_id:path}/archive.zip")
+def export_archive(project_id: str, request: Request):
+    store = _get_store(request)
+    if isinstance(store, JSONResponse):
+        return store
+    try:
+        data = store.export_archive(project_id)
+    except ProjectNotFound as exc:
+        return _error(404, "not_found", str(exc))
+    except (ProjectValidationError, archive.ArchiveError) as exc:
+        return _error(400, "validation_error", str(exc))
+    filename = f"{project_id}-padstack.zip"
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 # Path converters on the next two routes catch encoded slashes so traversal

@@ -14,11 +14,14 @@ import math
 import os
 import re
 import secrets
+import shutil
 import tempfile
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+from . import archive
 
 __all__ = [
     "MAX_ATTACHMENT_BYTES",
@@ -168,6 +171,34 @@ def _atomic_write(path: Path, data: bytes) -> None:
 def _atomic_write_json(path: Path, value: Any) -> None:
     text = json.dumps(value, ensure_ascii=False, indent=2) + "\n"
     _atomic_write(path, text.encode("utf-8"))
+
+
+def _sanitize_imported_chat(messages: Any) -> list[dict[str, Any]]:
+    if messages is None:
+        return []
+    if not isinstance(messages, list):
+        raise ProjectValidationError("chat.json must be a list.")
+    cleaned: list[dict[str, Any]] = []
+    for message in messages:
+        if not isinstance(message, dict):
+            continue
+        role = message.get("role")
+        if role not in ("user", "assistant"):
+            continue
+        content = message.get("content")
+        if not isinstance(content, str):
+            continue
+        created_at = message.get("created_at")
+        if not isinstance(created_at, str) or not created_at:
+            created_at = _utc_now()
+        cleaned.append(
+            {
+                "role": role,
+                "content": content[:MAX_CHAT_CONTENT],
+                "created_at": created_at,
+            }
+        )
+    return cleaned[-MAX_CHAT_MESSAGES:]
 
 
 def _validate_project_shape(project: dict[str, Any]) -> None:
@@ -439,6 +470,144 @@ class ProjectStore:
                     pass
                 raise
             return copy.deepcopy(project)
+
+    def export_archive(self, project_id: str) -> bytes:
+        with self._lock:
+            project = self._read_project(project_id)
+            chat = self.get_chat(project_id)
+            assets: dict[str, bytes] = {}
+            project_dir = self.projects_dir / project_id
+            assets_dir = project_dir / "assets"
+            if assets_dir.is_dir() and not assets_dir.is_symlink():
+                root = assets_dir.resolve()
+                project_root = project_dir.resolve()
+                if root.is_relative_to(project_root):
+                    for entry in sorted(
+                        assets_dir.iterdir(), key=lambda item: item.name
+                    ):
+                        if not _SAFE_ASSET_NAME.fullmatch(entry.name):
+                            continue
+                        if entry.is_symlink() or not entry.is_file():
+                            continue
+                        resolved = entry.resolve()
+                        if not resolved.is_relative_to(root):
+                            continue
+                        assets[entry.name] = resolved.read_bytes()
+            return archive.build_archive(project, chat, assets)
+
+    def import_archive(self, data: bytes) -> dict[str, Any]:
+        parsed = archive.parse_archive(data)
+        if not isinstance(parsed.project, dict):
+            raise ProjectValidationError("Project data must be an object.")
+        candidate = copy.deepcopy(parsed.project)
+        _validate_project_shape(candidate)
+        attachments = candidate.get("attachments")
+        if not isinstance(attachments, list):
+            raise ProjectValidationError("Project attachments must be a list.")
+        seen_ids: set[str] = set()
+        for index, item in enumerate(attachments):
+            prefix = f"attachments[{index}]"
+            if not isinstance(item, dict):
+                raise ProjectValidationError(f"Project {prefix} must be an object.")
+            attachment_id = item.get("id")
+            if not isinstance(attachment_id, str) or not attachment_id.strip():
+                raise ProjectValidationError(
+                    f"Project {prefix}.id must be a non-empty string."
+                )
+            if attachment_id in seen_ids:
+                raise ProjectValidationError(
+                    f"Project {prefix}.id is duplicated: {attachment_id!r}."
+                )
+            seen_ids.add(attachment_id)
+            rel_file = item.get("file")
+            if not isinstance(rel_file, str) or not rel_file.startswith("assets/"):
+                raise ProjectValidationError(
+                    f"Project {prefix}.file must be an assets/ path."
+                )
+            asset_name = rel_file[len("assets/") :]
+            if not _SAFE_ASSET_NAME.fullmatch(asset_name):
+                raise ProjectValidationError(
+                    f"Project {prefix}.file is not a safe asset path: {rel_file!r}."
+                )
+            if asset_name not in parsed.assets:
+                raise ProjectValidationError(
+                    f"Attachment file is missing from archive: {rel_file}."
+                )
+            asset_bytes = parsed.assets[asset_name]
+            declared_bytes = item.get("bytes")
+            if declared_bytes is not None:
+                if type(declared_bytes) is not int or declared_bytes != len(
+                    asset_bytes
+                ):
+                    raise ProjectValidationError(
+                        f"Project {prefix}.bytes does not match the archived file."
+                    )
+            declared_sha = item.get("sha256")
+            if declared_sha is not None:
+                digest = hashlib.sha256(asset_bytes).hexdigest()
+                if not isinstance(declared_sha, str) or declared_sha.lower() != digest:
+                    raise ProjectValidationError(
+                        f"Project {prefix}.sha256 does not match the archived file."
+                    )
+            if "annotations" in item:
+                marks = item["annotations"]
+                if not isinstance(marks, list):
+                    raise ProjectValidationError(
+                        f"Project {prefix}.annotations must be a list."
+                    )
+                item["annotations"] = [
+                    _validate_annotation(mark, mark_index)
+                    for mark_index, mark in enumerate(marks)
+                ]
+        messages = _sanitize_imported_chat(parsed.chat)
+        name = candidate["name"]
+        base_slug = _slugify(name)
+        with self._lock:
+            self.projects_dir.mkdir(parents=True, exist_ok=True)
+            project_id: str | None = None
+            for _ in range(100):
+                candidate_id = f"{base_slug}-{secrets.token_hex(2)}"
+                if not (self.projects_dir / candidate_id).exists():
+                    project_id = candidate_id
+                    break
+            if project_id is None:
+                raise ProjectValidationError("Could not allocate a unique project id.")
+            now = _utc_now()
+            imported: dict[str, Any] = {
+                "version": 1,
+                "id": project_id,
+                "name": name,
+                "mode": candidate["mode"],
+                "lesson": candidate["lesson"],
+                "created_at": now,
+                "updated_at": now,
+                "revision": 1,
+            }
+            for key, value in candidate.items():
+                if key not in imported:
+                    imported[key] = value
+            staging: Path | None = None
+            try:
+                staging = Path(
+                    tempfile.mkdtemp(
+                        prefix=".import-", dir=str(self.projects_dir)
+                    )
+                )
+                assets_dir = staging / "assets"
+                assets_dir.mkdir()
+                for asset_name in sorted(parsed.assets):
+                    _atomic_write(
+                        assets_dir / asset_name, parsed.assets[asset_name]
+                    )
+                _atomic_write_json(staging / "project.json", imported)
+                _atomic_write_json(staging / "chat.json", messages)
+                os.replace(staging, self.projects_dir / project_id)
+                staging = None
+            except BaseException:
+                if staging is not None:
+                    shutil.rmtree(staging, ignore_errors=True)
+                raise
+            return copy.deepcopy(imported)
 
     def get_project(self, project_id: str) -> dict[str, Any]:
         with self._lock:
