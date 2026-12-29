@@ -9,6 +9,11 @@ import type {
   ProjectDoc,
   ProjectSummary,
 } from './types';
+import type {
+  HardwarePortsResponse,
+  HardwareProbeRequest,
+  HardwareProbeResult,
+} from './hardware';
 
 export type ProjectExportFile = 'netlist.json' | 'bom.csv' | 'build-sheet.md';
 
@@ -188,6 +193,19 @@ export async function compileFirmware(projectId: string): Promise<FirmwareCompil
     `/api/projects/${encodeURIComponent(projectId)}/firmware/compile`,
     { method: 'POST' },
   );
+}
+
+export async function listHardwarePorts(): Promise<HardwarePortsResponse> {
+  return jsonRequest<HardwarePortsResponse>('/api/hardware/ports');
+}
+
+export async function probeHardware(
+  payload: HardwareProbeRequest,
+): Promise<HardwareProbeResult> {
+  return jsonRequest<HardwareProbeResult>('/api/hardware/probe', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function transcribeAudio(wav: Blob): Promise<string> {

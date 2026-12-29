@@ -1,0 +1,225 @@
+.hardware-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hardware-panel .hw-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.hardware-panel .hw-select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.hardware-panel .hw-port-meta {
+  overflow-wrap: anywhere;
+}
+
+.hardware-panel .hw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hardware-panel .hw-actions .btn {
+  flex: 1 1 auto;
+}
+
+.hardware-panel .hw-actions .btn-primary {
+  flex-basis: 100%;
+}
+
+.hardware-panel .hw-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hardware-panel .hw-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hardware-panel .hw-meta {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.hardware-panel .hw-chip,
+.hardware-panel .hw-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hardware-panel .hw-chip::before,
+.hardware-panel .hw-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.hardware-panel .hw-ok {
+  color: var(--good);
+}
+
+.hardware-panel .hw-warn {
+  color: var(--flux);
+}
+
+.hardware-panel .hw-error {
+  color: var(--bad);
+}
+
+.hardware-panel .hw-table-wrap {
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.hardware-panel .hw-table-wrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hardware-panel .hw-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.hardware-panel .hw-table th {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.hardware-panel .hw-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hardware-panel .hw-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.hardware-panel .hw-table td:first-child {
+  min-width: 84px;
+  white-space: normal;
+}
+
+.hardware-panel .hw-channel-label {
+  display: block;
+  color: var(--ink);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.hardware-panel .hw-channel-id {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.hardware-panel .hw-findings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hardware-panel .hw-finding {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  border-radius: 8px;
+  background: var(--panel-2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.hardware-panel .hw-finding-ok {
+  border-left-color: var(--good);
+}
+
+.hardware-panel .hw-finding-warn {
+  border-left-color: var(--flux);
+}
+
+.hardware-panel .hw-finding-error {
+  border-left-color: var(--bad);
+}
+
+.hardware-panel .hw-finding-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hardware-panel .hw-finding-label {
+  color: var(--ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.hardware-panel .hw-finding-delta {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.hardware-panel .hw-finding-text {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 980px) {
+  .hardware-panel .btn {
+    min-height: 44px;
+  }
+
+  .hardware-panel .hw-table {
+    font-size: 13px;
+  }
+
+  .hardware-panel .hw-table th,
+  .hardware-panel .hw-table td {
+    padding: 8px 10px;
+  }
+}
