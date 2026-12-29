@@ -1,6 +1,6 @@
 import { RoundedBox } from '@react-three/drei';
 import { ThreeEvent } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import {
   BB,
@@ -9,6 +9,7 @@ import {
   snapHoleFromLocal,
   type Vec3,
 } from './layout';
+import { makeBreadboardTexture, topPlateGeometry } from './textures';
 import { useProject } from '../state/project';
 
 type Props = {
@@ -20,10 +21,14 @@ const RING_COLOR_HOVER = '#e8aa6f';
 const RING_COLOR_AGENT = '#68c7b5';
 const RING_COLOR_SELECTED = '#e0a33a';
 
+const BOARD_WIDTH = 16.5;
+const BOARD_DEPTH = 5.5;
+const BEVEL = 0.14;
+
 function Ring({ pos, color, radius = 0.13 }: { pos: Vec3; color: string; radius?: number }) {
   return (
-    <mesh position={[pos[0], BB.height + 0.012, pos[2]]} rotation={[-Math.PI / 2, 0, 0]}>
-      <ringGeometry args={[radius - 0.035, radius, 20]} />
+    <mesh position={[pos[0], BB.height + 0.022, pos[2]]} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[radius - 0.035, radius, 22]} />
       <meshBasicMaterial color={color} transparent opacity={0.95} depthWrite={false} />
     </mesh>
   );
@@ -31,6 +36,8 @@ function Ring({ pos, color, radius = 0.13 }: { pos: Vec3; color: string; radius?
 
 export function Breadboard({ position, rotation }: Props) {
   const holes = useMemo(breadboardHolePositions, []);
+  const texture = useMemo(makeBreadboardTexture, []);
+  const topGeometry = useMemo(() => topPlateGeometry(BOARD_WIDTH, BOARD_DEPTH, BEVEL, 0.03), []);
   const holeRef = useRef<THREE.InstancedMesh>(null);
   const groupRef = useRef<THREE.Group>(null);
   const hoverAnchor = useProject((state) => state.hoverAnchor);
@@ -41,12 +48,20 @@ export function Breadboard({ position, rotation }: Props) {
   const clearSelection = useProject((state) => state.clearSelection);
   const tool = useProject((state) => state.tool);
 
+  useEffect(
+    () => () => {
+      texture?.dispose();
+      topGeometry.dispose();
+    },
+    [texture, topGeometry],
+  );
+
   useLayoutEffect(() => {
     const mesh = holeRef.current;
     if (!mesh) return;
     const matrix = new THREE.Matrix4();
     holes.forEach(([x, z], index) => {
-      matrix.makeTranslation(x, BB.height + 0.006, z);
+      matrix.makeTranslation(x, BB.height + 0.007, z);
       mesh.setMatrixAt(index, matrix);
     });
     mesh.instanceMatrix.needsUpdate = true;
@@ -65,7 +80,9 @@ export function Breadboard({ position, rotation }: Props) {
         }
       }
     }
-    return ids.map((id) => ({ id, pos: holeLocal(id) })).filter((item): item is { id: string; pos: Vec3 } => item.pos !== null);
+    return ids
+      .map((id) => ({ id, pos: holeLocal(id) }))
+      .filter((item): item is { id: string; pos: Vec3 } => item.pos !== null);
   }, [highlight, circuit]);
 
   const hoverPos = hoverAnchor && !hoverAnchor.id.includes(':') ? holeLocal(hoverAnchor.id) : null;
@@ -101,37 +118,39 @@ export function Breadboard({ position, rotation }: Props) {
   return (
     <group ref={groupRef} position={position} rotation={rotation}>
       <RoundedBox
-        args={[16.5, BB.height, 5.5]}
-        radius={0.16}
-        smoothness={4}
-        position={[0, BB.height / 2, 0]}
+        args={[BOARD_WIDTH + 0.08, 0.12, BOARD_DEPTH + 0.08]}
+        radius={0.05}
+        smoothness={2}
+        position={[0, 0.06, 0]}
         castShadow
         receiveShadow
       >
-        <meshStandardMaterial color="#e7e2d4" roughness={0.62} metalness={0.02} />
+        <meshStandardMaterial color="#cbc4b2" roughness={0.82} metalness={0.02} />
       </RoundedBox>
 
-      <mesh position={[0, BB.height + 0.003, 0]} receiveShadow>
-        <boxGeometry args={[15.3, 0.008, 0.56]} />
-        <meshStandardMaterial color="#c8c2b1" roughness={0.85} />
+      <RoundedBox
+        args={[BOARD_WIDTH, 0.78, BOARD_DEPTH]}
+        radius={BEVEL}
+        smoothness={3}
+        position={[0, 0.46, 0]}
+        castShadow
+        receiveShadow
+      >
+        <meshStandardMaterial color="#d8d2c1" roughness={0.74} metalness={0.02} />
+      </RoundedBox>
+
+      <mesh position={[0, BB.height + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]} geometry={topGeometry} receiveShadow>
+        <meshStandardMaterial
+          map={texture ?? undefined}
+          color={texture ? '#ffffff' : '#e7e1d2'}
+          roughness={0.8}
+          metalness={0.02}
+        />
       </mesh>
 
-      {[-1, 1].map((side) => (
-        <group key={side}>
-          <mesh position={[0, BB.height + 0.004, side * 2.16]}>
-            <boxGeometry args={[15.2, 0.006, 0.045]} />
-            <meshStandardMaterial color="#b3453d" roughness={0.7} />
-          </mesh>
-          <mesh position={[0, BB.height + 0.004, side * 2.36]}>
-            <boxGeometry args={[15.2, 0.006, 0.045]} />
-            <meshStandardMaterial color="#3c6fa3" roughness={0.7} />
-          </mesh>
-        </group>
-      ))}
-
       <instancedMesh ref={holeRef} args={[undefined, undefined, holes.length]} frustumCulled={false}>
-        <cylinderGeometry args={[0.072, 0.072, 0.014, 10]} />
-        <meshStandardMaterial color="#262b28" roughness={0.95} metalness={0} />
+        <cylinderGeometry args={[0.062, 0.062, 0.012, 8]} />
+        <meshStandardMaterial color="#202523" roughness={0.95} metalness={0.04} />
       </instancedMesh>
 
       {hoverPos && <Ring pos={hoverPos} color={RING_COLOR_HOVER} radius={0.15} />}

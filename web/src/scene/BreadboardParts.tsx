@@ -18,17 +18,19 @@ const LED_COLORS: Record<LedColor, string> = {
 };
 
 const BAND_COLORS: Record<number, string> = {
-  0: '#1c1c1c',
-  1: '#6f4a2a',
-  2: '#b43c30',
-  3: '#d9772f',
-  4: '#d7b84a',
-  5: '#3f8a5c',
-  6: '#3d6fb3',
-  7: '#7a4ea3',
-  8: '#80868a',
-  9: '#e8e4da',
+  0: '#1b1b1b',
+  1: '#5a3a20',
+  2: '#b23a30',
+  3: '#cc6a26',
+  4: '#d9b944',
+  5: '#2f7d4f',
+  6: '#2f5da8',
+  7: '#6a4396',
+  8: '#8a9094',
+  9: '#e9e5da',
 };
+
+const GOLD_BAND = '#c9a24a';
 
 const PREFIXES = ['', 'k', 'M'];
 
@@ -65,7 +67,7 @@ function resistorBands(value: number): string[] {
     BAND_COLORS[first] ?? BAND_COLORS[0],
     BAND_COLORS[second] ?? BAND_COLORS[0],
     BAND_COLORS[multiplier] ?? BAND_COLORS[0],
-    '#c8a64b',
+    GOLD_BAND,
   ];
 }
 
@@ -84,15 +86,24 @@ function Lead({
   if (vertical) {
     return (
       <mesh position={[x, length / 2, 0]} castShadow>
-        <cylinderGeometry args={[0.018, 0.018, length, 8]} />
-        <meshStandardMaterial color={LEAD_COLOR} metalness={0.9} roughness={0.3} />
+        <cylinderGeometry args={[0.02, 0.02, length, 8]} />
+        <meshStandardMaterial color={LEAD_COLOR} metalness={0.92} roughness={0.28} />
       </mesh>
     );
   }
   return (
     <mesh position={[x, y ?? 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-      <cylinderGeometry args={[0.018, 0.018, length, 8]} />
-      <meshStandardMaterial color={LEAD_COLOR} metalness={0.9} roughness={0.3} />
+      <cylinderGeometry args={[0.02, 0.02, length, 8]} />
+      <meshStandardMaterial color={LEAD_COLOR} metalness={0.92} roughness={0.28} />
+    </mesh>
+  );
+}
+
+function LeadCorner({ x, y }: { x: number; y: number }) {
+  return (
+    <mesh position={[x, y, 0]}>
+      <sphereGeometry args={[0.021, 8, 6]} />
+      <meshStandardMaterial color={LEAD_COLOR} metalness={0.92} roughness={0.28} />
     </mesh>
   );
 }
@@ -100,32 +111,34 @@ function Lead({
 function Resistor({ part, span }: { part: ResistorPart; span: number }) {
   const bands = useMemo(() => resistorBands(part.value), [part.value]);
   const half = span / 2;
-  const bodyHalf = 0.31;
+  const bodyHalf = 0.32;
   const leadFrom = bodyHalf;
   const leadTo = half;
   const horizLength = Math.max(0, leadTo - leadFrom);
   const horizCenter = (leadFrom + leadTo) / 2;
+  const bandX = [-0.19, -0.11, -0.03, 0.17];
   return (
     <group>
       {[-1, 1].map((side) => (
         <group key={side}>
-          <Lead x={side * half} length={0.2} vertical />
-          <Lead x={side * horizCenter} y={0.2} length={horizLength} />
+          <Lead x={side * half} length={0.21} vertical />
+          <Lead x={side * horizCenter} y={0.21} length={horizLength} />
+          <LeadCorner x={side * half} y={0.21} />
         </group>
       ))}
-      <mesh position={[0, 0.2, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-        <cylinderGeometry args={[0.105, 0.105, 0.62, 16]} />
-        <meshStandardMaterial color={BODY_COLOR} roughness={0.6} />
+      <mesh position={[0, 0.21, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <capsuleGeometry args={[0.1, 0.44, 4, 14]} />
+        <meshStandardMaterial color={BODY_COLOR} roughness={0.68} metalness={0.02} />
       </mesh>
       {bands.map((color, index) => (
         <mesh
           key={`${index}-${color}`}
-          position={[-0.18 + index * 0.12, 0.2, 0]}
+          position={[bandX[index], 0.21, 0]}
           rotation={[0, 0, Math.PI / 2]}
           castShadow
         >
-          <cylinderGeometry args={[0.109, 0.109, 0.035, 16]} />
-          <meshStandardMaterial color={color} roughness={0.55} />
+          <cylinderGeometry args={[0.103, 0.103, 0.036, 14]} />
+          <meshStandardMaterial color={color} roughness={0.5} />
         </mesh>
       ))}
     </group>
@@ -145,40 +158,60 @@ function Led({
 }) {
   const half = span / 2;
   const lens = LED_COLORS[part.color];
-  const intensity = lit ? Math.min(2.4, 0.65 + currentMa / 14) : 0.02;
+  const darkLens = useMemo(() => new THREE.Color(lens).multiplyScalar(0.42).getStyle(), [lens]);
+  const intensity = lit ? Math.min(1.9, 0.45 + currentMa / 16) : 0.03;
+  const leadY = 0.255;
+  const horizLength = Math.max(0, half - 0.09);
   return (
     <group>
       {[-1, 1].map((side) => (
         <group key={side}>
-          <Lead x={side * half} length={0.26} vertical />
-          <Lead x={side * ((half + 0.12) / 2)} y={0.26} length={Math.max(0, half - 0.12)} />
+          <Lead x={side * half} length={leadY} vertical />
+          <Lead x={side * (0.09 + horizLength / 2)} y={leadY} length={horizLength} />
+          <LeadCorner x={side * half} y={leadY} />
         </group>
       ))}
-      <mesh position={[0, 0.29, 0]} castShadow>
-        <cylinderGeometry args={[0.13, 0.13, 0.08, 20]} />
-        <meshStandardMaterial color="#3b1d1a" roughness={0.5} />
-      </mesh>
-      <mesh position={[0.134, 0.29, 0]}>
-        <boxGeometry args={[0.018, 0.07, 0.15]} />
-        <meshStandardMaterial color="#1c0d0c" roughness={0.7} />
-      </mesh>
-      <mesh position={[0, 0.37, 0]} scale={[1, 1.06, 1]} castShadow>
-        <sphereGeometry args={[0.14, 22, 16]} />
+      <mesh position={[0, 0.268, 0]} castShadow>
+        <cylinderGeometry args={[0.145, 0.145, 0.03, 20]} />
         <meshStandardMaterial
           color={lens}
           emissive={lens}
           emissiveIntensity={intensity}
-          roughness={0.28}
+          roughness={0.22}
           metalness={0}
         />
       </mesh>
+      <mesh position={[0, 0.318, 0]} castShadow>
+        <cylinderGeometry args={[0.122, 0.13, 0.07, 20]} />
+        <meshStandardMaterial
+          color={lens}
+          emissive={lens}
+          emissiveIntensity={intensity}
+          roughness={0.2}
+          metalness={0}
+        />
+      </mesh>
+      <mesh position={[0, 0.353, 0]} scale={[1, 1.05, 1]} castShadow>
+        <sphereGeometry args={[0.122, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshStandardMaterial
+          color={lens}
+          emissive={lens}
+          emissiveIntensity={intensity}
+          roughness={0.18}
+          metalness={0}
+        />
+      </mesh>
+      <mesh position={[0.126, 0.31, 0]}>
+        <boxGeometry args={[0.016, 0.115, 0.15]} />
+        <meshStandardMaterial color={darkLens} roughness={0.4} />
+      </mesh>
       {lit && (
-        <mesh position={[0, 0.37, 0]} scale={[1.22, 1.28, 1.22]}>
-          <sphereGeometry args={[0.14, 18, 12]} />
+        <mesh position={[0, 0.378, 0]} scale={[1.18, 1.24, 1.18]}>
+          <sphereGeometry args={[0.125, 14, 10]} />
           <meshBasicMaterial
             color={lens}
             transparent
-            opacity={Math.min(0.28, 0.08 + currentMa / 100)}
+            opacity={Math.min(0.16, 0.04 + currentMa / 160)}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
           />
@@ -190,29 +223,54 @@ function Led({
 
 function ButtonPartMesh({ part, span }: { part: ButtonPart; span: number }) {
   const half = span / 2;
-  const baseWidth = Math.max(0.38, Math.min(0.56, span * 0.72));
-  const horizLength = Math.max(0, half - baseWidth / 2);
-  const plungerY = part.pressed ? 0.285 : 0.325;
+  const bodyWidth = 0.5;
+  const bodyDepth = 0.44;
+  const leadY = 0.12;
+  const horizLength = Math.max(0, half - bodyWidth / 2);
+  const horizCenter = bodyWidth / 2 + horizLength / 2;
+  const plungerY = part.pressed ? 0.305 : 0.34;
+  const capY = part.pressed ? 0.358 : 0.393;
   return (
     <group>
       {[-1, 1].map((side) => (
         <group key={side}>
-          <Lead x={side * half} length={0.16} vertical />
-          <Lead x={side * ((baseWidth / 2 + half) / 2)} y={0.16} length={horizLength} />
+          <mesh position={[side * half, 0.065, 0]} castShadow>
+            <boxGeometry args={[0.028, 0.13, 0.11]} />
+            <meshStandardMaterial color={LEAD_COLOR} metalness={0.9} roughness={0.3} />
+          </mesh>
+          {horizLength > 0.005 && (
+            <mesh position={[side * horizCenter, leadY, 0]} castShadow>
+              <boxGeometry args={[horizLength, 0.026, 0.11]} />
+              <meshStandardMaterial color={LEAD_COLOR} metalness={0.9} roughness={0.3} />
+            </mesh>
+          )}
         </group>
       ))}
       <RoundedBox
-        args={[baseWidth, 0.15, 0.42]}
-        radius={0.04}
+        args={[bodyWidth, 0.22, bodyDepth]}
+        radius={0.03}
         smoothness={2}
-        position={[0, 0.2, 0]}
+        position={[0, 0.16, 0]}
         castShadow
       >
-        <meshStandardMaterial color="#252b28" roughness={0.58} />
+        <meshStandardMaterial color="#1a1f1d" roughness={0.58} metalness={0.08} />
+      </RoundedBox>
+      <RoundedBox
+        args={[bodyWidth + 0.02, 0.028, bodyDepth + 0.02]}
+        radius={0.012}
+        smoothness={2}
+        position={[0, 0.276, 0]}
+        castShadow
+      >
+        <meshStandardMaterial color="#b6babb" roughness={0.34} metalness={0.82} />
       </RoundedBox>
       <mesh position={[0, plungerY, 0]} castShadow>
-        <cylinderGeometry args={[0.105, 0.115, 0.085, 18]} />
-        <meshStandardMaterial color={part.pressed ? '#59615c' : '#3d4540'} roughness={0.5} />
+        <cylinderGeometry args={[0.112, 0.12, 0.1, 18]} />
+        <meshStandardMaterial color={part.pressed ? '#2c3431' : '#3d4642'} roughness={0.5} />
+      </mesh>
+      <mesh position={[0, capY, 0]}>
+        <cylinderGeometry args={[0.07, 0.07, 0.008, 16]} />
+        <meshStandardMaterial color={part.pressed ? '#222927' : '#2f3734'} roughness={0.55} />
       </mesh>
     </group>
   );
@@ -268,7 +326,7 @@ function PartMesh({
       {part.kind === 'button' && <ButtonPartMesh part={part} span={span} />}
 
       {(selected || highlighted) && (
-        <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[0, 0.018, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[Math.max(0.3, span / 2 + 0.02), Math.max(0.37, span / 2 + 0.09), 28]} />
           <meshBasicMaterial
             color={highlighted ? '#68c7b5' : '#e0a33a'}

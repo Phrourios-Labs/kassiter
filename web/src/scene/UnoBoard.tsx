@@ -1,14 +1,20 @@
 import { RoundedBox } from '@react-three/drei';
 import { ThreeEvent } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { UNO_PIN_WIRE_Y, UNO_PINS, UNO_PIN_MAP, type UnoPinDef } from './layout';
+import { UNO_PIN_WIRE_Y, UNO_PINS, type UnoPinDef } from './layout';
+import { makeChipTexture, makeUnoTexture, topPlateGeometry } from './textures';
 import { useProject } from '../state/project';
 
 type Props = {
   position?: [number, number, number];
   rotation?: [number, number, number];
 };
+
+const BOARD_W = 6.86;
+const BOARD_D = 5.34;
+const BOARD_TOP = 0.18;
+const BOARD_BEVEL = 0.05;
 
 const MOUNT_HOLES: Array<[number, number]> = [
   [-3.05, -1.95],
@@ -17,118 +23,30 @@ const MOUNT_HOLES: Array<[number, number]> = [
   [3.05, 1.95],
 ];
 const ICSP_Z = [-1.22, -0.95, -0.68];
-
-const SMDS: Array<{
-  position: [number, number, number];
-  size: [number, number, number];
-  color: string;
-}> = [
-  { position: [2.2, 0.21, 0.25], size: [0.32, 0.06, 0.16], color: '#c8c0ad' },
-  { position: [2.42, 0.21, 0.55], size: [0.24, 0.06, 0.14], color: '#151817' },
-  { position: [2.15, 0.21, 0.92], size: [0.28, 0.06, 0.15], color: '#c8c0ad' },
-  { position: [2.5, 0.21, 1.3], size: [0.22, 0.06, 0.13], color: '#151817' },
-  { position: [-0.55, 0.21, -1.0], size: [0.3, 0.06, 0.16], color: '#c8c0ad' },
-  { position: [-0.2, 0.21, -1.32], size: [0.24, 0.06, 0.14], color: '#151817' },
+const ICSP_POS: Array<[number, number]> = ICSP_Z.flatMap((z) => [
+  [3.02, z] as [number, number],
+  [3.14, z] as [number, number],
+]);
+const ALL_PINS: Array<[number, number]> = [
+  ...UNO_PINS.map((pin) => [pin.x, pin.z] as [number, number]),
+  ...ICSP_POS,
 ];
 
-const TOP_BLOCKS: Array<{ pins: UnoPinDef[]; z: number }> = [
-  { pins: ['D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'].map((name) => UNO_PIN_MAP[name]), z: -2.22 },
-  {
-    pins: ['D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'GND3', 'AREF', 'SDA', 'SCL'].map(
-      (name) => UNO_PIN_MAP[name],
-    ),
-    z: -2.22,
-  },
+const CHIP_X = 0.45;
+const CHIP_Z = 0.72;
+const CHIP_XS = Array.from({ length: 14 }, (_, index) => CHIP_X + (index - 6.5) * 0.14);
+
+const SMD_LIST: Array<{ x: number; z: number; size: [number, number, number]; color: string }> = [
+  { x: 0.35, z: -0.3, size: [0.28, 0.06, 0.14], color: '#c9c1ae' },
+  { x: 0.78, z: -0.3, size: [0.22, 0.06, 0.12], color: '#161a19' },
+  { x: 1.18, z: -0.3, size: [0.28, 0.06, 0.14], color: '#c9c1ae' },
+  { x: 0.55, z: -0.72, size: [0.22, 0.06, 0.12], color: '#161a19' },
+  { x: 1.55, z: -0.55, size: [0.26, 0.06, 0.14], color: '#c9c1ae' },
+  { x: 2.52, z: 0.22, size: [0.3, 0.07, 0.16], color: '#c9c1ae' },
+  { x: 2.55, z: 0.95, size: [0.24, 0.07, 0.12], color: '#161a19' },
+  { x: 2.45, z: 1.55, size: [0.3, 0.07, 0.15], color: '#c9c1ae' },
+  { x: -0.55, z: -0.85, size: [0.24, 0.06, 0.13], color: '#161a19' },
 ];
-const BOTTOM_BLOCKS: Array<{ pins: UnoPinDef[]; z: number }> = [
-  {
-    pins: ['NC', 'IOREF', 'RESET', '3V3', '5V', 'GND1', 'GND2', 'VIN'].map(
-      (name) => UNO_PIN_MAP[name],
-    ),
-    z: 2.22,
-  },
-  { pins: ['A0', 'A1', 'A2', 'A3', 'A4', 'A5'].map((name) => UNO_PIN_MAP[name]), z: 2.22 },
-];
-
-function makeSilkscreenTexture(): THREE.CanvasTexture | null {
-  const width = 2048;
-  const height = Math.round((width * 5.34) / 6.86);
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  ctx.clearRect(0, 0, width, height);
-
-  const toX = (x: number) => ((x + 3.43) / 6.86) * width;
-  const toY = (z: number) => ((z + 2.67) / 5.34) * height;
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
-  // Group labels.
-  ctx.fillStyle = 'rgba(214, 229, 220, 0.56)';
-  ctx.font = '600 27px ui-monospace, "SFMono-Regular", Menlo, monospace';
-  ctx.fillText('DIGITAL', toX(0.88), toY(-1.38));
-  ctx.fillText('POWER', toX(-0.42), toY(1.38));
-  ctx.fillText('ANALOG', toX(2.42), toY(1.38));
-
-  // Board name, kept subtle under the components.
-  ctx.fillStyle = 'rgba(214, 229, 220, 0.42)';
-  ctx.font = '700 56px ui-monospace, "SFMono-Regular", Menlo, monospace';
-  ctx.fillText('UNO R3', toX(0.1), toY(-0.15));
-  ctx.font = '500 22px ui-monospace, "SFMono-Regular", Menlo, monospace';
-  ctx.fillStyle = 'rgba(214, 229, 220, 0.34)';
-  ctx.fillText('PADSTACK BENCH TEMPLATE', toX(-0.4), toY(1.0));
-
-  // Pin labels and short ticks back toward the header.
-  ctx.font = '600 25px ui-monospace, "SFMono-Regular", Menlo, monospace';
-  ctx.strokeStyle = 'rgba(214, 229, 220, 0.4)';
-  ctx.lineWidth = 2.5;
-  for (const pin of UNO_PINS) {
-    const inside = pin.side === 'top' ? pin.z + 0.37 : pin.z - 0.37;
-    ctx.fillStyle = 'rgba(226, 238, 231, 0.82)';
-    ctx.fillText(pin.label, toX(pin.x), toY(inside));
-    const tickStart = pin.side === 'top' ? pin.z + 0.17 : pin.z - 0.17;
-    const tickEnd = pin.side === 'top' ? pin.z + 0.07 : pin.z - 0.07;
-    ctx.beginPath();
-    ctx.moveTo(toX(pin.x), toY(tickStart));
-    ctx.lineTo(toX(pin.x), toY(tickEnd));
-    ctx.stroke();
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-function HeaderBlock({ pins }: { pins: UnoPinDef[] }) {
-  const xs = pins.map((pin) => pin.x);
-  const center = (Math.min(...xs) + Math.max(...xs)) / 2;
-  const width = Math.max(...xs) - Math.min(...xs) + 0.3;
-  const z = pins[0].z;
-  return (
-    <group>
-      <RoundedBox
-        args={[width, 0.3, 0.26]}
-        radius={0.05}
-        smoothness={2}
-        position={[center, 0.33, z]}
-        castShadow
-      >
-        <meshStandardMaterial color="#141816" roughness={0.65} />
-      </RoundedBox>
-      {pins.map((pin) => (
-        <mesh key={pin.name} position={[pin.x, 0.56, z]} castShadow>
-          <boxGeometry args={[0.06, 0.44, 0.06]} />
-          <meshStandardMaterial color="#d7aa4e" metalness={0.95} roughness={0.3} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
 
 function PinTargets({ highlighted }: { highlighted: Set<string> }) {
   const hoverAnchor = useProject((state) => state.hoverAnchor);
@@ -179,36 +97,148 @@ function PinTargets({ highlighted }: { highlighted: Set<string> }) {
   );
 }
 
-function HeaderPin({ x, z }: { x: number; z: number }) {
-  return (
-    <mesh position={[x, 0.56, z]} castShadow>
-      <boxGeometry args={[0.06, 0.44, 0.06]} />
-      <meshStandardMaterial color="#d7aa4e" metalness={0.95} roughness={0.3} />
-    </mesh>
-  );
-}
-
 function Capacitor({ x, z }: { x: number; z: number }) {
   return (
-    <group position={[x, 0.45, z]}>
-      <mesh castShadow>
-        <cylinderGeometry args={[0.27, 0.27, 0.5, 20]} />
-        <meshStandardMaterial color="#1b1e20" roughness={0.55} metalness={0.25} />
+    <group position={[x, BOARD_TOP, z]}>
+      <mesh position={[0, 0.014, 0]} castShadow>
+        <cylinderGeometry args={[0.25, 0.25, 0.028, 18]} />
+        <meshStandardMaterial color="#141817" roughness={0.6} />
       </mesh>
-      <mesh position={[0, 0.26, 0]}>
-        <cylinderGeometry args={[0.245, 0.245, 0.03, 20]} />
-        <meshStandardMaterial color="#c4c8c9" metalness={0.85} roughness={0.32} />
+      <mesh position={[0, 0.238, 0]} castShadow>
+        <cylinderGeometry args={[0.235, 0.235, 0.42, 18]} />
+        <meshStandardMaterial color="#1c2224" roughness={0.38} metalness={0.42} />
+      </mesh>
+      <mesh position={[0, 0.457, 0]} castShadow>
+        <cylinderGeometry args={[0.215, 0.215, 0.018, 18]} />
+        <meshStandardMaterial color="#c2c7c8" metalness={0.88} roughness={0.28} />
+      </mesh>
+      <mesh position={[-0.06, 0.468, 0]}>
+        <boxGeometry args={[0.1, 0.004, 0.22]} />
+        <meshStandardMaterial color="#2b3231" roughness={0.55} />
+      </mesh>
+      <mesh position={[0.222, 0.238, 0.02]}>
+        <boxGeometry args={[0.03, 0.34, 0.13]} />
+        <meshStandardMaterial color="#93a5a8" roughness={0.65} />
       </mesh>
     </group>
   );
 }
 
+function Smd({
+  x,
+  z,
+  size,
+  color,
+}: {
+  x: number;
+  z: number;
+  size: [number, number, number];
+  color: string;
+}) {
+  const [sx, sy, sz] = size;
+  const y = BOARD_TOP + sy / 2 + 0.004;
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position={[0, y, 0]} castShadow>
+        <boxGeometry args={[sx, sy, sz]} />
+        <meshStandardMaterial color={color} roughness={0.55} metalness={0.08} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[side * (sx / 2 - 0.015), y + 0.002, 0]} castShadow>
+          <boxGeometry args={[0.03, sy + 0.008, sz + 0.008]} />
+          <meshStandardMaterial color="#b9bdbb" metalness={0.86} roughness={0.35} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function OnboardLed({ x, z, color, lit }: { x: number; z: number; color: string; lit: boolean }) {
+  return (
+    <group position={[x, BOARD_TOP, z]}>
+      <mesh position={[0, 0.03, 0]} castShadow>
+        <boxGeometry args={[0.16, 0.06, 0.1]} />
+        <meshStandardMaterial color="#d7d2c2" roughness={0.55} />
+      </mesh>
+      <mesh position={[0, 0.07, 0]}>
+        <boxGeometry args={[0.075, 0.03, 0.07]} />
+        <meshStandardMaterial
+          color={color}
+          emissive={color}
+          emissiveIntensity={lit ? 1.7 : 0.02}
+          roughness={0.25}
+        />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[side * 0.085, 0.03, 0]} castShadow>
+          <boxGeometry args={[0.02, 0.062, 0.1]} />
+          <meshStandardMaterial color="#b9bdbb" metalness={0.85} roughness={0.35} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 export function UnoBoard({ position, rotation }: Props) {
-  const texture = useMemo(makeSilkscreenTexture, []);
+  const texture = useMemo(makeUnoTexture, []);
+  const chipTexture = useMemo(makeChipTexture, []);
+  const topGeometry = useMemo(() => topPlateGeometry(BOARD_W, BOARD_D, BOARD_BEVEL, 0.02), []);
+  const pinRef = useRef<THREE.InstancedMesh>(null);
+  const baseRef = useRef<THREE.InstancedMesh>(null);
+  const solderRef = useRef<THREE.InstancedMesh>(null);
+  const chipLegsRef = useRef<THREE.InstancedMesh>(null);
+  const chipDropsRef = useRef<THREE.InstancedMesh>(null);
+  const soicPinsRef = useRef<THREE.InstancedMesh>(null);
   const highlight = useProject((state) => state.highlight);
   const circuit = useProject((state) => state.circuit);
+  const benchOn = useProject((state) => Boolean(state.project?.bench.power));
+  const d13High = useProject((state) => state.project?.bench.outputs.D13 === 'high');
 
-  useEffect(() => () => texture?.dispose(), [texture]);
+  useEffect(
+    () => () => {
+      texture?.dispose();
+      chipTexture?.dispose();
+      topGeometry.dispose();
+    },
+    [texture, chipTexture, topGeometry],
+  );
+
+  useLayoutEffect(() => {
+    const matrix = new THREE.Matrix4();
+    const setAll = (mesh: THREE.InstancedMesh | null, place: (index: number) => THREE.Matrix4) => {
+      if (!mesh) return;
+      for (let i = 0; i < mesh.count; i += 1) mesh.setMatrixAt(i, place(i));
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    };
+    setAll(pinRef.current, (i) => {
+      const [x, z] = ALL_PINS[i];
+      return matrix.makeTranslation(x, 0.56, z);
+    });
+    setAll(baseRef.current, (i) => {
+      const [x, z] = ALL_PINS[i];
+      return matrix.makeTranslation(x, 0.265, z);
+    });
+    setAll(solderRef.current, (i) => {
+      const [x, z] = ALL_PINS[i];
+      return matrix.makeTranslation(x, 0.206, z);
+    });
+    setAll(chipLegsRef.current, (i) => {
+      const side = i < 14 ? -1 : 1;
+      const x = CHIP_XS[i % 14];
+      return matrix.makeTranslation(x, 0.445, CHIP_Z + side * 0.315);
+    });
+    setAll(chipDropsRef.current, (i) => {
+      const side = i < 14 ? -1 : 1;
+      const x = CHIP_XS[i % 14];
+      return matrix.makeTranslation(x, 0.376, CHIP_Z + side * 0.375);
+    });
+    setAll(soicPinsRef.current, (i) => {
+      const side = i < 6 ? 1 : -1;
+      const x = -1.45 + (i % 6 - 2.5) * 0.085;
+      return matrix.makeTranslation(x, 0.198, -1.45 + side * 0.245);
+    });
+  }, []);
 
   const highlightedPins = useMemo(() => {
     const names = new Set<string>();
@@ -228,142 +258,204 @@ export function UnoBoard({ position, rotation }: Props) {
   return (
     <group position={position} rotation={rotation}>
       <RoundedBox
-        args={[6.86, 0.18, 5.34]}
-        radius={0.07}
+        args={[BOARD_W, BOARD_TOP, BOARD_D]}
+        radius={BOARD_BEVEL}
         smoothness={3}
-        position={[0, 0.09, 0]}
+        position={[0, BOARD_TOP / 2, 0]}
         castShadow
         receiveShadow
       >
-        <meshStandardMaterial color="#1d6b49" roughness={0.5} metalness={0.12} />
+        <meshStandardMaterial color="#17583c" roughness={0.52} metalness={0.08} />
       </RoundedBox>
 
-      {texture && (
-        <mesh position={[0, 0.186, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
-          <planeGeometry args={[6.86, 5.34]} />
+      <mesh
+        position={[0, BOARD_TOP + 0.0014, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        geometry={topGeometry}
+        receiveShadow
+      >
+        <meshStandardMaterial
+          map={texture ?? undefined}
+          color={texture ? '#ffffff' : '#1e6a49'}
+          roughness={0.5}
+          metalness={0.08}
+        />
+      </mesh>
+
+      {MOUNT_HOLES.map(([x, z]) => (
+        <group key={`${x}:${z}`} position={[x, BOARD_TOP + 0.003, z]}>
+          <mesh>
+            <cylinderGeometry args={[0.17, 0.17, 0.012, 18]} />
+            <meshStandardMaterial color="#cfa258" metalness={0.82} roughness={0.35} />
+          </mesh>
+          <mesh position={[0, 0.003, 0]}>
+            <cylinderGeometry args={[0.095, 0.095, 0.018, 14]} />
+            <meshStandardMaterial color="#090d0c" roughness={0.9} />
+          </mesh>
+        </group>
+      ))}
+
+      <instancedMesh ref={solderRef} args={[undefined, undefined, ALL_PINS.length]} castShadow>
+        <cylinderGeometry args={[0.042, 0.096, 0.06, 10]} />
+        <meshStandardMaterial color="#b8bdb9" metalness={0.88} roughness={0.33} />
+      </instancedMesh>
+      <instancedMesh ref={baseRef} args={[undefined, undefined, ALL_PINS.length]} castShadow receiveShadow>
+        <boxGeometry args={[0.13, 0.17, 0.13]} />
+        <meshStandardMaterial color="#111513" roughness={0.68} />
+      </instancedMesh>
+      <instancedMesh ref={pinRef} args={[undefined, undefined, ALL_PINS.length]} castShadow>
+        <boxGeometry args={[0.06, 0.44, 0.06]} />
+        <meshStandardMaterial color="#d2a64a" metalness={0.9} roughness={0.32} />
+      </instancedMesh>
+
+      <RoundedBox
+        args={[2.32, 0.14, 0.78]}
+        radius={0.03}
+        smoothness={2}
+        position={[CHIP_X, 0.25, CHIP_Z]}
+        castShadow
+      >
+        <meshStandardMaterial color="#111413" roughness={0.62} />
+      </RoundedBox>
+      <RoundedBox
+        args={[1.96, 0.22, 0.5]}
+        radius={0.025}
+        smoothness={2}
+        position={[CHIP_X, 0.47, CHIP_Z]}
+        castShadow
+      >
+        <meshStandardMaterial color="#141819" roughness={0.66} metalness={0.05} />
+      </RoundedBox>
+      {chipTexture && (
+        <mesh position={[CHIP_X, 0.583, CHIP_Z]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[1.84, 0.4]} />
           <meshStandardMaterial
-            map={texture}
+            map={chipTexture}
             transparent
             depthWrite={false}
             roughness={0.6}
-            metalness={0}
             polygonOffset
-            polygonOffsetFactor={-2}
+            polygonOffsetFactor={-1}
           />
         </mesh>
       )}
+      <instancedMesh ref={chipLegsRef} args={[undefined, undefined, 28]} castShadow>
+        <boxGeometry args={[0.045, 0.026, 0.17]} />
+        <meshStandardMaterial color="#b9bdb8" metalness={0.9} roughness={0.3} />
+      </instancedMesh>
+      <instancedMesh ref={chipDropsRef} args={[undefined, undefined, 28]} castShadow>
+        <boxGeometry args={[0.045, 0.115, 0.026]} />
+        <meshStandardMaterial color="#b9bdb8" metalness={0.9} roughness={0.3} />
+      </instancedMesh>
 
-      {MOUNT_HOLES.map(([x, z]) => (
-        <group key={`${x}:${z}`} position={[x, 0.184, z]}>
-          <mesh>
-            <cylinderGeometry args={[0.16, 0.16, 0.012, 18]} />
-            <meshStandardMaterial color="#cfa258" metalness={0.85} roughness={0.35} />
-          </mesh>
-          <mesh position={[0, 0.004, 0]}>
-            <cylinderGeometry args={[0.095, 0.095, 0.016, 16]} />
-            <meshStandardMaterial color="#0a0f0d" roughness={0.9} />
-          </mesh>
-        </group>
-      ))}
-
-      {TOP_BLOCKS.map((block) => (
-        <HeaderBlock key={`top-${block.pins[0].name}`} pins={block.pins} />
-      ))}
-      {BOTTOM_BLOCKS.map((block) => (
-        <HeaderBlock key={`bottom-${block.pins[0].name}`} pins={block.pins} />
-      ))}
-
-      <RoundedBox
-        args={[0.28, 0.28, 0.88]}
-        radius={0.05}
-        smoothness={2}
-        position={[3.08, 0.32, -0.95]}
-        castShadow
-      >
-        <meshStandardMaterial color="#141816" roughness={0.65} />
-      </RoundedBox>
-      {ICSP_Z.map((z) => (
-        <group key={z}>
-          <HeaderPin x={3.02} z={z} />
-          <HeaderPin x={3.14} z={z} />
-        </group>
-      ))}
-
-      <RoundedBox
-        args={[1.35, 0.68, 1.16]}
-        radius={0.05}
-        smoothness={2}
-        position={[-2.72, 0.52, -1.52]}
-        castShadow
-      >
-        <meshStandardMaterial color="#c6cbce" metalness={0.88} roughness={0.28} />
-      </RoundedBox>
-      <mesh position={[-3.4, 0.5, -1.52]}>
-        <boxGeometry args={[0.04, 0.36, 0.64]} />
-        <meshStandardMaterial color="#171b1a" roughness={0.6} />
-      </mesh>
-
-      <RoundedBox
-        args={[2.05, 0.84, 0.95]}
-        radius={0.06}
-        smoothness={2}
-        position={[-2.38, 0.6, 0.35]}
-        castShadow
-      >
-        <meshStandardMaterial color="#171b1a" roughness={0.62} />
-      </RoundedBox>
-      <mesh position={[-3.43, 0.58, 0.35]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.27, 0.27, 0.06, 20]} />
-        <meshStandardMaterial color="#2c3130" metalness={0.6} roughness={0.4} />
-      </mesh>
-      <mesh position={[-3.47, 0.58, 0.35]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.11, 0.11, 0.06, 16]} />
-        <meshStandardMaterial color="#070909" roughness={0.8} />
-      </mesh>
-
-      <RoundedBox
-        args={[2.15, 0.2, 0.62]}
-        radius={0.04}
-        smoothness={2}
-        position={[0.45, 0.28, 0.65]}
-        castShadow
-      >
-        <meshStandardMaterial color="#151817" roughness={0.58} />
-      </RoundedBox>
-      {[-0.41, 0.41].map((dz) => (
-        <mesh key={dz} position={[0.45, 0.2, 0.65 + dz]}>
-          <boxGeometry args={[2.05, 0.04, 0.08]} />
-          <meshStandardMaterial color="#b9bdc0" metalness={0.9} roughness={0.3} />
+      <group position={[2.15, BOARD_TOP, 0.72]}>
+        <mesh position={[0, 0.3, 0]} scale={[1.5, 1, 0.82]} castShadow>
+          <cylinderGeometry args={[0.115, 0.115, 0.44, 16]} />
+          <meshStandardMaterial color="#c5c9cb" metalness={0.86} roughness={0.28} />
         </mesh>
-      ))}
-      <mesh position={[-0.48, 0.383, 0.65]}>
-        <cylinderGeometry args={[0.055, 0.055, 0.012, 12]} />
-        <meshStandardMaterial color="#3a3f3d" roughness={0.7} />
-      </mesh>
-
-      {SMDS.map((smd) => (
-        <mesh key={smd.position.join(':')} position={smd.position} castShadow>
-          <boxGeometry args={smd.size} />
-          <meshStandardMaterial color={smd.color} roughness={0.55} metalness={0.08} />
+        {[-1, 1].map((side) => (
+          <mesh key={side} position={[side * 0.11, 0.05, 0]} castShadow>
+            <cylinderGeometry args={[0.018, 0.018, 0.1, 8]} />
+            <meshStandardMaterial color="#b9bdb8" metalness={0.9} roughness={0.3} />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.02, 0]}>
+          <cylinderGeometry args={[0.085, 0.095, 0.04, 12]} />
+          <meshStandardMaterial color="#161a19" roughness={0.7} />
         </mesh>
+      </group>
+
+      <group position={[-2.35, BOARD_TOP, -2.37]}>
+        <RoundedBox args={[0.44, 0.12, 0.38]} radius={0.03} smoothness={2} position={[0, 0.06, 0]} castShadow>
+          <meshStandardMaterial color="#bfc4c5" metalness={0.8} roughness={0.34} />
+        </RoundedBox>
+        <mesh position={[0, 0.15, 0]} castShadow>
+          <cylinderGeometry args={[0.105, 0.115, 0.1, 16]} />
+          <meshStandardMaterial color="#2b322f" roughness={0.55} />
+        </mesh>
+      </group>
+
+      <group position={[-2.78, BOARD_TOP, -1.55]}>
+        <RoundedBox args={[1.42, 0.66, 1.14]} radius={0.05} smoothness={2} position={[0, 0.33, 0]} castShadow>
+          <meshStandardMaterial color="#b9bec1" metalness={0.82} roughness={0.32} />
+        </RoundedBox>
+        <mesh position={[-0.714, 0.34, 0]}>
+          <boxGeometry args={[0.032, 0.52, 0.94]} />
+          <meshStandardMaterial color="#1a1e1f" roughness={0.5} />
+        </mesh>
+        <mesh position={[-0.732, 0.34, 0]}>
+          <boxGeometry args={[0.018, 0.34, 0.64]} />
+          <meshStandardMaterial color="#070909" roughness={0.85} />
+        </mesh>
+        <mesh position={[-0.743, 0.32, 0]}>
+          <boxGeometry args={[0.014, 0.07, 0.46]} />
+          <meshStandardMaterial color="#c7c9c4" roughness={0.62} />
+        </mesh>
+        {[-1, 1].map((side) => (
+          <mesh key={side} position={[0, 0.015, side * 0.63]} castShadow>
+            <boxGeometry args={[0.26, 0.03, 0.12]} />
+            <meshStandardMaterial color="#b9bec1" metalness={0.8} roughness={0.35} />
+          </mesh>
+        ))}
+      </group>
+
+      <group position={[-2.38, BOARD_TOP, 0.35]}>
+        <RoundedBox args={[2.05, 0.78, 0.95]} radius={0.06} smoothness={2} position={[0, 0.39, 0]} castShadow>
+          <meshStandardMaterial color="#161a19" roughness={0.58} metalness={0.15} />
+        </RoundedBox>
+        <mesh position={[0, 0.782, 0]}>
+          <boxGeometry args={[1.3, 0.01, 0.03]} />
+          <meshStandardMaterial color="#0c100f" roughness={0.7} />
+        </mesh>
+        <mesh position={[-1.06, 0.37, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.27, 0.27, 0.09, 18]} />
+          <meshStandardMaterial color="#2d3231" metalness={0.7} roughness={0.36} />
+        </mesh>
+        <mesh position={[-1.115, 0.37, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.115, 0.115, 0.05, 16]} />
+          <meshStandardMaterial color="#050707" roughness={0.85} />
+        </mesh>
+        <mesh position={[-1.13, 0.37, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.032, 0.032, 0.1, 10]} />
+          <meshStandardMaterial color="#b99a5a" metalness={0.85} roughness={0.35} />
+        </mesh>
+      </group>
+
+      <RoundedBox args={[0.58, 0.12, 0.42]} radius={0.02} smoothness={2} position={[-1.45, 0.24, -1.45]} castShadow>
+        <meshStandardMaterial color="#161a1b" roughness={0.62} />
+      </RoundedBox>
+      <instancedMesh ref={soicPinsRef} args={[undefined, undefined, 12]} castShadow>
+        <boxGeometry args={[0.028, 0.028, 0.09]} />
+        <meshStandardMaterial color="#b9bdbb" metalness={0.86} roughness={0.35} />
+      </instancedMesh>
+
+      <group position={[-0.15, BOARD_TOP, -0.45]}>
+        <RoundedBox args={[0.4, 0.12, 0.3]} radius={0.02} smoothness={2} position={[0, 0.06, 0]} castShadow>
+          <meshStandardMaterial color="#15191a" roughness={0.6} />
+        </RoundedBox>
+        <mesh position={[0, 0.005, -0.19]} castShadow>
+          <boxGeometry args={[0.2, 0.02, 0.12]} />
+          <meshStandardMaterial color="#b9bdbb" metalness={0.85} roughness={0.35} />
+        </mesh>
+        {[-0.12, 0, 0.12].map((dx) => (
+          <mesh key={dx} position={[dx, 0.008, 0.18]}>
+            <boxGeometry args={[0.05, 0.02, 0.1]} />
+            <meshStandardMaterial color="#b9bdbb" metalness={0.85} roughness={0.35} />
+          </mesh>
+        ))}
+      </group>
+
+      {SMD_LIST.map((smd) => (
+        <Smd key={`${smd.x}:${smd.z}`} x={smd.x} z={smd.z} size={smd.size} color={smd.color} />
       ))}
 
-      <Capacitor x={-0.95} z={0} />
-      <Capacitor x={-0.95} z={0.85} />
+      <Capacitor x={-1.02} z={0.15} />
+      <Capacitor x={-1.02} z={0.95} />
 
-      <RoundedBox
-        args={[0.42, 0.18, 0.42]}
-        radius={0.04}
-        smoothness={2}
-        position={[2.25, 0.27, -1.45]}
-        castShadow
-      >
-        <meshStandardMaterial color="#c4c8c9" metalness={0.85} roughness={0.3} />
-      </RoundedBox>
-      <mesh position={[2.25, 0.4, -1.45]}>
-        <cylinderGeometry args={[0.12, 0.12, 0.12, 16]} />
-        <meshStandardMaterial color="#222625" roughness={0.6} />
-      </mesh>
+      <OnboardLed x={2.08} z={-1.65} color="#6fc49a" lit={benchOn} />
+      <OnboardLed x={2.4} z={-1.65} color="#e0a33a" lit={benchOn && d13High} />
+      <OnboardLed x={2.72} z={-1.65} color="#7c5c2e" lit={false} />
+      <OnboardLed x={3.04} z={-1.65} color="#7c5c2e" lit={false} />
 
       <PinTargets highlighted={highlightedPins} />
     </group>
