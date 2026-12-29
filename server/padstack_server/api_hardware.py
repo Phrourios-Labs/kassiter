@@ -38,8 +38,8 @@ class ProbeBody(BaseModel):
 
 
 @router.get("/hardware/ports")
-def list_hardware_ports():
-    return ports_payload()
+def list_hardware_ports(include_legacy: bool = False):
+    return ports_payload(include_legacy=include_legacy)
 
 
 @router.post("/hardware/probe")

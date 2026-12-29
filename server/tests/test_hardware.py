@@ -269,15 +269,23 @@ def test_ports_listing_shape_and_profiles(
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["pyserial"] is True
-    assert "message" not in body
+    assert body["hidden_legacy"] == 1
+    assert "message" in body
     assert opened["opened"] is False
     assert [port["device"] for port in body["ports"]] == [
+        "/dev/ttyACM0",
+        "/dev/ttyACM1",
+        "/dev/ttyUSB0",
+    ]
+    full = client.get("/api/hardware/ports", params={"include_legacy": "true"})
+    assert full.status_code == 200
+    assert [port["device"] for port in full.json()["ports"]] == [
         "/dev/ttyACM0",
         "/dev/ttyACM1",
         "/dev/ttyS0",
         "/dev/ttyUSB0",
     ]
-    by_device = {port["device"]: port for port in body["ports"]}
+    by_device = {port["device"]: port for port in full.json()["ports"]}
     assert set(by_device["/dev/ttyACM0"]) == {
         "device",
         "description",
@@ -314,7 +322,11 @@ def test_hardware_routes_are_wired_into_app(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(hardware, "_list_ports", SimpleNamespace(comports=lambda: []))
-    assert client.get("/api/hardware/ports").json() == {"ports": [], "pyserial": True}
+    assert client.get("/api/hardware/ports").json() == {
+        "ports": [],
+        "pyserial": True,
+        "hidden_legacy": 0,
+    }
     missing = client.post(
         "/api/hardware/probe", json={"project_id": "missing", "port": "/dev/null"}
     )

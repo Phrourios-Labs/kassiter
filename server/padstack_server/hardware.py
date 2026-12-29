@@ -117,62 +117,95 @@ def _suggest_profile(
     return "unknown"
 
 
-def list_serial_ports() -> list[dict[str, Any]]:
+def _is_legacy_port(port: dict[str, Any]) -> bool:
+    return (
+        bool(re.fullmatch(r"/dev/ttyS\d+", port["device"]))
+        and port["description"].strip().lower() in ("", "n/a")
+        and port["vid"] is None
+        and port["pid"] is None
+    )
+
+
+def _normalized_port(info: Any) -> dict[str, Any]:
+    raw_device = getattr(info, "device", None)
+    device = raw_device if isinstance(raw_device, str) else ("" if raw_device is None else str(raw_device))
+    raw_description = getattr(info, "description", None)
+    description = (
+        raw_description
+        if isinstance(raw_description, str)
+        else ("" if raw_description is None else str(raw_description))
+    )
+    manufacturer = getattr(info, "manufacturer", None)
+    if not isinstance(manufacturer, str):
+        manufacturer = None
+    serial_number = getattr(info, "serial_number", None)
+    if not isinstance(serial_number, str):
+        serial_number = None
+    vid = getattr(info, "vid", None)
+    if isinstance(vid, bool) or not isinstance(vid, int):
+        vid = None
+    pid = getattr(info, "pid", None)
+    if isinstance(pid, bool) or not isinstance(pid, int):
+        pid = None
+    return {
+        "device": device,
+        "description": description,
+        "manufacturer": manufacturer,
+        "vid": vid,
+        "pid": pid,
+        "serial_number": serial_number,
+        "profile": _suggest_profile(device, description, manufacturer, vid, pid),
+    }
+
+
+def _all_serial_ports() -> list[dict[str, Any]]:
     if _list_ports is None:
         return []
-    ports: list[dict[str, Any]] = []
-    for info in _list_ports.comports():
-        raw_device = getattr(info, "device", None)
-        device = raw_device if isinstance(raw_device, str) else ("" if raw_device is None else str(raw_device))
-        raw_description = getattr(info, "description", None)
-        description = (
-            raw_description
-            if isinstance(raw_description, str)
-            else ("" if raw_description is None else str(raw_description))
-        )
-        manufacturer = getattr(info, "manufacturer", None)
-        if not isinstance(manufacturer, str):
-            manufacturer = None
-        serial_number = getattr(info, "serial_number", None)
-        if not isinstance(serial_number, str):
-            serial_number = None
-        vid = getattr(info, "vid", None)
-        if isinstance(vid, bool) or not isinstance(vid, int):
-            vid = None
-        pid = getattr(info, "pid", None)
-        if isinstance(pid, bool) or not isinstance(pid, int):
-            pid = None
-        ports.append(
-            {
-                "device": device,
-                "description": description,
-                "manufacturer": manufacturer,
-                "vid": vid,
-                "pid": pid,
-                "serial_number": serial_number,
-                "profile": _suggest_profile(device, description, manufacturer, vid, pid),
-            }
-        )
+    ports = [_normalized_port(info) for info in _list_ports.comports()]
     ports.sort(key=lambda item: item["device"])
     return ports
 
 
-def ports_payload() -> dict[str, Any]:
+def list_serial_ports(include_legacy: bool = False) -> list[dict[str, Any]]:
+    ports = _all_serial_ports()
+    if include_legacy:
+        return ports
+    return [port for port in ports if not _is_legacy_port(port)]
+
+
+def ports_payload(include_legacy: bool = False) -> dict[str, Any]:
     if _list_ports is None:
         return {
             "ports": [],
             "pyserial": False,
+            "hidden_legacy": 0,
             "message": "pyserial is not available on the server; install pyserial to scan serial ports.",
         }
     try:
-        ports = list_serial_ports()
+        all_ports = _all_serial_ports()
+        legacy = [port for port in all_ports if _is_legacy_port(port)]
+        ports = all_ports if include_legacy else [
+            port for port in all_ports if not _is_legacy_port(port)
+        ]
     except Exception as exc:  # pragma: no cover - defensive around host libraries
         return {
             "ports": [],
             "pyserial": True,
+            "hidden_legacy": 0,
             "message": f"Serial port scan failed: {exc}",
         }
-    return {"ports": ports, "pyserial": True}
+    hidden = 0 if include_legacy else len(legacy)
+    payload: dict[str, Any] = {
+        "ports": ports,
+        "pyserial": True,
+        "hidden_legacy": hidden,
+    }
+    if hidden:
+        payload["message"] = (
+            f"{hidden} built-in serial port{'s' if hidden != 1 else ''} hidden. "
+            "Use include_legacy=1 to list them."
+        )
+    return payload
 
 
 def _check_int(value: Any, name: str, low: int, high: int) -> int:
