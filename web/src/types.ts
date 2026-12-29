@@ -1,0 +1,252 @@
+export type Mode = 'learn' | 'lab';
+
+export type BoardTemplateId = 'arduino-uno-r3';
+
+export type Vec3 = [number, number, number];
+
+export type BoardInstance = {
+  id: string;
+  template: BoardTemplateId;
+  position: Vec3;
+  rotation: Vec3;
+};
+
+export type ResistorPart = {
+  id: string;
+  kind: 'resistor';
+  name: string;
+  value: number;
+  pins: { a: string; b: string };
+};
+
+export type LedColor = 'red' | 'yellow' | 'green' | 'blue' | 'white';
+
+export type LedPart = {
+  id: string;
+  kind: 'led';
+  name: string;
+  color: LedColor;
+  pins: { anode: string; cathode: string };
+};
+
+export type ButtonPart = {
+  id: string;
+  kind: 'button';
+  name: string;
+  pins: { a: string; b: string };
+  pressed: boolean;
+};
+
+export type Part = ResistorPart | LedPart | ButtonPart;
+export type PartKind = Part['kind'];
+
+export type Wire = {
+  id: string;
+  from: string;
+  to: string;
+  color: string;
+};
+
+export type OutputState = 'high' | 'low' | 'off';
+
+export type BenchState = {
+  power: boolean;
+  outputs: Record<string, OutputState>;
+};
+
+export type AnnotationKind = 'box' | 'pin' | 'arrow' | 'text';
+
+export type Annotation = {
+  id: string;
+  kind: AnnotationKind;
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+  x2?: number;
+  y2?: number;
+  r?: number;
+  label?: string;
+  color?: string;
+  source: 'user' | 'agent';
+  certainty: 'observed' | 'inferred' | 'unknown';
+};
+
+export type Attachment = {
+  id: string;
+  file: string;
+  kind: string;
+  mime: string;
+  bytes: number;
+  sha256: string;
+  created_at: string;
+  annotations: Annotation[];
+};
+
+export type ProjectDoc = {
+  version: 1;
+  id: string;
+  name: string;
+  mode: Mode;
+  lesson: 'blink-uno' | null;
+  created_at: string;
+  updated_at: string;
+  revision: number;
+  boards: BoardInstance[];
+  parts: Part[];
+  wires: Wire[];
+  bench: BenchState;
+  attachments: Attachment[];
+  notes: unknown[];
+};
+
+export type ProjectSummary = {
+  id: string;
+  name: string;
+  mode: Mode;
+  lesson: 'blink-uno' | null;
+  updated_at: string;
+  revision: number;
+};
+
+export type CircuitStatus = 'off' | 'ok' | 'warning' | 'error';
+
+export type CircuitWarning = {
+  code: string;
+  severity: 'error' | 'warning' | 'info';
+  message: string;
+  part_id?: string | null;
+};
+
+export type CircuitNet = {
+  id: string;
+  anchors: string[];
+};
+
+export type LedReading = {
+  part_id: string;
+  name: string;
+  current_ma: number;
+  on: boolean;
+  vf: number;
+};
+
+export type ResistorReading = {
+  part_id: string;
+  name: string;
+  current_ma: number;
+};
+
+export type ButtonReading = {
+  part_id: string;
+  name: string;
+  pressed: boolean;
+};
+
+export type LessonStep = {
+  id: string;
+  title: string;
+  done: boolean;
+  hint: string;
+};
+
+export type LessonProgress = {
+  id: string;
+  complete: boolean;
+  steps: LessonStep[];
+};
+
+export type CircuitResult = {
+  status: CircuitStatus;
+  powered: boolean;
+  short: boolean;
+  warnings: CircuitWarning[];
+  nets: CircuitNet[];
+  net_of: Record<string, string>;
+  leds: LedReading[];
+  resistors: ResistorReading[];
+  buttons: ButtonReading[];
+  supply: { current_ma: number; d13_current_ma: number };
+  lesson: LessonProgress | null;
+};
+
+export type ChatMessage = {
+  role: 'user' | 'assistant';
+  content: string;
+  created_at: string;
+};
+
+export type HighlightAction = {
+  type: 'highlight';
+  target: 'anchor' | 'part' | 'wire' | 'net';
+  id: string;
+  label?: string;
+};
+
+export type FocusAction = {
+  type: 'focus';
+  id: string;
+  label?: string;
+  level?: 'info' | 'work' | 'detail';
+};
+
+export type PatchAction = {
+  type: 'propose_patch';
+  summary: string;
+  ops: PatchOp[];
+};
+
+export type AnnotatePhotoAction = {
+  type: 'annotate_photo';
+  attachment_id: string;
+  annotations: Annotation[];
+};
+
+export type AgentAction = HighlightAction | FocusAction | PatchAction | AnnotatePhotoAction;
+
+export type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+export type PatchOp =
+  | { op: 'add_part'; part: DistributiveOmit<Part, 'id'> & { id?: string } }
+  | { op: 'move_part'; part_id: string; pins: Record<string, string> }
+  | { op: 'remove_part'; part_id: string }
+  | { op: 'add_wire'; wire: Omit<Wire, 'id'> & { id?: string } }
+  | { op: 'remove_wire'; wire_id: string }
+  | { op: 'set_power'; on: boolean }
+  | { op: 'set_output'; pin: string; state: OutputState }
+  | { op: 'swap_led_pins'; part_id: string };
+
+export type AgentChatRequest = {
+  project_id: string;
+  message?: string;
+  session_id?: string;
+  image?: string;
+  resume_frame?: boolean;
+  attachment_id?: string;
+};
+
+export type AgentChatResponse = {
+  reply: string;
+  actions: AgentAction[];
+  frame_request: boolean;
+  messages: ChatMessage[];
+  model: string;
+};
+
+export type Selection =
+  | { kind: 'part'; id: string }
+  | { kind: 'wire'; id: string }
+  | { kind: 'none' };
+
+export type Tool = 'select' | 'place' | 'wire' | 'move';
+
+export type PlaceDraft = {
+  kind: PartKind;
+  value?: number;
+  color?: LedColor;
+};
+
+export type HoverAnchor = {
+  id: string;
+  label: string;
+};

@@ -21,9 +21,9 @@ def test_health_reports_phase_and_local_only(tmp_path: Path) -> None:
     assert response.status_code == 200
     assert response.json() == {
         "name": "padstack",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "status": "ok",
-        "phase": 0,
+        "phase": 1,
         "local_only": True,
     }
 

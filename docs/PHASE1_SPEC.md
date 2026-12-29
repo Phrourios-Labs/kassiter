@@ -272,7 +272,7 @@ Rules:
 
 ## Physical conventions for the 3D bench
 
-- Breadboard local coordinates: x = `(col - 29.5) * 0.254` for column 1..60,
+- Breadboard local coordinates: x = `(col - 30.5) * 0.254` for column 1..60,
   z rows: a -1.78, b -1.526, c -1.272, d -1.018, e -0.764, f 0.764, g 1.018,
   h 1.272, i 1.526, j 1.78. Height 0.85.
 - Rails: x = `(n - 25.5) * 0.254` for n 1..50. z: TR -2.16, TB -2.36,

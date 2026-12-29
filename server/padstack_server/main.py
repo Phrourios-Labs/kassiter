@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict
 
 from . import __version__
+from .agent import AgentRuntime
+from .api_agent import router as agent_router
+from .api_projects import router as projects_router
+from .circuit import analyze_project
 from .config import Settings
+from .store import ProjectStore
 
 CSP = (
     "default-src 'self'; "
@@ -25,6 +33,12 @@ CSP = (
 PERMISSIONS_POLICY = "camera=(self), microphone=(self), geolocation=()"
 
 
+class CheckBody(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    project: dict[str, Any]
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(
@@ -35,6 +49,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/api/openapi.json",
     )
     app.state.settings = settings
+    app.state.store = ProjectStore(settings.data_dir)
+    app.state.agent_runtime = AgentRuntime(settings)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next) -> Response:
@@ -52,9 +68,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "name": "padstack",
             "version": __version__,
             "status": "ok",
-            "phase": 0,
+            "phase": 1,
             "local_only": True,
         }
+
+    @app.post("/api/circuit/check")
+    def circuit_check(body: CheckBody) -> dict[str, Any]:
+        return analyze_project(body.project)
+
+    app.include_router(projects_router)
+    app.include_router(agent_router)
 
     if settings.web_dist.is_dir():
         app.mount("/", StaticFiles(directory=settings.web_dist, html=True), name="web")
