@@ -1,6 +1,6 @@
 # Padstack architecture
 
-Status: Phase 2 in progress, 2026-12-29. Phase 1 built the bench and agent (2026-12-28); firmware sketch files with Blink `avr8js` simulation, fabrication exports, the UI polish pass and the 3D bench visual pass landed on 2026-12-29. This document is the source of truth for boundaries. Features arrive in the order set by `docs/PLAN.md`. The exact Phase 1 data, store, solver and agent contract is in `docs/PHASE1_SPEC.md`.
+Status: Phase 4 in progress, 2026-12-29. Phase 1 built the bench and agent (2026-12-28). On 2026-12-29 Padstack gained firmware compile with `arduino-cli`, a tabbed phone dock sheet with installable PWA icons, project archive export and import, and a read-only hardware probe bridge. Wiring, diagnostics and schematic work is in progress. This document is the source of truth for boundaries. Features arrive in the order set by `docs/PLAN.md`. The exact Phase 1 data, store, solver and agent contract is in `docs/PHASE1_SPEC.md`. Research notes live in `docs/RESEARCH.md` and the bench-probe protocol in `docs/HARDWARE.md`.
 
 ## What Padstack is
 
@@ -29,7 +29,10 @@ desktop browser / phone PWA            (tailnet only, HTTPS from tailscale serve
         v
 FastAPI on 127.0.0.1:8768              (workstation, user unit padstack.service)
   |-- project store: projects/<id>/{project.json, assets/, chat.json}, atomic writes
-  |-- circuit solver: nets, DC analysis, warnings, blink lesson progress
+  |-- archive: validated zip export and import under size and path limits
+  |-- circuit solver: nets, DC analysis, warnings, probes, blink lesson progress
+  |-- firmware compile: arduino-cli 1.6.1, arduino:avr core, temp build, Intel HEX response
+  |-- hardware probe: pyserial port scan and read-only JSON-lines serial probe
   |-- agent runtime: bounded tool loop, frame-request sessions, visible chat log
   |-- /api/health, /api/circuit/check, static PWA from web/dist
   |
@@ -37,9 +40,9 @@ FastAPI on 127.0.0.1:8768              (workstation, user unit padstack.service)
   |-- Kokoro TTS https://gpu-host.example.ts.net:8880   sentence audio, CPU, via env
   |-- whisper-cli /usr/bin/whisper-cli      CPU only (-ng), 16 kHz mono WAV input
   |
-  |-- pyserial / esptool / avrdude / OpenOCD / picotool / arduino-cli / PlatformIO   (not built)
+  |-- esptool / avrdude / OpenOCD / picotool / PlatformIO (not built)
   |-- QEMU (server-side ESP32 first; separate process)                                (not built)
-  |-- lab-mcp tools: serial scan and read, captures, scope snapshot, datasheet lookup (not built)
+  |-- lab-mcp tools: captures, scope snapshot, datasheet lookup                       (not built)
   |-- KiCad CLI: ERC, DRC, Gerber, Excellon, BOM, CPL   (separate process)            (not built)
   `-- Replicator MCP: enclosure solids, print checks, STL/3MF, Cycles stills          (not built)
 ```
@@ -51,8 +54,8 @@ The browser never talks to a model, compiler, USB device or tool directly. The s
 - React 19, Vite, TypeScript, Three.js with React Three Fiber and drei, Zustand.
 - Installable PWA: manifest, icons, service worker for the app shell. API routes stay network-only.
 - One Canvas holds the 3D bench: procedural Uno R3 with silkscreen pin labels, breadboard with 600 terminal holes and four 50-hole rails, parts tray with resistors, LEDs and a pushbutton, wire drawing to holes and board pins, part move/select/inspect, LED lighting from the solver, agent highlight/focus labels and camera target panning. A 2026-12-29 pass added procedural canvas textures, detailed board and breadboard geometry, local materials, lighting, contact shadows and aspect-aware camera framing.
-- Docks hold projects and exports plus the guided lesson and parts on the left; inspector, firmware sketchbook, diagnostics, agent, camera/voice controls and photos sit in the right dock. Under 980 px the page stacks into one scrollable mobile companion with the bench first, 40 px touch targets and safe-area padding.
-- Every model and texture is procedural. No remote HDRs (avoid drei `Environment` presets), fonts, icons or images. Illumination uses local lights plus a PMREM environment built from Three's local `RoomEnvironment`.
+- Docks hold projects, exports and archive import plus the guided lesson and parts on the left; inspector, firmware sketchbook, diagnostics, hardware probe, agent, camera/voice controls and photos sit in the right dock. Under 980 px the layout keeps the topbar and 3D stage fixed above a scrollable dock sheet with five sticky tabs (Parts, Learn or Lab, Agent, Firmware, Project), 44px touch targets and safe-area padding. A short-landscape layout puts stage and sheet side by side. A WebGL failure shows a readable stage fallback while the rest of the bench stays usable.
+- Every model and texture is procedural. No remote HDRs (avoid drei `Environment` presets), fonts, icons or images. Illumination uses local lights plus a PMREM environment built from Three's local `RoomEnvironment`. Wires route in tidy, deterministic curves with plugs at both ends and a low-power scene profile on phones.
 - Colour, spacing and state live in CSS custom properties. No hard-coded colours in components.
 - Zustand holds one project document plus view state: active tool, selection, hover, highlight/focus, agent transcript, undo/redo stacks and autosave state. Edits are debounced saves with `expected_revision` conflict detection.
 
@@ -61,7 +64,7 @@ The browser never talks to a model, compiler, USB device or tool directly. The s
 - Python 3.11+, FastAPI, Uvicorn, pydantic, httpx, python-multipart, pyserial.
 - Binds `127.0.0.1` by default (port 8768; 8765 is taken by Repograph on devbox). `tailscale serve` provides HTTPS and the tailnet-only URL. On workstation a user systemd unit reads `deploy/padstack.env`.
 - Serves `web/dist` at `/` when present and `/api/*` for data.
-- Modules: `store.py` (project folders, revisions, firmware files, assets, annotations, chat), `api_projects.py`, `boards.py` (Uno pin map), `circuit.py` (nets, nodal DC solver, warnings, blink lesson), `fabrication.py` (netlist, BOM, build sheet), `api_fabrication.py` (export routes), `agent.py` (tool loop, frame sessions), `voice.py` (whisper-cli and Kokoro client), `api_agent.py` (chat and voice routes), `main.py` (app, headers, health, `/api/circuit/check`).
+- Modules: `store.py` (project folders, revisions, firmware files, assets, annotations, chat, archive import/export), `archive.py` (zip parsing and safety checks), `api_projects.py` (project, asset, chat, archive routes), `boards.py` (Uno pin map), `circuit.py` (nets, nodal DC solver, warnings, blink lesson), `fabrication.py` (netlist, BOM, build sheet), `api_fabrication.py` (export routes), `firmware_compile.py` and `api_firmware.py` (arduino-cli compile endpoint), `hardware.py` and `api_hardware.py` (serial port scan and bench-probe compare), `agent.py` (tool loop, frame sessions), `voice.py` (whisper-cli and Kokoro client), `api_agent.py` (chat and voice routes), `main.py` (app, headers, health, `/api/circuit/check`).
 - Security headers on every response: CSP with `default-src 'self'`, no framing, camera and microphone limited to self, no referrer.
 - Project folders default to `~/.local/share/padstack` via `PADSTACK_DATA`; the store never writes outside a project folder. Chat transcripts live in `chat.json` beside `project.json`.
 
@@ -81,7 +84,7 @@ Actual shape (see `docs/PHASE1_SPEC.md` for the full contract):
   "created_at": "2026-12-28T22:00:00Z",
   "updated_at": "2026-12-28T22:00:00Z",
   "revision": 1,
-  "boards": [{"id": "uno-1", "template": "arduino-uno-r3", "position": [-8.4, 0, -4.6], "rotation": [0, 0.28, 0]}],
+  "boards": [{"id": "uno-1", "template": "arduino-uno-r3", "position": [-7.2, 0, 1.8], "rotation": [0, 0.28, 0]}],
   "parts": [{"id": "r1", "kind": "resistor", "name": "R1", "value": 220, "pins": {"a": "e14", "b": "e18"}}],
   "wires": [{"id": "w1", "from": "uno-1:D13", "to": "e14", "color": "amber"}],
   "bench": {"power": false, "outputs": {"D13": "high"}},
@@ -98,7 +101,7 @@ Rules:
 - Attachments keep the original file. Annotations, boxes, pins, arrows and labels are normalized 0..1 layers in the document. Agent marks carry `source: "agent"` and an `observed`, `inferred` or `unknown` label.
 - Chat transcript is visible messages only (`chat.json`): user and assistant text, capped at 200 messages and 8,000 characters each. Internal tool calls are not persisted.
 - Agent patch proposals are on-screen only until the user clicks Apply; Apply runs the validated ops in the browser with undo and autosave.
-- A project exports cleanly without the app: JSON plus assets. Firmware source files are stored as text in `firmware.files`; `firmware` is optional for old projects and picked up as a default on open. Source compilation is not built yet.
+- A project exports cleanly without the app: JSON plus assets. Firmware source files are stored as text in `firmware.files`; `firmware` is optional for old projects and picked up as a default on open. `GET /api/projects/{id}/archive.zip` bundles the project, chat and assets; `POST /api/projects/import` validates member paths, sizes, hashes and project shape, then creates a fresh project id at revision 1. Archives are capped at 100 MiB, 512 entries and 100 MiB uncompressed.
 
 ## Agent runtime
 
@@ -135,18 +138,17 @@ The agent runs in the server (`agent.py`). It is a bounded (6-step) tool loop ag
 ## Emulation and circuit checks
 
 - **Circuits (Phase 1, built)**: a pure-Python DC solver in `circuit.py`. Union-find nets over terminal strips, four rails, Uno pins and wires; nodal analysis with Gaussian elimination for resistors, LEDs (color Vf plus series resistance) and buttons; 5 V source (0.1 ohm) and 3V3 source (0.2 ohm), D2-D13 outputs with 25 ohm series resistance, high-Z when absent. Reports short between 5V and GND even unpowered, overcurrent (over 500 mA supply or 30 mA LED), dim LED (under 1 mA), LED/resistor/button currents, supply currents, nets and the six-step Blink on Uno lesson check.
-- **Emulation (partial, built 2026-12-29)**: the firmware sketchbook stores sketch files in the project and edits them with undo and autosave. Run loads a built-in bare-metal ATmega328P Blink Intel HEX generated by `web/src/firmware/build_blink.py` into `avr8js` (`CPU` plus `AVRIOPort`), runs 16 MHz time in 16 ms interval batches capped at 40 ms, watches PORTB bit 5 (D13) and feeds that state to the bench through a browser runtime output override. It never forces bench power on, and the override is not saved to the project or undo stack. `npm --prefix web run check:blink` proves PB5 toggles high, low, high at one-second intervals. Source edits are saved but not compiled; a fixed built-in image runs. RP2040/RP2350 (`rp2040js`), Raspberry Pi Linux and multi-board emulation are not built.
-- **Compile (Phase 2, not built)**: `arduino-cli` or PlatformIO on the server, offline toolchains where possible. The current Blink image is hand-assembled bare metal because no AVR linker is installed; this is not general source compilation.
-- **Board templates**: `arduino-uno-r3` pin data and 3D geometry exist. Pico, ESP32 DevKit, Nano, Mega, C3/S3 and Pi 4/5 pin maps come in Phase 2 from local datasheets; none are claimed now.
-- **ESP32** with Espressif QEMU on the server bridged over WebSocket is not built.
-- **SPICE-level analog** through `eecircuit-engine` (MIT) is a later option if the DC solver is not enough.
+- **Emulation (built 2026-12-29)**: the firmware sketchbook stores sketch files in the project and edits them with undo and autosave. `POST /api/projects/{id}/firmware/compile` saves and compiles `main.ino` with `arduino-cli` (`arduino:avr:uno`), validates paths and size limits, builds in a temporary directory and returns Intel HEX, compiler version, warnings and bounded diagnostics. The browser loads the returned HEX into `avr8js` (`CPU`, `AVRIOPort`, Timer0/1/2), runs 16 MHz time in 16 ms batches capped at 40 ms, watches PB5 (D13) and feeds that state to the bench through a runtime output override. A bundled Blink HEX stays available as a no-toolchain fallback. `npm --prefix web run check:blink` proves the built-in image toggles high, low, high at one-second intervals; a live test compiled the default sketch to 924 bytes and 9 bytes of globals and observed PB5 toggling. Runtime overrides are not saved to the project or undo stack, and simulation never forces bench power on. RP2040/RP2350 (`rp2040js`), ESP32 emulation and multi-board emulation are not built.
+- **Compile (built 2026-12-29)**: server resolves `PADSTACK_ARDUINO_CLI`, `PATH` then `~/.local/bin/arduino-cli`; missing CLI or missing `arduino:avr` core returns 503 `firmware_toolchain_unavailable`. Compile errors return 422 `compile_failed` with diagnostics. Source limits are 64 KiB per file and 256 KiB total across `.ino`, `.h`, `.hpp`, `.c`, `.cpp` and `.S`.
+- **Board templates**: `arduino-uno-r3` pin data and 3D geometry exist. Pico, ESP32 DevKit, Nano, Mega, C3/S3 and Pi 4/5 pin maps come later; none are claimed now. An ESP32 can act as a physical voltage probe through the hardware bridge, not as a simulated board.
+- **SPICE-level analog** through `eecircuit-engine` (MIT) or ngspice is a later option if the DC solver is not enough. `docs/RESEARCH.md` lists the cross-check plan.
 
 ## Hardware bridge
 
-- Boards connect by USB to the workstation, where the server runs. The PWA on a phone controls the session over the tailnet.
-- Serial uses pyserial. Build and flash use arduino-cli or PlatformIO, esptool, avrdude, OpenOCD and picotool.
-- The agent sees serial output, build logs, captures and scope snapshots through tools. Read-only calls are open; flash, erase and supply changes are gated and audited.
-- The workstation install plan lives in `hardware-lab/docs/software-stack.md`. KiCad, PlatformIO, the flashing tools and OrcaSlicer were not installed on workstation at scaffold time.
+- **Serial bench probe (partial, built 2026-12-29)**: `GET /api/hardware/ports` lists serial ports without opening them. `POST /api/hardware/probe` opens one validated `/dev` path with pyserial, sends `PING` and `SAMPLE` as ASCII JSON lines, validates each reply with size and field limits, closes the port, and compares measured channels with the saved project's expected nets from `analyze_project`. Results carry `ok`, `warn` or `error` findings with plain suggestions. Protocol 1 and safety rules live in `docs/HARDWARE.md`. `firmware/esp32-bench-probe/bench_probe.ino` implements the device side for an ESP32 with 3.3 V-safe channels and divider warnings; it was not compiled against an ESP32 core and no physical hardware was tested.
+- **Boards connect by USB to the workstation**, where the server runs. The PWA on a phone controls the session over the tailnet.
+- **Writes are gated later**: build and flash use arduino-cli or PlatformIO, esptool, avrdude, OpenOCD and picotool. No flashing, erase, reset or supply control exists today. The probe is read-only. The agent sees serial output, build logs, captures and scope snapshots through tools when those arrive. Read-only calls are open; flash, erase and supply changes are gated and audited.
+- The workstation install plan lives in `hardware-lab/docs/software-stack.md`. KiCad, PlatformIO, the flashing tools and OrcaSlicer were not installed on workstation at scaffold time; `arduino-cli` 1.6.1 with `arduino:avr` 1.8.8 is installed for firmware compilation.
 
 ## Fabrication
 
@@ -183,11 +185,15 @@ The agent runs in the server (`agent.py`). It is a bounded (6-step) tool loop ag
 | 2026-12-28 | Camera frame request stored in server memory per session | Avoids holding a model connection open across the user's camera permission gesture; unfinished requests drop on restart. |
 | 2026-12-28 | STT CPU-only (`whisper-cli -ng`) | Keeps speech recognition off the single GPU and away from model VRAM; short clips transcribe in a few seconds. |
 | 2026-12-28 | Tailscale serve on port 8768; user systemd unit on workstation | Tailnet-only HTTPS is needed for phone camera and microphone; no public exposure. |
-| 2026-12-29 | Firmware stored as optional `firmware.files` in the project document | One project document; old projects still load; no filesystem paths or compiler side effects yet. |
+| 2026-12-29 | Firmware stored as optional `firmware.files` in the project document | One project document; old projects still load; sketch source stays portable and compiles only on request. |
 | 2026-12-29 | Built-in Blink image encoded by a checked-in Python generator | Host has clang/llvm-mc for AVR but no AVR linker; deterministic encoding plus avr8js timing proves PB5 toggles. |
 | 2026-12-29 | Simulation D13 output is a runtime override, not saved or undoable | Avoids undo/autosave churn at 1 Hz while the bench solver still sees the live pin state. |
 | 2026-12-29 | Fabrication exports are deterministic pure Python | Reuses solver nets and needs no new dependency; useful handoff before KiCad integration. |
 | 2026-12-29 | Local `RoomEnvironment` PMREM instead of drei `Environment` | Removes drei HDRI preset URLs from the bundle; local-only scan is clean. |
+| 2026-12-29 | Firmware compile through server-side `arduino-cli` | Runs the real sketch source, keeps toolchain off the browser, and uses a fixed FQBN with no shell. |
+| 2026-12-29 | Archives are validated zip bundles with fresh project ids on import | Backups stay portable without trusting member paths, hashes or sizes. |
+| 2026-12-29 | Bench probe is read-only serial JSON with fixed bounds | Live troubleshooting starts read-only; no flash or supply writes before gated hardware tools exist. |
+| 2026-12-29 | Phone dock is a tabbed sheet under a fixed stage | Keeps the bench visible while panels stay one tap away on a small screen. |
 
 ## Open questions
 
