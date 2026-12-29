@@ -265,8 +265,13 @@ def test_led_backwards_is_off():
     )
     assert result["leds"][0]["on"] is False
     assert result["leds"][0]["current_ma"] == pytest.approx(0.0, abs=1e-6)
-    assert result["warnings"] == []
-    assert result["status"] == "ok"
+    reversed_warnings = [w for w in result["warnings"] if w["code"] == "led_reversed"]
+    assert len(reversed_warnings) == 1
+    assert reversed_warnings[0]["severity"] == "error"
+    assert reversed_warnings[0]["part_id"] == "d1"
+    assert reversed_warnings[0]["title"]
+    assert reversed_warnings[0]["suggestion"]
+    assert result["status"] == "error"
     steps = {step["id"]: step for step in result["lesson"]["steps"]}
     assert steps["resistor_to_led"]["done"] is False
     assert steps["power_and_current"]["done"] is False
@@ -340,8 +345,10 @@ def test_open_led_circuit_zero_current():
     assert result["leds"][0]["current_ma"] == pytest.approx(0.0, abs=1e-6)
     assert result["resistors"][0]["current_ma"] == pytest.approx(0.0, abs=1e-4)
     assert result["supply"]["current_ma"] == pytest.approx(0.0, abs=1e-4)
-    assert result["warnings"] == []
-    assert result["status"] == "ok"
+    codes = {w["code"] for w in result["warnings"]}
+    assert {"floating_pin", "open_circuit"} <= codes
+    assert all(w["severity"] == "warning" for w in result["warnings"])
+    assert result["status"] == "warning"
     steps = {step["id"]: step for step in result["lesson"]["steps"]}
     assert steps["led_to_gnd"]["done"] is False
     assert steps["power_and_current"]["done"] is False

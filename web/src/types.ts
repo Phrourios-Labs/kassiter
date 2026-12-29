@@ -134,13 +134,31 @@ export type CircuitStatus = 'off' | 'ok' | 'warning' | 'error';
 export type CircuitWarning = {
   code: string;
   severity: 'error' | 'warning' | 'info';
+  title: string;
   message: string;
+  suggestion: string;
   part_id?: string | null;
+  wire_ids?: string[];
+  net_id?: string | null;
+  anchors?: string[];
 };
+
+export type NetKind = 'ground' | 'supply' | 'signal' | 'net';
 
 export type CircuitNet = {
   id: string;
+  label: string;
+  kind: NetKind;
   anchors: string[];
+};
+
+export type CircuitProbe = {
+  anchor: string;
+  net_id: string;
+  net_label: string;
+  kind: NetKind;
+  voltage: number;
+  source: string;
 };
 
 export type LedReading = {
@@ -149,12 +167,14 @@ export type LedReading = {
   current_ma: number;
   on: boolean;
   vf: number;
+  voltage_drop_v: number;
 };
 
 export type ResistorReading = {
   part_id: string;
   name: string;
   current_ma: number;
+  voltage_drop_v: number;
 };
 
 export type ButtonReading = {
@@ -187,6 +207,8 @@ export type CircuitResult = {
   resistors: ResistorReading[];
   buttons: ButtonReading[];
   supply: { current_ma: number; d13_current_ma: number };
+  net_voltages: Record<string, number>;
+  probes: CircuitProbe[];
   lesson: LessonProgress | null;
 };
 

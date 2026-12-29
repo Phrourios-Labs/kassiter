@@ -128,6 +128,7 @@ type ProjectState = {
   selectPart: (id: string) => void;
   selectWire: (id: string) => void;
   clearSelection: () => void;
+  revealTarget: (kind: Highlight['kind'], id: string, label?: string) => void;
   removePart: (id: string) => void;
   removeWire: (id: string) => void;
   updateResistorValue: (id: string, value: number) => void;
@@ -919,6 +920,40 @@ export const useProject = create<ProjectState>((set, get) => {
     clearSelection() {
       if (get().selection.kind === 'none') return;
       set({ selection: { kind: 'none' }, focus: null });
+    },
+
+    revealTarget(kind, id, label) {
+      const project = get().project;
+      if (!project) return;
+      const state = get();
+      let focus: Focus | null = null;
+      let selection: Selection = { kind: 'none' };
+      if (kind === 'part') {
+        if (!project.parts.some((part) => part.id === id)) return;
+        focus = { id, label };
+        selection = { kind: 'part', id };
+      } else if (kind === 'wire') {
+        if (!project.wires.some((wire) => wire.id === id)) return;
+        focus = { id, label };
+        selection = { kind: 'wire', id };
+      } else if (kind === 'anchor') {
+        if (!anchorExists(id)) return;
+        focus = { id, label };
+      } else if (kind === 'net') {
+        const net = state.circuit?.nets.find((item) => item.id === id);
+        const anchor = net?.anchors.find((item) => anchorExists(item));
+        if (anchor) focus = { id: anchor, label: label ?? net?.label ?? id };
+      }
+      set({
+        highlight: { kind, id, label },
+        focus,
+        selection,
+        tool: 'select',
+        placeDraft: null,
+        movePartId: null,
+        wireStart: null,
+        notice: null,
+      });
     },
 
     removePart(id: string) {

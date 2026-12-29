@@ -36,10 +36,59 @@ _REQUIRED_PINS = {
     "button": ("a", "b"),
 }
 
+_OUTPUT_PINS: tuple[str, ...] = tuple(f"D{n}" for n in range(2, 14))
+
+_WARNING_TITLES: dict[str, str] = {
+    "unknown_anchor": "Unknown anchor",
+    "unknown_part": "Unknown part",
+    "invalid_part": "Invalid part",
+    "short_5v_gnd": "5V shorted to ground",
+    "short_3v3_gnd": "3V3 shorted to ground",
+    "supply_short": "Supply shorted to ground",
+    "supply_collision": "Supply collision",
+    "output_short": "Output shorted",
+    "output_conflict": "Outputs fighting",
+    "led_overcurrent": "LED overcurrent",
+    "led_dim": "LED is dim",
+    "led_reversed": "LED reversed",
+    "led_no_resistor": "LED without resistor",
+    "supply_overcurrent": "Supply overcurrent",
+    "floating_pin": "Floating pin",
+    "orphan_wire": "Orphan wire",
+    "open_circuit": "Open circuit",
+    "missing_power": "No power to circuit",
+}
+
+_WARNING_SUGGESTIONS: dict[str, str] = {
+    "unknown_anchor": "Use a board pin or breadboard hole that exists, then draw the wire again.",
+    "unknown_part": "Use a resistor, LED or pushbutton.",
+    "invalid_part": "Check the part id, pins and value, then place it again.",
+    "short_5v_gnd": "Remove the connection between 5V and ground.",
+    "short_3v3_gnd": "Remove the connection between 3V3 and ground.",
+    "supply_short": "Remove the connection between the supply pin and ground.",
+    "supply_collision": "Separate the 5V and 3V3 rails. Never tie them together.",
+    "output_short": "Drive a load through a resistor instead of connecting the output to a rail.",
+    "output_conflict": "Set only one output on a net, or give each output its own load.",
+    "led_overcurrent": "Add or increase the series resistor, or lower the supply voltage.",
+    "led_dim": "Use a smaller series resistor or a higher supply voltage.",
+    "led_reversed": "Swap the LED pins or wire its anode toward the driver and cathode toward ground.",
+    "led_no_resistor": "Add a series resistor, for example 150 to 330 ohms on 5V.",
+    "supply_overcurrent": "Check for a short or too many loads on the supply.",
+    "floating_pin": "Wire the pin to a board pin or another part, or remove the part.",
+    "orphan_wire": "Connect the wire to a part or board pin, or delete it.",
+    "open_circuit": "Connect the open pin or part to complete the current path.",
+    "missing_power": "Wire 5V or 3V3 to the circuit, or set an output high.",
+}
+
 
 def _ma(amps: float) -> float:
     value = round(amps * 1000.0, 3)
     return 0.0 if value == 0 else value
+
+
+def _volts(value: float) -> float:
+    rounded = round(value, 6)
+    return 0.0 if abs(rounded) < 1e-9 else rounded
 
 
 def _warning(
@@ -47,12 +96,27 @@ def _warning(
     severity: str,
     message: str,
     part_id: str | None = None,
+    *,
+    title: str | None = None,
+    suggestion: str | None = None,
+    wire_ids: list[str] | None = None,
+    net_id: str | None = None,
+    anchors: list[str] | None = None,
 ) -> dict[str, Any]:
     return {
         "code": code,
         "severity": severity,
+        "title": title or _WARNING_TITLES.get(code, code.replace("_", " ").capitalize()),
         "message": message,
+        "suggestion": (
+            suggestion
+            if suggestion is not None
+            else _WARNING_SUGGESTIONS.get(code, "")
+        ),
         "part_id": part_id,
+        "wire_ids": list(wire_ids) if wire_ids else [],
+        "net_id": net_id,
+        "anchors": list(anchors) if anchors else [],
     }
 
 
@@ -291,6 +355,7 @@ def build_nets(
                         "unknown_anchor",
                         "warning",
                         f"Wire {label} uses unknown anchor {', '.join(bad)} and was skipped.",
+                        wire_ids=[wire_id] if isinstance(wire_id, str) else [],
                     )
                 )
                 continue
@@ -591,10 +656,211 @@ def _build_lesson(
     }
 
 
+def _board_pin_info(
+    board_map: dict[str, BoardTemplate], board_order: list[str]
+) -> dict[str, dict[str, Any]]:
+    info: dict[str, dict[str, Any]] = {}
+    for board_id in board_order:
+        template = board_map[board_id]
+        for pin in template["pins"]:
+            info[pin_anchor(board_id, pin)] = {
+                "board_id": board_id,
+                "pin": pin,
+                "template": template,
+            }
+    return info
+
+
+def _part_entries(
+    resistors: list[dict[str, Any]],
+    leds: list[dict[str, Any]],
+    buttons: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    entries: list[dict[str, Any]] = []
+    for kind, parts in (
+        ("resistor", resistors),
+        ("led", leds),
+        ("button", buttons),
+    ):
+        for part in parts:
+            for pin_name, anchor in part["pins"].items():
+                entries.append(
+                    {
+                        "part_id": part["part_id"],
+                        "part_name": part["name"],
+                        "kind": kind,
+                        "pin_name": pin_name,
+                        "anchor": anchor,
+                    }
+                )
+    return entries
+
+
+def _pin_description(entry: dict[str, Any]) -> str:
+    if entry["kind"] == "led":
+        return f"{entry['part_name']} {entry['pin_name']}"
+    return f"{entry['part_name']} pin {entry['pin_name']}"
+
+
+def _wire_records(
+    project: dict[str, Any], net_of: dict[str, str]
+) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    raw_wires = project.get("wires")
+    if not isinstance(raw_wires, list):
+        return records
+    for wire in raw_wires:
+        if not isinstance(wire, dict):
+            continue
+        start = wire.get("from")
+        end = wire.get("to")
+        if not isinstance(start, str) or not isinstance(end, str):
+            continue
+        if start not in net_of or end not in net_of:
+            continue
+        raw_id = wire.get("id")
+        records.append(
+            {
+                "id": raw_id if isinstance(raw_id, str) else None,
+                "from": start,
+                "to": end,
+                "net_id": net_of[start],
+            }
+        )
+    return records
+
+
+def _decorate_nets(
+    nets: list[dict[str, Any]],
+    board_pin_info: dict[str, dict[str, Any]],
+    part_entries: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], dict[str, str], dict[str, str]]:
+    descriptions_by_anchor: dict[str, list[str]] = {}
+    for entry in part_entries:
+        descriptions_by_anchor.setdefault(entry["anchor"], []).append(
+            _pin_description(entry)
+        )
+    enriched: list[dict[str, Any]] = []
+    labels: dict[str, str] = {}
+    kinds: dict[str, str] = {}
+    for net in nets:
+        anchors = net["anchors"]
+        supply_names: list[str] = []
+        other_names: list[str] = []
+        has_ground = False
+        for anchor in anchors:
+            info = board_pin_info.get(anchor)
+            if info is None:
+                continue
+            pin = info["pin"]
+            template = info["template"]
+            if pin in template["supply_pins"]:
+                if pin not in supply_names:
+                    supply_names.append(pin)
+            elif pin in template["gnd_pins"]:
+                has_ground = True
+            elif pin not in other_names:
+                other_names.append(pin)
+        board_labels = list(supply_names)
+        if has_ground:
+            board_labels.append("GND")
+        board_labels.extend(other_names)
+        part_labels: list[str] = []
+        for anchor in anchors:
+            for description in descriptions_by_anchor.get(anchor, []):
+                if description not in part_labels:
+                    part_labels.append(description)
+        rail_label = None
+        for anchor in anchors:
+            match = _RAIL_RE.match(anchor)
+            if match is not None:
+                rail_label = f"{match.group(1)} rail"
+                break
+        if board_labels:
+            label = " / ".join(board_labels)
+        elif rail_label is not None:
+            label = rail_label
+        elif part_labels:
+            label = " / ".join(part_labels)
+        elif anchors:
+            label = ", ".join(anchors[:2])
+            if len(anchors) > 2:
+                label = f"{label} +{len(anchors) - 2}"
+        else:
+            label = net["id"]
+        if has_ground:
+            kind = "ground"
+        elif supply_names:
+            kind = "supply"
+        elif board_labels:
+            kind = "signal"
+        else:
+            kind = "net"
+        enriched.append(
+            {
+                "id": net["id"],
+                "label": label,
+                "kind": kind,
+                "anchors": list(anchors),
+            }
+        )
+        labels[net["id"]] = label
+        kinds[net["id"]] = kind
+    return enriched, labels, kinds
+
+
+def _reachable(
+    start: str,
+    targets: set[str],
+    adjacency: dict[str, list[tuple[str, str | None]]],
+    skip_part_id: str | None = None,
+    blocked: set[str] | None = None,
+) -> bool:
+    if start in targets:
+        return True
+    seen = {start}
+    stack = [start]
+    while stack:
+        node = stack.pop()
+        for neighbor, via_part in adjacency.get(node, []):
+            if skip_part_id is not None and via_part == skip_part_id:
+                continue
+            if blocked is not None and neighbor in blocked:
+                continue
+            if neighbor in targets:
+                return True
+            if neighbor not in seen:
+                seen.add(neighbor)
+                stack.append(neighbor)
+    return False
+
+
+def _join_names(names: list[str]) -> str:
+    if not names:
+        return ""
+    if len(names) == 1:
+        return names[0]
+    if len(names) == 2:
+        return f"{names[0]} and {names[1]}"
+    return f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def _edge_add(
+    adjacency: dict[str, list[tuple[str, str | None]]],
+    node_a: str,
+    node_b: str,
+    part_id: str | None,
+) -> None:
+    if node_a == node_b:
+        return
+    adjacency.setdefault(node_a, []).append((node_b, part_id))
+    adjacency.setdefault(node_b, []).append((node_a, part_id))
+
+
 def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
     """Analyze a Padstack project without mutating it."""
     (
-        nets,
+        raw_nets,
         net_of,
         board_map,
         board_order,
@@ -615,33 +881,77 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
     main_board_id = board_order[0] if board_order else None
     main_template = board_map[main_board_id] if main_board_id is not None else None
 
-    gnd_net = None
-    if main_board_id is not None and main_template is not None:
-        for gnd_pin in sorted(main_template["gnd_pins"]):
-            gnd_net = net_of.get(pin_anchor(main_board_id, gnd_pin))
-            if gnd_net is not None:
-                break
+    board_pin_info = _board_pin_info(board_map, board_order)
+    part_entries = _part_entries(resistors_in, leds_in, buttons_in)
+    part_pin_lookup: dict[str, list[dict[str, Any]]] = {}
+    for entry in part_entries:
+        part_pin_lookup.setdefault(entry["anchor"], []).append(entry)
 
-    short = False
+    wire_records = _wire_records(project, net_of)
+    net_wires: dict[str, list[str]] = {}
+    for record in wire_records:
+        wire_id = record["id"]
+        if wire_id is None:
+            continue
+        wire_ids = net_wires.setdefault(record["net_id"], [])
+        if wire_id not in wire_ids:
+            wire_ids.append(wire_id)
+
+    def wires_for_nets(*node_ids: str) -> list[str]:
+        found: list[str] = []
+        for node_id in node_ids:
+            for wire_id in net_wires.get(node_id, []):
+                if wire_id not in found:
+                    found.append(wire_id)
+        return found
+
+    nets, net_labels, net_kinds = _decorate_nets(
+        raw_nets, board_pin_info, part_entries
+    )
+    net_by_id = {net["id"]: net for net in nets}
+
+    gnd_nets: set[str] = set()
+    main_gnd_net = None
     for board_id in board_order:
         template = board_map[board_id]
-        net_5v = net_of.get(pin_anchor(board_id, "5V"))
-        if net_5v is None:
-            continue
-        for gnd_pin in template["gnd_pins"]:
-            if net_of.get(pin_anchor(board_id, gnd_pin)) == net_5v:
-                short = True
-                break
-        if short:
-            break
-    if short:
-        warnings.append(
-            _warning(
-                "short_5v_gnd",
-                "error",
-                "The 5V pin is shorted to ground.",
+        for gnd_pin in sorted(template["gnd_pins"]):
+            node = net_of.get(pin_anchor(board_id, gnd_pin))
+            if node is not None:
+                gnd_nets.add(node)
+                if board_id == main_board_id and main_gnd_net is None:
+                    main_gnd_net = node
+
+    supply_entries: list[dict[str, Any]] = []
+    for board_id in board_order:
+        template = board_map[board_id]
+        for pin, supply in template["supply_pins"].items():
+            anchor = pin_anchor(board_id, pin)
+            node = net_of.get(anchor)
+            if node is None:
+                continue
+            supply_entries.append(
+                {
+                    "board_id": board_id,
+                    "pin": pin,
+                    "voltage": supply["voltage"],
+                    "resistance": supply["resistance"],
+                    "anchor": anchor,
+                    "net_id": node,
+                }
             )
-        )
+    supply_by_net: dict[str, list[dict[str, Any]]] = {}
+    for entry in supply_entries:
+        supply_by_net.setdefault(entry["net_id"], []).append(entry)
+
+    output_entries: list[dict[str, Any]] = []
+    if main_board_id is not None:
+        for pin in _OUTPUT_PINS:
+            anchor = pin_anchor(main_board_id, pin)
+            node = net_of.get(anchor)
+            if node is not None:
+                output_entries.append(
+                    {"pin": pin, "anchor": anchor, "net_id": node}
+                )
 
     resistors: list[dict[str, Any]] = []
     for part in resistors_in:
@@ -653,7 +963,6 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                 "ohms": part["value"],
             }
         )
-
     leds: list[dict[str, Any]] = []
     for part in leds_in:
         leds.append(
@@ -664,7 +973,6 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                 "vf": LED_VF[part["color"]],
             }
         )
-
     buttons: list[dict[str, Any]] = []
     for part in buttons_in:
         buttons.append(
@@ -674,6 +982,425 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                 "b": net_of[part["pins"]["b"]],
             }
         )
+
+    short = False
+    emitted_short: set[tuple[str, str]] = set()
+    for entry in supply_entries:
+        node = entry["net_id"]
+        if node not in gnd_nets:
+            continue
+        short = True
+        pin = entry["pin"]
+        if pin == "5V":
+            code = "short_5v_gnd"
+        elif pin == "3V3":
+            code = "short_3v3_gnd"
+        else:
+            code = "supply_short"
+        key = (code, node)
+        if key in emitted_short:
+            continue
+        emitted_short.add(key)
+        gnd_anchors = sorted(
+            anchor
+            for anchor, info in board_pin_info.items()
+            if info["pin"] in info["template"]["gnd_pins"]
+            and net_of.get(anchor) == node
+        )
+        warnings.append(
+            _warning(
+                code,
+                "error",
+                f"The {pin} pin is shorted to ground.",
+                None,
+                suggestion=f"Remove the connection between {pin} and ground.",
+                wire_ids=net_wires.get(node, []),
+                net_id=node,
+                anchors=[entry["anchor"], *gnd_anchors],
+            )
+        )
+
+    for node, entries in supply_by_net.items():
+        if len(entries) < 2:
+            continue
+        voltages = {round(float(entry["voltage"]), 6) for entry in entries}
+        if len(voltages) < 2:
+            continue
+        pins: list[str] = []
+        for entry in entries:
+            if entry["pin"] not in pins:
+                pins.append(entry["pin"])
+        if len(pins) >= 2:
+            message = f"The {_join_names(pins)} pins are tied together."
+        else:
+            message = "Two supply rails with different voltages are tied together."
+        warnings.append(
+            _warning(
+                "supply_collision",
+                "error",
+                message,
+                None,
+                title="Supply collision",
+                suggestion="Separate the 5V and 3V3 rails. Never tie them together.",
+                wire_ids=net_wires.get(node, []),
+                net_id=node,
+                anchors=[entry["anchor"] for entry in entries],
+            )
+        )
+
+    supply_net_names: dict[str, list[str]] = {}
+    for entry in supply_entries:
+        names = supply_net_names.setdefault(entry["net_id"], [])
+        if entry["pin"] not in names:
+            names.append(entry["pin"])
+
+    for entry in output_entries:
+        node = entry["net_id"]
+        pin = entry["pin"]
+        if node in gnd_nets:
+            gnd_anchors = sorted(
+                anchor
+                for anchor, info in board_pin_info.items()
+                if info["pin"] in info["template"]["gnd_pins"]
+                and net_of.get(anchor) == node
+            )
+            warnings.append(
+                _warning(
+                    "output_short",
+                    "error",
+                    f"{pin} is shorted to ground.",
+                    None,
+                    title="Output shorted",
+                    suggestion=f"Disconnect {pin} from ground and drive a load through a resistor.",
+                    wire_ids=net_wires.get(node, []),
+                    net_id=node,
+                    anchors=[entry["anchor"], *gnd_anchors],
+                )
+            )
+        elif node in supply_net_names:
+            phrase = " / ".join(supply_net_names[node])
+            supply_anchors = sorted(
+                anchor
+                for anchor, info in board_pin_info.items()
+                if info["pin"] in info["template"]["supply_pins"]
+                and net_of.get(anchor) == node
+            )
+            warnings.append(
+                _warning(
+                    "output_short",
+                    "error",
+                    f"{pin} is shorted to the {phrase} supply.",
+                    None,
+                    title="Output shorted",
+                    suggestion=f"Disconnect {pin} from the supply and drive a load through a resistor.",
+                    wire_ids=net_wires.get(node, []),
+                    net_id=node,
+                    anchors=[entry["anchor"], *supply_anchors],
+                )
+            )
+
+    driven_outputs_by_net: dict[str, list[tuple[str, str, str]]] = {}
+    for entry in output_entries:
+        level = outputs.get(entry["pin"])
+        if level in ("high", "low"):
+            driven_outputs_by_net.setdefault(entry["net_id"], []).append(
+                (entry["pin"], level, entry["anchor"])
+            )
+    for node, items in driven_outputs_by_net.items():
+        high_pins = [pin for pin, level, _ in items if level == "high"]
+        low_pins = [pin for pin, level, _ in items if level == "low"]
+        if not high_pins or not low_pins:
+            continue
+        warnings.append(
+            _warning(
+                "output_conflict",
+                "error",
+                f"{_join_names(high_pins)} high and {_join_names(low_pins)} low drive the same net.",
+                None,
+                title="Outputs fighting",
+                suggestion="Set only one output on a net, or give each output its own load.",
+                wire_ids=net_wires.get(node, []),
+                net_id=node,
+                anchors=[anchor for _, _, anchor in items],
+            )
+        )
+
+    part_records: list[tuple[str, dict[str, Any]]] = []
+    for kind, parts in (
+        ("resistor", resistors_in),
+        ("led", leds_in),
+        ("button", buttons_in),
+    ):
+        for part in parts:
+            part_records.append((kind, part))
+    part_name_by_id = {part["part_id"]: part["name"] for _, part in part_records}
+
+    def pin_has_connection(part_id: str, anchor: str) -> bool:
+        node = net_of[anchor]
+        for net_anchor in net_by_id[node]["anchors"]:
+            if net_anchor in board_pin_info:
+                return True
+            for entry in part_pin_lookup.get(net_anchor, []):
+                if entry["part_id"] != part_id:
+                    return True
+        return False
+
+    floating_by_part: dict[str, list[tuple[str, str, str]]] = {}
+    for kind, part in part_records:
+        part_id = part["part_id"]
+        floating: list[tuple[str, str, str]] = []
+        for pin_name, anchor in part["pins"].items():
+            if pin_has_connection(part_id, anchor):
+                continue
+            node = net_of[anchor]
+            floating.append((pin_name, anchor, node))
+            description = (
+                f"{part['name']} {pin_name}"
+                if kind == "led"
+                else f"{part['name']} pin {pin_name}"
+            )
+            warnings.append(
+                _warning(
+                    "floating_pin",
+                    "warning",
+                    f"{description} ({anchor}) is not connected to the rest of the circuit.",
+                    part_id,
+                    title="Floating pin",
+                    suggestion=f"Wire {description} at {anchor} to a board pin or another part, or remove {part['name']}.",
+                    wire_ids=net_wires.get(node, []),
+                    net_id=node,
+                    anchors=[anchor],
+                )
+            )
+        if floating:
+            floating_by_part[part_id] = floating
+            if powered:
+                anchors = [anchor for _, anchor, _ in floating]
+                wire_ids = wires_for_nets(*(node for _, _, node in floating))
+                descriptions = [
+                    (
+                        f"{part['name']} {pin_name}"
+                        if kind == "led"
+                        else f"{part['name']} pin {pin_name}"
+                    )
+                    for pin_name, _, _ in floating
+                ]
+                warnings.append(
+                    _warning(
+                        "open_circuit",
+                        "warning",
+                        f"The circuit is open at {_join_names(descriptions)} ({', '.join(anchors)}); no current can flow through {part['name']}.",
+                        part_id,
+                        title="Open circuit",
+                        suggestion=f"Connect {_join_names(descriptions)} to complete the current path.",
+                        wire_ids=wire_ids,
+                        net_id=net_of[anchors[0]],
+                        anchors=anchors,
+                    )
+                )
+
+    for record in wire_records:
+        node = record["net_id"]
+        net_anchors = net_by_id[node]["anchors"]
+        has_board = any(anchor in board_pin_info for anchor in net_anchors)
+        has_part = any(anchor in part_pin_lookup for anchor in net_anchors)
+        if has_board or has_part:
+            continue
+        label = record["id"] if record["id"] is not None else "?"
+        warnings.append(
+            _warning(
+                "orphan_wire",
+                "warning",
+                f"Wire {label} does not connect to any part or board pin.",
+                None,
+                title="Orphan wire",
+                suggestion="Connect the wire to a part or board pin, or delete it.",
+                wire_ids=[record["id"]] if record["id"] is not None else [],
+                net_id=node,
+                anchors=[record["from"], record["to"]],
+            )
+        )
+
+    adjacency_parts: dict[str, list[tuple[str, str | None]]] = {}
+    adjacency_series: dict[str, list[tuple[str, str | None]]] = {}
+    for resistor in resistors:
+        _edge_add(adjacency_parts, resistor["a"], resistor["b"], resistor["part_id"])
+        _edge_add(adjacency_series, resistor["a"], resistor["b"], resistor["part_id"])
+    for button in buttons:
+        _edge_add(adjacency_parts, button["a"], button["b"], button["part_id"])
+        _edge_add(adjacency_series, button["a"], button["b"], button["part_id"])
+    for led in leds:
+        _edge_add(adjacency_parts, led["anode"], led["cathode"], led["part_id"])
+
+    part_net_ids = sorted({net_of[entry["anchor"]] for entry in part_entries})
+    visited_nets: set[str] = set()
+    for start_net in part_net_ids:
+        if start_net in visited_nets:
+            continue
+        component: list[str] = []
+        stack = [start_net]
+        visited_nets.add(start_net)
+        while stack:
+            node = stack.pop()
+            component.append(node)
+            for neighbor, _ in adjacency_parts.get(node, []):
+                if neighbor not in visited_nets:
+                    visited_nets.add(neighbor)
+                    stack.append(neighbor)
+        component.sort()
+        has_board_pin = any(
+            anchor in board_pin_info
+            for node in component
+            for anchor in net_by_id[node]["anchors"]
+        )
+        if has_board_pin:
+            continue
+        component_parts: list[str] = []
+        component_anchors: list[str] = []
+        for entry in part_entries:
+            if net_of[entry["anchor"]] in component:
+                if entry["part_id"] not in component_parts:
+                    component_parts.append(entry["part_id"])
+                if entry["anchor"] not in component_anchors:
+                    component_anchors.append(entry["anchor"])
+        if any(part_id in floating_by_part for part_id in component_parts):
+            continue
+        component_wires: list[str] = []
+        for node in component:
+            for wire_id in net_wires.get(node, []):
+                if wire_id not in component_wires:
+                    component_wires.append(wire_id)
+        if not component_wires:
+            continue
+        names = [part_name_by_id[part_id] for part_id in component_parts]
+        if len(names) == 1:
+            message = f"{names[0]} is not connected to any board pin."
+        else:
+            message = (
+                f"{_join_names(names)} are wired together but not connected to any board pin."
+            )
+        warnings.append(
+            _warning(
+                "open_circuit",
+                "warning",
+                message,
+                component_parts[0] if component_parts else None,
+                title="Open circuit",
+                suggestion="Connect the circuit to a board pin such as D13, 5V or GND.",
+                wire_ids=component_wires,
+                net_id=component[0] if component else None,
+                anchors=sorted(component_anchors),
+            )
+        )
+
+    driving_nets = {entry["net_id"] for entry in supply_entries}
+    driving_nets.update(entry["net_id"] for entry in output_entries)
+
+    adjacency_zero: dict[str, list[tuple[str, str | None]]] = {}
+    for button in buttons:
+        _edge_add(adjacency_zero, button["a"], button["b"], button["part_id"])
+    for led in leds:
+        _edge_add(adjacency_zero, led["anode"], led["cathode"], led["part_id"])
+
+    for led in leds:
+        target_id = led["part_id"]
+        anode_net = led["anode"]
+        cathode_net = led["cathode"]
+        anchors = [led["pins"]["anode"], led["pins"]["cathode"]]
+        wire_ids = wires_for_nets(anode_net, cathode_net)
+        if anode_net in gnd_nets:
+            anode_grounded = True
+        elif anode_net in driving_nets:
+            anode_grounded = False
+        else:
+            anode_grounded = _reachable(
+                anode_net,
+                gnd_nets,
+                adjacency_series,
+                target_id,
+                blocked=driving_nets,
+            )
+        cathode_driven = cathode_net in driving_nets or _reachable(
+            cathode_net,
+            driving_nets,
+            adjacency_series,
+            target_id,
+            blocked=gnd_nets - driving_nets,
+        )
+        if anode_grounded and cathode_driven:
+            warnings.append(
+                _warning(
+                    "led_reversed",
+                    "error",
+                    f"LED {led['name']} is reversed: its cathode faces the driving node and its anode faces ground.",
+                    target_id,
+                    title="LED reversed",
+                    suggestion=f"Swap the pins of {led['name']} or wire its anode toward the driver and its cathode toward ground.",
+                    wire_ids=wire_ids,
+                    net_id=cathode_net,
+                    anchors=anchors,
+                )
+            )
+        anode_driven = anode_net in driving_nets or _reachable(
+            anode_net, driving_nets, adjacency_zero, target_id
+        )
+        cathode_grounded = cathode_net in gnd_nets or _reachable(
+            cathode_net, gnd_nets, adjacency_zero, target_id
+        )
+        cathode_driven_free = cathode_net in driving_nets or _reachable(
+            cathode_net, driving_nets, adjacency_zero, target_id
+        )
+        anode_grounded_free = anode_net in gnd_nets or _reachable(
+            anode_net, gnd_nets, adjacency_zero, target_id
+        )
+        if (anode_driven and cathode_grounded) or (
+            cathode_driven_free and anode_grounded_free
+        ):
+            warnings.append(
+                _warning(
+                    "led_no_resistor",
+                    "error",
+                    f"LED {led['name']} has no series resistor to limit its current.",
+                    target_id,
+                    title="LED without resistor",
+                    suggestion=f"Add a resistor in series with {led['name']}, for example 220 ohms on 5V.",
+                    wire_ids=wire_ids,
+                    net_id=anode_net,
+                    anchors=anchors,
+                )
+            )
+
+    if powered and part_entries:
+        active_source_nets: set[str] = set()
+        for entry in supply_entries:
+            if entry["board_id"] == main_board_id:
+                active_source_nets.add(entry["net_id"])
+        for entry in output_entries:
+            if outputs.get(entry["pin"]) in ("high", "low"):
+                active_source_nets.add(entry["net_id"])
+        reaches_part = any(
+            anchor in part_pin_lookup
+            for node in active_source_nets
+            for anchor in net_by_id[node]["anchors"]
+        )
+        if not reaches_part:
+            anchors = []
+            if main_board_id is not None:
+                for pin in ("5V", "3V3"):
+                    anchor = pin_anchor(main_board_id, pin)
+                    if anchor in board_pin_info:
+                        anchors.append(anchor)
+            warnings.append(
+                _warning(
+                    "missing_power",
+                    "warning",
+                    "Bench power is on, but no supply or driven output reaches the parts.",
+                    None,
+                    title="No power to circuit",
+                    suggestion="Wire 5V or 3V3 to the circuit, or set an output high.",
+                    anchors=anchors,
+                )
+            )
 
     sources: list[dict[str, Any]] = []
     if powered and main_board_id is not None and main_template is not None:
@@ -689,6 +1416,7 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                     "node": node,
                     "voltage": supply["voltage"],
                     "resistance": supply["resistance"],
+                    "anchor": anchor,
                 }
             )
         for number in range(2, 14):
@@ -696,7 +1424,8 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
             level = outputs.get(pin)
             if level not in ("high", "low"):
                 continue
-            node = net_of.get(pin_anchor(main_board_id, pin))
+            anchor = pin_anchor(main_board_id, pin)
+            node = net_of.get(anchor)
             if node is None:
                 continue
             sources.append(
@@ -706,6 +1435,7 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                     "node": node,
                     "voltage": DIGITAL_HIGH_V if level == "high" else 0.0,
                     "resistance": DIGITAL_OHMS,
+                    "anchor": anchor,
                 }
             )
 
@@ -713,15 +1443,23 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
     led_states: list[bool] = [False] * len(leds)
     if powered and sources:
         voltages, led_states = _solve_electrical(
-            resistors, leds, buttons, sources, gnd_net
+            resistors, leds, buttons, sources, main_gnd_net
         )
+
+    solved = powered and bool(sources)
+    net_voltages = {
+        net["id"]: _volts(voltages.get(net["id"], 0.0)) if solved else 0.0
+        for net in nets
+    }
 
     led_results: list[dict[str, Any]] = []
     for led, is_on in zip(leds, led_states):
         current = 0.0
         on = False
+        vanode = voltages.get(led["anode"], 0.0) if solved else 0.0
+        vcathode = voltages.get(led["cathode"], 0.0) if solved else 0.0
+        vdiff = vanode - vcathode
         if is_on:
-            vdiff = voltages.get(led["anode"], 0.0) - voltages.get(led["cathode"], 0.0)
             raw_current = (vdiff - led["vf"]) / LED_SERIES_OHMS
             if raw_current > 0.0:
                 current = raw_current
@@ -733,9 +1471,12 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                 "current_ma": _ma(current),
                 "on": on,
                 "vf": led["vf"],
+                "voltage_drop_v": _volts(vdiff) if solved else 0.0,
             }
         )
         if on and powered:
+            anchors = [led["pins"]["anode"], led["pins"]["cathode"]]
+            wire_ids = wires_for_nets(led["anode"], led["cathode"])
             if current > LED_OVERCURRENT_A:
                 warnings.append(
                     _warning(
@@ -743,6 +1484,11 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                         "error",
                         f"LED {led['name']} draws {_ma(current)} mA (limit 30 mA).",
                         led["part_id"],
+                        title="LED overcurrent",
+                        suggestion="Add or increase the series resistor, or lower the supply voltage.",
+                        wire_ids=wire_ids,
+                        net_id=led["anode"],
+                        anchors=anchors,
                     )
                 )
             elif current < LED_DIM_A:
@@ -752,21 +1498,29 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                         "warning",
                         f"LED {led['name']} is dim at {_ma(current)} mA.",
                         led["part_id"],
+                        title="LED is dim",
+                        suggestion="Use a smaller series resistor or a higher supply voltage.",
+                        wire_ids=wire_ids,
+                        net_id=led["anode"],
+                        anchors=anchors,
                     )
                 )
 
     resistor_results: list[dict[str, Any]] = []
     for resistor in resistors:
         current = 0.0
-        if powered and sources:
+        drop = 0.0
+        if solved:
             va = voltages.get(resistor["a"], 0.0)
             vb = voltages.get(resistor["b"], 0.0)
             current = abs((va - vb) / resistor["ohms"])
+            drop = abs(va - vb)
         resistor_results.append(
             {
                 "part_id": resistor["part_id"],
                 "name": resistor["name"],
                 "current_ma": _ma(current),
+                "voltage_drop_v": _volts(drop),
             }
         )
 
@@ -781,7 +1535,9 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
 
     supply_current = 0.0
     d13_current = 0.0
-    if powered and sources:
+    strongest_source: dict[str, Any] | None = None
+    strongest_current = 0.0
+    if solved:
         delivered = []
         for source in sources:
             node_voltage = voltages.get(source["node"], 0.0)
@@ -789,6 +1545,9 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
             delivered.append((source, current))
             if source["kind"] == "digital" and source["pin"] == "D13":
                 d13_current = current
+            if current > strongest_current:
+                strongest_current = current
+                strongest_source = source
         supply_current = sum(current for _, current in delivered if current > 0.0)
         if supply_current > SUPPLY_OVERCURRENT_A:
             warnings.append(
@@ -796,8 +1555,90 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                     "supply_overcurrent",
                     "error",
                     f"Board supply current is {_ma(supply_current)} mA (limit 500 mA).",
+                    None,
+                    title="Supply overcurrent",
+                    suggestion="Check for a short or too many loads on the supply.",
+                    wire_ids=(
+                        wires_for_nets(strongest_source["node"])
+                        if strongest_source is not None
+                        else []
+                    ),
+                    net_id=(
+                        strongest_source["node"]
+                        if strongest_source is not None
+                        else None
+                    ),
+                    anchors=(
+                        [strongest_source["anchor"]]
+                        if strongest_source is not None
+                        else []
+                    ),
                 )
             )
+
+    def source_label(node_id: str) -> str:
+        net_anchors = net_by_id[node_id]["anchors"]
+        board_entries = [
+            board_pin_info[anchor]
+            for anchor in net_anchors
+            if anchor in board_pin_info
+        ]
+        labels: list[str] = []
+        for info in board_entries:
+            pin = info["pin"]
+            if pin in info["template"]["supply_pins"]:
+                label = f"{pin} supply"
+                if label not in labels:
+                    labels.append(label)
+        for info in board_entries:
+            if info["pin"] in info["template"]["gnd_pins"]:
+                if "GND" not in labels:
+                    labels.append("GND")
+        for info in board_entries:
+            pin = info["pin"]
+            if pin in info["template"]["supply_pins"] or pin in info["template"]["gnd_pins"]:
+                continue
+            level = outputs.get(pin)
+            if pin in _OUTPUT_PINS and level in ("high", "low"):
+                label = f"{pin} {level}"
+            elif pin in _OUTPUT_PINS:
+                label = f"{pin} off"
+            else:
+                label = pin
+            if label not in labels:
+                labels.append(label)
+        if labels:
+            return " / ".join(labels)
+        descriptions: list[str] = []
+        for anchor in net_anchors:
+            for entry in part_pin_lookup.get(anchor, []):
+                description = _pin_description(entry)
+                if description not in descriptions:
+                    descriptions.append(description)
+        if descriptions:
+            if len(descriptions) > 3:
+                return f"{' / '.join(descriptions[:3])} +{len(descriptions) - 3}"
+            return " / ".join(descriptions)
+        wire_ids = net_wires.get(node_id, [])
+        if wire_ids:
+            return f"wire {wire_ids[0]}"
+        return "unconnected"
+
+    source_by_net = {net["id"]: source_label(net["id"]) for net in nets}
+
+    probes = []
+    for anchor in sorted(net_of):
+        node_id = net_of[anchor]
+        probes.append(
+            {
+                "anchor": anchor,
+                "net_id": node_id,
+                "net_label": net_labels[node_id],
+                "kind": net_kinds[node_id],
+                "voltage": net_voltages[node_id],
+                "source": source_by_net[node_id],
+            }
+        )
 
     has_error = any(warning["severity"] == "error" for warning in warnings)
     has_warning = any(warning["severity"] == "warning" for warning in warnings)
@@ -838,5 +1679,7 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
             "current_ma": _ma(supply_current),
             "d13_current_ma": _ma(d13_current),
         },
+        "net_voltages": net_voltages,
+        "probes": probes,
         "lesson": lesson,
     }
