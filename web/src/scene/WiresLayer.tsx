@@ -5,8 +5,134 @@ import { useProject } from '../state/project';
 import { wireColorValue } from '../state/docOps';
 import { anchorWorld, type Vec3 } from './layout';
 import { useSceneProfile } from './device';
+import {
+  NEUTRAL_ROUTE,
+  buildWireCurve,
+  computeWireRoutes,
+  wireEndKind,
+  type WireEndKind,
+  type WireRoute,
+} from './wireRoutes';
 
-type EndKind = 'hole' | 'pin';
+const WIRE_RADIUS = 0.055;
+const SELECTED_RADIUS = 0.068;
+const PREVIEW_RADIUS = 0.05;
+const TOUCH_HIT_RADIUS = 0.17;
+
+const PLUG_GEOMETRY = {
+  housing: new THREE.BoxGeometry(0.15, 0.25, 0.15),
+  collar: new THREE.CylinderGeometry(0.078, 0.084, 0.06, 12),
+  stub: new THREE.CylinderGeometry(0.026, 0.026, 0.1, 8),
+};
+
+const PLUG_OFFSET: Record<WireEndKind, { housing: number; collar: number }> = {
+  hole: { housing: 0.155, collar: 0.31 },
+  pin: { housing: 0.075, collar: 0.23 },
+};
+
+const PLUG_MATERIAL = {
+  housing: new THREE.MeshStandardMaterial({ color: '#1a1f1d', roughness: 0.52, metalness: 0.06 }),
+  metal: new THREE.MeshStandardMaterial({ color: '#c5cac6', roughness: 0.32, metalness: 0.86 }),
+  previewHousing: new THREE.MeshStandardMaterial({
+    color: '#1a1f1d',
+    roughness: 0.52,
+    metalness: 0.06,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+  }),
+  previewMetal: new THREE.MeshStandardMaterial({
+    color: '#c5cac6',
+    roughness: 0.32,
+    metalness: 0.86,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+  }),
+};
+
+const collarCache = new Map<string, THREE.MeshStandardMaterial>();
+
+function collarMaterial(color: string, preview: boolean): THREE.MeshStandardMaterial {
+  const key = `${color}|${preview ? 'preview' : 'solid'}`;
+  let material = collarCache.get(key);
+  if (!material) {
+    material = new THREE.MeshStandardMaterial({
+      color,
+      roughness: 0.4,
+      metalness: 0.02,
+      transparent: preview,
+      opacity: preview ? 0.72 : 1,
+      depthWrite: !preview,
+    });
+    collarCache.set(key, material);
+  }
+  return material;
+}
+
+const tubeCache = new Map<string, THREE.MeshStandardMaterial>();
+
+function tubeMaterial(
+  color: string,
+  highlighted: boolean,
+  selected: boolean,
+  preview: boolean,
+  opacity: number,
+): THREE.MeshStandardMaterial {
+  const key = `${color}|${highlighted ? 1 : 0}|${selected ? 1 : 0}|${preview ? 1 : 0}|${opacity.toFixed(2)}`;
+  let material = tubeCache.get(key);
+  if (!material) {
+    const glow = highlighted || selected;
+    material = new THREE.MeshStandardMaterial({
+      color,
+      roughness: 0.34,
+      metalness: 0.02,
+      emissive: glow ? color : '#000000',
+      emissiveIntensity: selected ? 0.7 : highlighted ? 0.45 : 0,
+      transparent: preview || opacity < 1,
+      opacity,
+      depthWrite: !(preview || opacity < 1),
+    });
+    tubeCache.set(key, material);
+  }
+  return material;
+}
+
+function WirePlug({
+  at,
+  kind,
+  color,
+  preview,
+}: {
+  at: Vec3;
+  kind: WireEndKind;
+  color: string;
+  preview?: boolean;
+}) {
+  const offset = PLUG_OFFSET[kind];
+  return (
+    <group position={[at[0], at[1], at[2]]}>
+      {kind === 'hole' && (
+        <mesh
+          geometry={PLUG_GEOMETRY.stub}
+          material={preview ? PLUG_MATERIAL.previewMetal : PLUG_MATERIAL.metal}
+          position={[0, 0.02, 0]}
+        />
+      )}
+      <mesh
+        geometry={PLUG_GEOMETRY.housing}
+        material={preview ? PLUG_MATERIAL.previewHousing : PLUG_MATERIAL.housing}
+        position={[0, offset.housing, 0]}
+        castShadow={!preview}
+      />
+      <mesh
+        geometry={PLUG_GEOMETRY.collar}
+        material={collarMaterial(color, Boolean(preview))}
+        position={[0, offset.collar, 0]}
+      />
+    </group>
+  );
+}
 
 type TubeProps = {
   start: Vec3;
@@ -19,66 +145,17 @@ type TubeProps = {
   onClick?: (event: ThreeEvent<MouseEvent>) => void;
   preview?: boolean;
   hitRadius?: number;
-  startKind?: EndKind;
-  endKind?: EndKind;
+  startKind: WireEndKind;
+  endKind: WireEndKind;
+  route?: WireRoute;
+  lowPower: boolean;
 };
-
-const END_LIFT = 0.16;
-
-function bowValue(sx: number, sz: number, ex: number, ez: number): number {
-  const raw = Math.sin(sx * 12.9898 + sz * 78.233 + ex * 37.719 + ez * 43.123) * 43758.5453;
-  return (raw - Math.floor(raw)) * 2 - 1;
-}
-
-function WirePlug({
-  at,
-  kind,
-  color,
-  preview,
-}: {
-  at: Vec3;
-  kind: EndKind;
-  color: string;
-  preview?: boolean;
-}) {
-  const materialProps = {
-    transparent: Boolean(preview),
-    opacity: preview ? 0.72 : 1,
-    depthWrite: !preview,
-  };
-  if (kind === 'pin') {
-    return (
-      <group position={[at[0], at[1], at[2]]}>
-        <mesh position={[0, 0.08, 0]} castShadow={!preview}>
-          <boxGeometry args={[0.14, 0.16, 0.14]} />
-          <meshStandardMaterial color="#161b19" roughness={0.55} metalness={0.08} {...materialProps} />
-        </mesh>
-        <mesh position={[0, 0.165, 0]}>
-          <boxGeometry args={[0.1, 0.02, 0.1]} />
-          <meshStandardMaterial color={color} roughness={0.5} metalness={0.02} {...materialProps} />
-        </mesh>
-      </group>
-    );
-  }
-  return (
-    <group position={[at[0], at[1], at[2]]}>
-      <mesh position={[0, 0.045, 0]} castShadow={!preview}>
-        <cylinderGeometry args={[0.03, 0.026, 0.09, 8]} />
-        <meshStandardMaterial color="#b9bdb8" metalness={0.88} roughness={0.3} {...materialProps} />
-      </mesh>
-      <mesh position={[0, 0.125, 0]} castShadow={!preview}>
-        <cylinderGeometry args={[0.052, 0.056, 0.095, 10]} />
-        <meshStandardMaterial color={color} roughness={0.44} metalness={0.02} {...materialProps} />
-      </mesh>
-    </group>
-  );
-}
 
 function WireTube({
   start,
   end,
   color,
-  radius = 0.042,
+  radius = WIRE_RADIUS,
   opacity = 1,
   highlighted,
   selected,
@@ -87,6 +164,8 @@ function WireTube({
   hitRadius = 0,
   startKind,
   endKind,
+  route = NEUTRAL_ROUTE,
+  lowPower,
 }: TubeProps) {
   const sx = start[0];
   const sy = start[1];
@@ -95,45 +174,45 @@ function WireTube({
   const ey = end[1];
   const ez = end[2];
   const span = Math.hypot(ex - sx, ey - sy, ez - sz);
+  const lateral = route.lateral;
+  const arch = route.arch;
+  const fanFrom = route.fanFrom;
+  const fanTo = route.fanTo;
 
-  const curve = useMemo(() => {
-    const dx = ex - sx;
-    const dz = ez - sz;
-    const arch = Math.min(2.2, Math.max(0.26, 0.18 + span * 0.16));
-    const s = new THREE.Vector3(sx, sy + END_LIFT, sz);
-    const e = new THREE.Vector3(ex, ey + END_LIFT, ez);
-    const up = new THREE.Vector3(0, 1, 0);
-    const side = new THREE.Vector3(-dz, 0, dx);
-    if (side.lengthSq() > 1e-6) side.normalize();
-    const bow = span > 1.4 ? bowValue(sx, sz, ex, ez) * Math.min(0.42, span * 0.04) : 0;
-    const mid = s
-      .clone()
-      .add(e)
-      .multiplyScalar(0.5)
-      .add(up.clone().multiplyScalar(arch))
-      .add(side.clone().multiplyScalar(bow));
-    const p1 = s
-      .clone()
-      .add(up.clone().multiplyScalar(arch * 0.62))
-      .add(side.clone().multiplyScalar(bow * 0.25));
-    const p2 = e
-      .clone()
-      .add(up.clone().multiplyScalar(arch * 0.62))
-      .add(side.clone().multiplyScalar(bow * 0.25));
-    return new THREE.CatmullRomCurve3([s, p1, mid, p2, e], false, 'centripetal');
-  }, [sx, sy, sz, ex, ey, ez, span]);
+  const curve = useMemo(
+    () =>
+      buildWireCurve(
+        [sx, sy, sz],
+        [ex, ey, ez],
+        startKind,
+        endKind,
+        { lateral, arch, fanFrom, fanTo },
+      ),
+    [sx, sy, sz, ex, ey, ez, startKind, endKind, lateral, arch, fanFrom, fanTo],
+  );
 
   const geometry = useMemo(() => {
-    const segments = preview ? 24 : span > 6 ? 44 : span > 1.6 ? 32 : 22;
-    const radial = preview ? 5 : 6;
-    return new THREE.TubeGeometry(curve, segments, radius, radial, false);
-  }, [curve, span, radius, preview]);
+    const tubular = preview
+      ? 18
+      : lowPower
+        ? span > 6
+          ? 22
+          : span > 1.6
+            ? 16
+            : 10
+        : span > 6
+          ? 36
+          : span > 1.6
+            ? 26
+            : 16;
+    const radial = preview ? 5 : lowPower ? 5 : 7;
+    return new THREE.TubeGeometry(curve, tubular, radius, radial, false);
+  }, [curve, span, radius, preview, lowPower]);
 
   const hitGeometry = useMemo(() => {
     if (hitRadius <= 0) return null;
-    const segments = span > 6 ? 28 : span > 1.6 ? 22 : 16;
-    return new THREE.TubeGeometry(curve, segments, hitRadius, 4, false);
-  }, [curve, span, hitRadius]);
+    return new THREE.TubeGeometry(curve, lowPower ? 16 : 22, hitRadius, 5, false);
+  }, [curve, hitRadius, lowPower]);
 
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(
@@ -143,33 +222,25 @@ function WireTube({
     [hitGeometry],
   );
 
+  const material = tubeMaterial(color, Boolean(highlighted), Boolean(selected), Boolean(preview), opacity);
+
   return (
-    <group onClick={onClick} onPointerOver={(event) => { if (onClick) event.stopPropagation(); }}>
+    <group
+      onClick={onClick}
+      onPointerOver={(event) => {
+        if (onClick) event.stopPropagation();
+      }}
+    >
       {hitGeometry && (
         <mesh geometry={hitGeometry}>
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
       )}
-      <mesh geometry={geometry} castShadow={!preview} receiveShadow={!preview}>
-        <meshStandardMaterial
-          color={color}
-          roughness={0.44}
-          metalness={0.02}
-          transparent={preview || opacity < 1}
-          opacity={opacity}
-          emissive={highlighted || selected ? color : '#000000'}
-          emissiveIntensity={highlighted || selected ? 0.55 : 0}
-          depthWrite={!preview}
-        />
-      </mesh>
-      {startKind && <WirePlug at={start} kind={startKind} color={color} preview={preview} />}
-      {endKind && <WirePlug at={end} kind={endKind} color={color} preview={preview} />}
+      <mesh geometry={geometry} material={material} castShadow={!preview} receiveShadow={!preview} />
+      <WirePlug at={start} kind={startKind} color={color} preview={preview} />
+      <WirePlug at={end} kind={endKind} color={color} preview={preview} />
     </group>
   );
-}
-
-function endKind(anchor: string): EndKind {
-  return anchor.includes(':') ? 'pin' : 'hole';
 }
 
 export function WiresLayer() {
@@ -183,13 +254,15 @@ export function WiresLayer() {
   const wireColor = useProject((state) => state.wireColor);
   const selectWire = useProject((state) => state.selectWire);
   const profile = useSceneProfile();
-  const wireHitRadius = profile.coarse ? 0.12 : 0;
+  const wireHitRadius = profile.coarse ? TOUCH_HIT_RADIUS : 0;
 
   const netAnchors = useMemo(() => {
     if (highlight?.kind !== 'net' || !circuit) return null;
     const net = circuit.nets.find((item) => item.id === highlight.id);
     return new Set(net?.anchors ?? []);
   }, [highlight, circuit]);
+
+  const routes = useMemo(() => computeWireRoutes(project?.wires ?? []), [project?.wires]);
 
   if (!project) return null;
 
@@ -221,13 +294,15 @@ export function WiresLayer() {
             start={start}
             end={end}
             color={wireColorValue(wire.color)}
-            radius={selected ? 0.052 : 0.042}
+            radius={selected ? SELECTED_RADIUS : WIRE_RADIUS}
             highlighted={directHighlighted || netHighlighted}
             selected={selected}
             onClick={click}
             hitRadius={wireHitRadius}
-            startKind={endKind(wire.from)}
-            endKind={endKind(wire.to)}
+            startKind={wireEndKind(wire.from)}
+            endKind={wireEndKind(wire.to)}
+            route={routes.get(wire.id) ?? NEUTRAL_ROUTE}
+            lowPower={profile.lowPower}
           />
         );
       })}
@@ -236,11 +311,12 @@ export function WiresLayer() {
           start={previewStart}
           end={previewEnd}
           color={wireColorValue(wireColor)}
-          radius={0.04}
+          radius={PREVIEW_RADIUS}
           opacity={0.72}
           preview
-          startKind={endKind(wireStart)}
-          endKind={endKind(hoverAnchor.id)}
+          startKind={wireEndKind(wireStart)}
+          endKind={wireEndKind(hoverAnchor.id)}
+          lowPower={profile.lowPower}
         />
       )}
     </group>

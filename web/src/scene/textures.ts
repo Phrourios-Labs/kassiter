@@ -32,7 +32,7 @@ function makeCanvasTexture(
   draw(ctx, width, height);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   if (options.wrap) {
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
@@ -79,11 +79,11 @@ export function makeBenchTexture(): THREE.CanvasTexture | null {
     512,
     (ctx, w, h) => {
       const rnd = mulberry32(0x51adbe);
-      ctx.fillStyle = '#16201c';
+      ctx.fillStyle = '#17211d';
       ctx.fillRect(0, 0, w, h);
       for (let i = 0; i < 14000; i += 1) {
         const light = rnd() > 0.52;
-        const alpha = 0.03 + rnd() * 0.07;
+        const alpha = 0.02 + rnd() * 0.055;
         ctx.fillStyle = light
           ? `rgba(178,198,186,${alpha.toFixed(3)})`
           : `rgba(3,7,6,${alpha.toFixed(3)})`;
@@ -95,7 +95,7 @@ export function makeBenchTexture(): THREE.CanvasTexture | null {
         const y = rnd() * h;
         const len = 6 + rnd() * 22;
         const ang = rnd() * Math.PI;
-        ctx.strokeStyle = `rgba(186,202,192,${(0.015 + rnd() * 0.025).toFixed(3)})`;
+        ctx.strokeStyle = `rgba(186,202,192,${(0.012 + rnd() * 0.022).toFixed(3)})`;
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(x, y);
@@ -103,7 +103,7 @@ export function makeBenchTexture(): THREE.CanvasTexture | null {
         ctx.stroke();
       }
     },
-    { wrap: true, repeat: [5, 3] },
+    { wrap: true, repeat: [13, 9.5] },
   );
 }
 
@@ -123,13 +123,13 @@ export function makeContactShadowTexture(): THREE.CanvasTexture | null {
 export function makeChipTexture(): THREE.CanvasTexture | null {
   return makeCanvasTexture(512, 128, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(158,168,164,0.92)';
-    ctx.font = `600 34px ${MONO}`;
+    ctx.fillStyle = 'rgba(170,180,176,0.96)';
+    ctx.font = `600 38px ${MONO}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('ATMEGA328P-PU', w * 0.53, h * 0.35);
-    ctx.fillStyle = 'rgba(146,156,152,0.58)';
-    ctx.font = `500 21px ${MONO}`;
+    ctx.fillStyle = 'rgba(158,168,164,0.64)';
+    ctx.font = `500 24px ${MONO}`;
     ctx.fillText('PADSTACK · 2643', w * 0.53, h * 0.69);
     ctx.fillStyle = 'rgba(6,9,9,0.95)';
     ctx.beginPath();
@@ -151,12 +151,12 @@ export function makeBreadboardTexture(): THREE.CanvasTexture | null {
 
   return makeCanvasTexture(W, H, (ctx, w, h) => {
     const rnd = mulberry32(0xbb830);
-    ctx.fillStyle = '#e7e1d2';
+    ctx.fillStyle = '#e9e3d5';
     ctx.fillRect(0, 0, w, h);
 
-    for (let i = 0; i < 5200; i += 1) {
+    for (let i = 0; i < 4200; i += 1) {
       const light = rnd() > 0.5;
-      const alpha = 0.04 + rnd() * 0.07;
+      const alpha = 0.025 + rnd() * 0.055;
       ctx.fillStyle = light
         ? `rgba(252,248,238,${alpha.toFixed(3)})`
         : `rgba(150,142,124,${alpha.toFixed(3)})`;
@@ -175,24 +175,24 @@ export function makeBreadboardTexture(): THREE.CanvasTexture | null {
     ctx.fillRect(px(-7.92), gTop, px(7.92) - px(-7.92), gBot - gTop);
     ctx.fillStyle = 'rgba(246,242,232,0.55)';
     ctx.fillRect(px(-7.92), gTop + 1.5, px(7.92) - px(-7.92), 1.5);
-    ctx.font = `600 17px ${MONO}`;
+    ctx.font = `600 19px ${MONO}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(96,90,77,0.62)';
+    ctx.fillStyle = 'rgba(84,78,65,0.72)';
     ctx.fillText('PADSTACK · BB-830', px(5.05), pz(0));
 
     // Red and blue rail lines beside the power rails.
     const rails: Array<[number, string]> = [
-      [-2.04, '#b5443b'],
-      [-2.52, '#3f6ea5'],
-      [2.04, '#b5443b'],
-      [2.52, '#3f6ea5'],
+      [-2.04, '#b0413a'],
+      [-2.52, '#3a6aa3'],
+      [2.04, '#b0413a'],
+      [2.52, '#3a6aa3'],
     ];
     ctx.lineCap = 'round';
     rails.forEach(([z, color]) => {
       ctx.strokeStyle = color;
-      ctx.globalAlpha = 0.85;
-      ctx.lineWidth = 5;
+      ctx.globalAlpha = 0.9;
+      ctx.lineWidth = 6;
       ctx.beginPath();
       ctx.moveTo(px(-7.86), pz(z));
       ctx.lineTo(px(7.86), pz(z));
@@ -201,19 +201,19 @@ export function makeBreadboardTexture(): THREE.CanvasTexture | null {
     });
 
     // Rail polarity marks at both ends.
-    ctx.font = `700 21px ${MONO}`;
+    ctx.font = `700 26px ${MONO}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const side of [-1, 1]) {
-      ctx.fillStyle = 'rgba(181,68,59,0.85)';
-      ctx.fillText('+', px(side * 7.72), pz(side * 2.04));
-      ctx.fillStyle = 'rgba(63,110,165,0.85)';
-      ctx.fillText('−', px(side * 7.72), pz(side * 2.52));
+      ctx.fillStyle = 'rgba(176,65,58,0.92)';
+      ctx.fillText('+', px(side * 7.7), pz(side * 2.04));
+      ctx.fillStyle = 'rgba(58,106,163,0.92)';
+      ctx.fillText('−', px(side * 7.7), pz(side * 2.52));
     }
 
     // Row letters on both sides of the terminal banks.
-    ctx.font = `700 25px ${MONO}`;
-    ctx.fillStyle = 'rgba(103,97,83,0.9)';
+    ctx.font = `700 27px ${MONO}`;
+    ctx.fillStyle = 'rgba(78,72,58,0.95)';
     for (const row of BB_ROWS) {
       const z = BB.rows[row];
       ctx.fillText(row, px(-7.8), pz(z));
@@ -221,8 +221,8 @@ export function makeBreadboardTexture(): THREE.CanvasTexture | null {
     }
 
     // Column numbers every five positions.
-    ctx.font = `600 15px ${MONO}`;
-    ctx.fillStyle = 'rgba(112,105,90,0.9)';
+    ctx.font = `600 18px ${MONO}`;
+    ctx.fillStyle = 'rgba(88,82,68,0.95)';
     const columns: number[] = [1];
     for (let col = 5; col <= 60; col += 5) columns.push(col);
     for (const col of columns) {
@@ -235,11 +235,11 @@ export function makeBreadboardTexture(): THREE.CanvasTexture | null {
     for (const [x, z] of breadboardHolePositions()) {
       const cx = px(x);
       const cy = pz(z);
-      ctx.fillStyle = 'rgba(108,100,84,0.38)';
+      ctx.fillStyle = 'rgba(108,100,84,0.42)';
       ctx.beginPath();
       ctx.arc(cx, cy, 0.088 * scale, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(72,66,55,0.3)';
+      ctx.fillStyle = 'rgba(72,66,55,0.34)';
       ctx.beginPath();
       ctx.arc(cx, cy, 0.066 * scale, 0, Math.PI * 2);
       ctx.fill();
@@ -411,20 +411,21 @@ export function makeUnoTexture(): THREE.CanvasTexture | null {
       ctx.fillText(text, px(x), pz(z));
     };
 
-    silk('DIGITAL', 0.88, -1.38, 27, 600, 0.56);
-    silk('POWER', -0.42, 1.38, 27, 600, 0.56);
-    silk('ANALOG', 2.42, 1.38, 27, 600, 0.56);
-    silk('UNO R3', 0.9, -1.0, 46, 700, 0.5);
-    silk('PADSTACK', 0.9, -0.87, 17, 500, 0.34);
+    silk('DIGITAL', 0.88, -1.38, 31, 600, 0.72);
+    silk('POWER', -0.42, 1.38, 31, 600, 0.72);
+    silk('ANALOG', 2.42, 1.38, 31, 600, 0.72);
+    silk('UNO R3', 0.9, -1.0, 52, 700, 0.6);
+    silk('PADSTACK', 0.9, -0.87, 19, 500, 0.44);
 
-    ctx.font = `600 26px ${MONO}`;
+    ctx.font = `600 29px ${MONO}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.strokeStyle = 'rgba(224,234,226,0.45)';
-    ctx.lineWidth = 2.5;
-    for (const pin of UNO_PINS) {
-      const inside = pin.side === 'top' ? pin.z + 0.37 : pin.z - 0.37;
-      ctx.fillStyle = 'rgba(232,240,233,0.86)';
+    ctx.strokeStyle = 'rgba(230,238,231,0.55)';
+    ctx.lineWidth = 3;
+    UNO_PINS.forEach((pin, index) => {
+      let inside = pin.side === 'top' ? pin.z + 0.37 : pin.z - 0.37;
+      if (pin.side === 'bottom' && (index - 18) % 2 === 1) inside -= 0.13;
+      ctx.fillStyle = 'rgba(236,243,237,0.92)';
       ctx.fillText(pin.label, px(pin.x), pz(inside));
       const tickStart = pin.side === 'top' ? pin.z + 0.17 : pin.z - 0.17;
       const tickEnd = pin.side === 'top' ? pin.z + 0.07 : pin.z - 0.07;
@@ -432,18 +433,18 @@ export function makeUnoTexture(): THREE.CanvasTexture | null {
       ctx.moveTo(px(pin.x), pz(tickStart));
       ctx.lineTo(px(pin.x), pz(tickEnd));
       ctx.stroke();
-    }
+    });
 
-    silk('16.000', 2.15, 1.0, 19, 600, 0.62);
-    silk('U1', -0.6, 0.28, 19, 600, 0.55);
-    silk('U2', -1.45, -1.05, 19, 600, 0.55);
-    silk('RESET', -1.9, -2.39, 18, 600, 0.62);
-    silk('7-12V DC', -1.86, 1.12, 20, 600, 0.55);
-    silk('ICSP', 3.08, -0.38, 17, 600, 0.55);
-    silk('ON', 2.08, -1.48, 15, 600, 0.6);
-    silk('L', 2.4, -1.48, 15, 600, 0.6);
-    silk('TX', 2.72, -1.48, 15, 600, 0.6);
-    silk('RX', 3.04, -1.48, 15, 600, 0.6);
+    silk('16.000', 2.15, 1.0, 22, 600, 0.7);
+    silk('U1', -0.6, 0.28, 22, 600, 0.65);
+    silk('U2', -1.45, -1.05, 22, 600, 0.65);
+    silk('RESET', -1.9, -2.39, 20, 600, 0.72);
+    silk('7-12V DC', -1.86, 1.12, 22, 600, 0.65);
+    silk('ICSP', 3.08, -0.38, 19, 600, 0.65);
+    silk('ON', 2.08, -1.48, 17, 600, 0.72);
+    silk('L', 2.4, -1.48, 17, 600, 0.72);
+    silk('TX', 2.72, -1.48, 17, 600, 0.72);
+    silk('RX', 3.04, -1.48, 17, 600, 0.72);
 
     ctx.fillStyle = 'rgba(230,239,232,0.55)';
     ctx.beginPath();

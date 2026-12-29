@@ -6,15 +6,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { Breadboard } from './Breadboard';
 import { BreadboardParts } from './BreadboardParts';
 import { WiresLayer } from './WiresLayer';
-import {
-  BREADBOARD,
-  UNO,
-  anchorLabel,
-  anchorWorld,
-  localBreadboardToWorld,
-  unoWorld,
-  type Vec3,
-} from './layout';
+import { CAMERA_FOV, FRAME_DIR, computeFramePose } from './framing';
+import { BREADBOARD, UNO, anchorLabel, anchorWorld, type Vec3 } from './layout';
 import { makeBenchTexture, makeContactShadowTexture } from './textures';
 import { UnoBoard } from './UnoBoard';
 import { useSceneProfile } from './device';
@@ -28,73 +21,12 @@ type LabelItem = {
   tone: 'hover' | 'agent';
 };
 
-const CAMERA_FOV = 33;
-const FRAME_TARGET = new THREE.Vector3(0.6, -0.15, -0.3);
-const ORBIT_TARGET: [number, number, number] = [FRAME_TARGET.x, FRAME_TARGET.y, FRAME_TARGET.z];
-const FRAME_DIR = new THREE.Vector3(19, 20, 23).normalize();
-const FRAME_MARGIN = 0.86;
 const FRAME_FOG_NEAR = 60;
-const FRAME_FOG_FAR = 120;
-const FIT_MIN_DISTANCE = 16;
-const FIT_MAX_DISTANCE = 132;
+const FRAME_FOG_FAR = 140;
 const ORBIT_MAX_DISTANCE_MIN = 62;
 const TOUCH_MAP = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
-
-const FIT_POINTS: THREE.Vector3[] = (() => {
-  const points: THREE.Vector3[] = [];
-  for (const lx of [-3.55, 3.55]) {
-    for (const lz of [-2.8, 2.8]) {
-      for (const ly of [0, 0.95]) {
-        const [x, y, z] = unoWorld([lx, ly, lz]);
-        points.push(new THREE.Vector3(x, y, z));
-      }
-    }
-  }
-  for (const lx of [-8.35, 8.35]) {
-    for (const lz of [-2.85, 2.85]) {
-      for (const ly of [0, 1.0]) {
-        const [x, y, z] = localBreadboardToWorld([lx, ly, lz]);
-        points.push(new THREE.Vector3(x, y, z));
-      }
-    }
-  }
-  return points;
-})();
-
-const fitProbe = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 0.1, 220);
-const fitCandidate = new THREE.Vector3();
-const fitProjected = new THREE.Vector3();
-
-function fitDistanceForAspect(aspect: number, fov: number): number {
-  if (!Number.isFinite(aspect) || aspect <= 0) return 41;
-  fitProbe.fov = fov;
-  fitProbe.aspect = aspect;
-  fitProbe.near = 0.1;
-  fitProbe.far = 220;
-  fitProbe.updateProjectionMatrix();
-  const fits = (dist: number): boolean => {
-    fitCandidate.copy(FRAME_DIR).multiplyScalar(dist).add(FRAME_TARGET);
-    fitProbe.position.copy(fitCandidate);
-    fitProbe.lookAt(FRAME_TARGET);
-    fitProbe.updateMatrixWorld(true);
-    for (const point of FIT_POINTS) {
-      fitProjected.copy(point).project(fitProbe);
-      if (Math.abs(fitProjected.x) > FRAME_MARGIN || Math.abs(fitProjected.y) > FRAME_MARGIN) {
-        return false;
-      }
-    }
-    return true;
-  };
-  let lo = 12;
-  let hi = FIT_MAX_DISTANCE;
-  if (!fits(hi)) return hi;
-  for (let i = 0; i < 22; i += 1) {
-    const mid = (lo + hi) / 2;
-    if (fits(mid)) hi = mid;
-    else lo = mid;
-  }
-  return Math.max(FIT_MIN_DISTANCE, hi);
-}
+const KEY_TARGET: [number, number, number] = [1, 0.5, 3];
+const MAT_POSITION: Vec3 = [1, -0.04, 2.5];
 
 function midpoint(a: Vec3, b: Vec3): Vec3 {
   return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
@@ -208,10 +140,13 @@ function FitCamera() {
   const controls = useThree((state) => state.controls) as unknown as OrbitLike | null;
   const focus = useProject((state) => state.focus);
   const movedRef = useRef(false);
-  const lastRef = useRef<{ bucket: string; aspect: number } | null>(null);
+  const fittedRef = useRef(false);
+  const lastAspectRef = useRef<number | null>(null);
+  const shiftRef = useRef({ x: 0, y: 0 });
+  const targetVec = useRef(new THREE.Vector3()).current;
   const aspect = size.width / Math.max(1, size.height);
   const fov = (camera as THREE.PerspectiveCamera).fov ?? CAMERA_FOV;
-  const fitDistance = useMemo(() => fitDistanceForAspect(aspect, fov), [aspect, fov]);
+  const pose = useMemo(() => computeFramePose(aspect, fov), [aspect, fov]);
 
   useEffect(() => {
     if (!controls) return;
@@ -229,22 +164,41 @@ function FitCamera() {
   useLayoutEffect(() => {
     const fog = scene.fog;
     if (fog instanceof THREE.Fog) {
-      const near = fitDistance > 48 ? fitDistance + 24 : FRAME_FOG_NEAR;
+      const near = pose.distance + 52;
       fog.near = near;
-      fog.far = near > FRAME_FOG_NEAR ? near + 55 : FRAME_FOG_FAR;
+      fog.far = near + 96;
     }
-    if (!controls) return;
-    const bucket = aspect > 1.55 ? 'wide' : aspect > 1.1 ? 'mid' : 'narrow';
-    const last = lastRef.current;
-    if (last && last.bucket === bucket && Math.abs(last.aspect - aspect) <= 0.001) return;
-    lastRef.current = { bucket, aspect };
-    if (movedRef.current) return;
-    fitCandidate.copy(FRAME_DIR).multiplyScalar(fitDistance).add(FRAME_TARGET);
-    camera.position.copy(fitCandidate);
-    controls.target.copy(FRAME_TARGET);
-    camera.lookAt(FRAME_TARGET);
-    controls.update();
-  }, [aspect, camera, controls, fitDistance, scene]);
+    const last = lastAspectRef.current;
+    const aspectChanged = last === null || Math.abs(last - aspect) > 0.001;
+    if (aspectChanged && !movedRef.current) {
+      shiftRef.current = { x: pose.shiftX, y: pose.shiftY };
+    }
+    if (controls && !movedRef.current && (aspectChanged || !fittedRef.current)) {
+      targetVec.set(pose.target[0], pose.target[1], pose.target[2]);
+      camera.position.copy(FRAME_DIR).multiplyScalar(pose.distance).add(targetVec);
+      controls.target.copy(targetVec);
+      camera.lookAt(targetVec);
+      controls.update();
+      fittedRef.current = true;
+    }
+    lastAspectRef.current = aspect;
+
+    const shift = shiftRef.current;
+    const perspective = camera as THREE.PerspectiveCamera;
+    perspective.aspect = aspect;
+    if (focus || (Math.abs(shift.x) < 1e-4 && Math.abs(shift.y) < 1e-4)) {
+      perspective.clearViewOffset();
+    } else {
+      perspective.setViewOffset(
+        size.width,
+        size.height,
+        (shift.x * size.width) / 2,
+        (-shift.y * size.height) / 2,
+        size.width,
+        size.height,
+      );
+    }
+  }, [aspect, camera, controls, focus, pose, scene, size.height, size.width, targetVec]);
 
   return null;
 }
@@ -282,7 +236,7 @@ function BenchOrbitControls() {
   const profile = useSceneProfile();
   const size = useThree((state) => state.size);
   const aspect = size.width / Math.max(1, size.height);
-  const fitDistance = useMemo(() => fitDistanceForAspect(aspect, CAMERA_FOV), [aspect]);
+  const fitDistance = useMemo(() => computeFramePose(aspect, CAMERA_FOV).distance, [aspect]);
   const maxDistance = Math.max(ORBIT_MAX_DISTANCE_MIN, Math.ceil(fitDistance * 1.25));
   return (
     <OrbitControls
@@ -294,7 +248,6 @@ function BenchOrbitControls() {
       panSpeed={profile.coarse ? 0.7 : 1}
       touches={TOUCH_MAP}
       screenSpacePanning
-      target={ORBIT_TARGET}
       minDistance={profile.coarse ? 9 : 8}
       maxDistance={maxDistance}
       minPolarAngle={0.35}
@@ -351,19 +304,19 @@ function BenchStage() {
     <>
       <RoundedBox
         args={[80, 0.4, 60]}
-        radius={0.5}
+        radius={0.16}
         smoothness={2}
-        position={[0, -0.26, 0]}
+        position={[0, -0.28, 0]}
         receiveShadow
       >
-        <meshStandardMaterial color="#0c1210" roughness={0.94} metalness={0.04} />
+        <meshStandardMaterial color="#0a0f0e" roughness={0.95} metalness={0.03} />
       </RoundedBox>
 
       <RoundedBox
-        args={[30, 0.06, 18]}
-        radius={0.24}
+        args={[76, 0.08, 55]}
+        radius={0.035}
         smoothness={2}
-        position={[0.4, -0.03, -0.4]}
+        position={MAT_POSITION}
         receiveShadow
       >
         <meshStandardMaterial
@@ -378,11 +331,11 @@ function BenchStage() {
         <>
           <group position={[UNO.position[0], 0, UNO.position[2]]} rotation={[0, UNO.rotationY, 0]}>
             <mesh position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-              <planeGeometry args={[9, 7.4]} />
+              <planeGeometry args={[8.8, 7.2]} />
               <meshBasicMaterial
                 map={shadowTexture}
                 transparent
-                opacity={0.62}
+                opacity={0.68}
                 depthWrite={false}
                 toneMapped={false}
               />
@@ -390,11 +343,11 @@ function BenchStage() {
           </group>
           <group position={[BREADBOARD.position[0], 0, BREADBOARD.position[2]]} rotation={[0, BREADBOARD.rotationY, 0]}>
             <mesh position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-              <planeGeometry args={[19.5, 8.6]} />
+              <planeGeometry args={[19.2, 8.2]} />
               <meshBasicMaterial
                 map={shadowTexture}
                 transparent
-                opacity={0.55}
+                opacity={0.6}
                 depthWrite={false}
                 toneMapped={false}
               />
@@ -415,7 +368,7 @@ function LocalEnvironment() {
     const room = new RoomEnvironment();
     const target = pmrem.fromScene(room, 0.04);
     scene.environment = target.texture;
-    scene.environmentIntensity = 0.55;
+    scene.environmentIntensity = 0.42;
     return () => {
       if (scene.environment === target.texture) scene.environment = null;
       target.dispose();
@@ -425,6 +378,44 @@ function LocalEnvironment() {
   }, [gl, scene]);
 
   return null;
+}
+
+function KeyLight({ shadowMap }: { shadowMap: number }) {
+  const ref = useRef<THREE.DirectionalLight>(null);
+  const scene = useThree((state) => state.scene);
+
+  useEffect(() => {
+    const light = ref.current;
+    if (!light) return;
+    light.target.position.set(KEY_TARGET[0], KEY_TARGET[1], KEY_TARGET[2]);
+    light.target.updateMatrixWorld();
+    scene.add(light.target);
+    const cam = light.shadow.camera;
+    cam.left = -15.5;
+    cam.right = 15.5;
+    cam.top = 14;
+    cam.bottom = -14;
+    cam.near = 4;
+    cam.far = 48;
+    cam.updateProjectionMatrix();
+    light.shadow.bias = -0.0004;
+    light.shadow.normalBias = 0.025;
+    light.shadow.radius = 2.5;
+    return () => {
+      scene.remove(light.target);
+    };
+  }, [scene]);
+
+  return (
+    <directionalLight
+      ref={ref}
+      position={[15, 24, 15]}
+      intensity={2.35}
+      color="#ffe4c4"
+      castShadow
+      shadow-mapSize={[shadowMap, shadowMap]}
+    />
+  );
 }
 
 export function Bench() {
@@ -440,7 +431,7 @@ export function Bench() {
   const shadowMap = profile.lowPower ? 512 : 1024;
   return (
     <Canvas
-      shadows={profile.lowPower ? 'percentage' : 'soft'}
+      shadows="percentage"
       dpr={dpr}
       camera={{ position: [17, 17, 21], fov: CAMERA_FOV, near: 0.1, far: 220 }}
       gl={gl}
@@ -452,25 +443,10 @@ export function Bench() {
       <color attach="background" args={['#0b0f0e']} />
       <fog attach="fog" args={['#0b0f0e', FRAME_FOG_NEAR, FRAME_FOG_FAR]} />
 
-      <ambientLight intensity={0.14} />
-      <hemisphereLight args={['#dfe9e2', '#0f1513', 0.5]} />
-      <directionalLight
-        position={[15, 24, 14]}
-        intensity={2.4}
-        color="#ffdfb8"
-        castShadow
-        shadow-mapSize={[shadowMap, shadowMap]}
-        shadow-camera-left={-20}
-        shadow-camera-right={20}
-        shadow-camera-top={18}
-        shadow-camera-bottom={-18}
-        shadow-camera-near={2}
-        shadow-camera-far={64}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.025}
-      />
-      <directionalLight position={[-18, 11, -12]} intensity={0.62} color="#9fc6dc" />
-      <directionalLight position={[-6, 5, 16]} intensity={0.26} color="#d98a54" />
+      <ambientLight intensity={0.16} />
+      <hemisphereLight args={['#e7efe9', '#0c1311', 0.52]} />
+      <KeyLight shadowMap={shadowMap} />
+      <directionalLight position={[-17, 13, -9]} intensity={0.78} color="#a7c9e2" />
 
       <LocalEnvironment />
 

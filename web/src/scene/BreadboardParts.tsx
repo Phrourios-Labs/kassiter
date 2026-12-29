@@ -1,14 +1,15 @@
 import { RoundedBox } from '@react-three/drei';
 import { ThreeEvent } from '@react-three/fiber';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { LedColor, Part, ResistorPart, LedPart, ButtonPart } from '../types';
 import { useProject } from '../state/project';
 import { BB, anchorWorld, type Vec3 } from './layout';
 import { useSceneProfile } from './device';
 
-const LEAD_COLOR = '#b9bdb8';
-const BODY_COLOR = '#d9c397';
+const LEAD_COLOR = '#c4c8c3';
+const BODY_COLOR = '#d9c59a';
+const LEAD_RADIUS = 0.026;
 
 const LED_COLORS: Record<LedColor, string> = {
   red: '#d94b3d',
@@ -34,6 +35,65 @@ const BAND_COLORS: Record<number, string> = {
 const GOLD_BAND = '#c9a24a';
 
 const PREFIXES = ['', 'k', 'M'];
+
+const LABEL_Y: Record<Part['kind'], number> = {
+  resistor: 0.95,
+  led: 1.0,
+  button: 0.85,
+};
+
+const LABEL_HEIGHT = 0.5;
+
+const labelTextureCache = new Map<string, { texture: THREE.CanvasTexture; aspect: number }>();
+
+function labelTexture(text: string): { texture: THREE.CanvasTexture; aspect: number } | null {
+  if (typeof document === 'undefined') return null;
+  const cached = labelTextureCache.get(text);
+  if (cached) return cached;
+  const fontPx = 44;
+  const padX = 18;
+  const padY = 10;
+  const font = `600 ${fontPx}px ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace`;
+  const measure = document.createElement('canvas').getContext('2d');
+  if (!measure) return null;
+  measure.font = font;
+  const W = Math.ceil(measure.measureText(text).width + padX * 2);
+  const H = Math.ceil(fontPx * 1.15 + padY * 2);
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const r = 12;
+  ctx.beginPath();
+  ctx.moveTo(r, 1);
+  ctx.lineTo(W - r, 1);
+  ctx.quadraticCurveTo(W - 1, 1, W - 1, r);
+  ctx.lineTo(W - 1, H - r);
+  ctx.quadraticCurveTo(W - 1, H - 1, W - r, H - 1);
+  ctx.lineTo(r, H - 1);
+  ctx.quadraticCurveTo(1, H - 1, 1, H - r);
+  ctx.lineTo(1, r);
+  ctx.quadraticCurveTo(1, 1, r, 1);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(10, 14, 12, 0.82)';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(147, 161, 155, 0.42)';
+  ctx.stroke();
+  ctx.font = font;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(236, 240, 232, 0.96)';
+  ctx.fillText(text, W / 2, H / 2 + 2);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  const entry = { texture, aspect: W / H };
+  labelTextureCache.set(text, entry);
+  return entry;
+}
 
 function formatOhms(value: number): string {
   let scaled = value;
@@ -72,74 +132,73 @@ function resistorBands(value: number): string[] {
   ];
 }
 
-function Lead({
-  x,
-  y,
-  length,
-  vertical,
-}: {
-  x: number;
-  y?: number;
-  length: number;
-  vertical?: boolean;
-}) {
-  if (length <= 0.005) return null;
-  if (vertical) {
-    return (
-      <mesh position={[x, length / 2, 0]} castShadow>
-        <cylinderGeometry args={[0.02, 0.02, length, 8]} />
-        <meshStandardMaterial color={LEAD_COLOR} metalness={0.92} roughness={0.28} />
-      </mesh>
-    );
+const materialCache = new Map<string, THREE.MeshStandardMaterial>();
+
+function sharedMaterial(color: string, roughness: number, metalness: number): THREE.MeshStandardMaterial {
+  const key = `${color}|${roughness}|${metalness}`;
+  let material = materialCache.get(key);
+  if (!material) {
+    material = new THREE.MeshStandardMaterial({ color, roughness, metalness });
+    materialCache.set(key, material);
   }
-  return (
-    <mesh position={[x, y ?? 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-      <cylinderGeometry args={[0.02, 0.02, length, 8]} />
-      <meshStandardMaterial color={LEAD_COLOR} metalness={0.92} roughness={0.28} />
-    </mesh>
-  );
+  return material;
 }
 
-function LeadCorner({ x, y }: { x: number; y: number }) {
-  return (
-    <mesh position={[x, y, 0]}>
-      <sphereGeometry args={[0.021, 8, 6]} />
-      <meshStandardMaterial color={LEAD_COLOR} metalness={0.92} roughness={0.28} />
-    </mesh>
-  );
+const LEAD_MATERIAL = sharedMaterial(LEAD_COLOR, 0.32, 0.9);
+const RESISTOR_BODY_MATERIAL = sharedMaterial(BODY_COLOR, 0.62, 0.02);
+
+function bandMaterial(color: string): THREE.MeshStandardMaterial {
+  return sharedMaterial(color, 0.42, 0.02);
 }
 
 function Resistor({ part, span }: { part: ResistorPart; span: number }) {
   const bands = useMemo(() => resistorBands(part.value), [part.value]);
   const half = span / 2;
-  const bodyHalf = 0.32;
-  const leadFrom = bodyHalf;
-  const leadTo = half;
-  const horizLength = Math.max(0, leadTo - leadFrom);
-  const horizCenter = (leadFrom + leadTo) / 2;
-  const bandX = [-0.19, -0.11, -0.03, 0.17];
+  const leadY = 0.2;
+  const bodyHalf = 0.398;
+  const horizLength = Math.max(0, half - bodyHalf);
+  const horizCenter = (bodyHalf + half) / 2;
+  const bandX = [-0.222, -0.122, -0.022, 0.232];
   return (
     <group>
       {[-1, 1].map((side) => (
         <group key={side}>
-          <Lead x={side * half} length={0.21} vertical />
-          <Lead x={side * horizCenter} y={0.21} length={horizLength} />
-          <LeadCorner x={side * half} y={0.21} />
+          <mesh position={[side * half, 0.09, 0]} material={LEAD_MATERIAL} castShadow>
+            <cylinderGeometry args={[LEAD_RADIUS, LEAD_RADIUS, 0.26, 8]} />
+          </mesh>
+          {horizLength > 0.005 && (
+            <mesh
+              position={[side * horizCenter, leadY, 0]}
+              rotation={[0, 0, Math.PI / 2]}
+              material={LEAD_MATERIAL}
+              castShadow
+            >
+              <cylinderGeometry args={[LEAD_RADIUS, LEAD_RADIUS, horizLength, 8]} />
+            </mesh>
+          )}
+          <mesh position={[side * half, leadY, 0]} material={LEAD_MATERIAL}>
+            <sphereGeometry args={[LEAD_RADIUS * 1.12, 8, 6]} />
+          </mesh>
         </group>
       ))}
-      <mesh position={[0, 0.21, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-        <capsuleGeometry args={[0.1, 0.44, 4, 14]} />
-        <meshStandardMaterial color={BODY_COLOR} roughness={0.68} metalness={0.02} />
+      <mesh
+        position={[0, leadY, 0]}
+        rotation={[0, 0, Math.PI / 2]}
+        material={RESISTOR_BODY_MATERIAL}
+        castShadow
+        receiveShadow
+      >
+        <capsuleGeometry args={[0.118, 0.56, 5, 16]} />
       </mesh>
       {bands.map((color, index) => (
         <mesh
           key={`${index}-${color}`}
-          position={[bandX[index], 0.21, 0]}
+          position={[bandX[index], leadY, 0]}
           rotation={[0, 0, Math.PI / 2]}
+          material={bandMaterial(color)}
           castShadow
         >
-          <cylinderGeometry args={[0.103, 0.103, 0.036, 14]} />
-          <meshStandardMaterial color={color} roughness={0.5} />
+          <cylinderGeometry args={[0.121, 0.121, 0.072, 16]} />
         </mesh>
       ))}
     </group>
@@ -159,76 +218,85 @@ function Led({
 }) {
   const half = span / 2;
   const lens = LED_COLORS[part.color];
-  const darkLens = useMemo(() => new THREE.Color(lens).multiplyScalar(0.42).getStyle(), [lens]);
-  const intensity = lit ? Math.min(3.2, 1.0 + currentMa / 9) : 0.03;
+  const intensity = lit ? Math.min(2.8, 1.15 + currentMa / 10) : 0.03;
   const leadY = 0.255;
-  const horizLength = Math.max(0, half - 0.09);
+  const horizLength = Math.max(0, half - 0.07);
+  const lensMaterial = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: lens,
+        emissive: lens,
+        emissiveIntensity: intensity,
+        roughness: 0.2,
+        metalness: 0,
+      }),
+    [lens, intensity],
+  );
+  useEffect(() => () => lensMaterial.dispose(), [lensMaterial]);
+  const darkLens = useMemo(() => new THREE.Color(lens).multiplyScalar(0.42).getStyle(), [lens]);
+  const darkLensMaterial = bandMaterial(darkLens);
+  const haloInner = Math.min(0.28, 0.08 + currentMa / 65);
+  const haloOuter = Math.min(0.09, 0.02 + currentMa / 180);
+  const lightIntensity = Math.min(2.2, 0.85 + currentMa / 15);
   return (
     <group>
       {[-1, 1].map((side) => (
         <group key={side}>
-          <Lead x={side * half} length={leadY} vertical />
-          <Lead x={side * (0.09 + horizLength / 2)} y={leadY} length={horizLength} />
-          <LeadCorner x={side * half} y={leadY} />
+          <mesh position={[side * half, 0.1125, 0]} material={LEAD_MATERIAL} castShadow>
+            <cylinderGeometry args={[LEAD_RADIUS, LEAD_RADIUS, 0.305, 8]} />
+          </mesh>
+          {horizLength > 0.005 && (
+            <mesh
+              position={[side * (0.07 + horizLength / 2), leadY, 0]}
+              rotation={[0, 0, Math.PI / 2]}
+              material={LEAD_MATERIAL}
+              castShadow
+            >
+              <cylinderGeometry args={[LEAD_RADIUS, LEAD_RADIUS, horizLength, 8]} />
+            </mesh>
+          )}
+          <mesh position={[side * half, leadY, 0]} material={LEAD_MATERIAL}>
+            <sphereGeometry args={[LEAD_RADIUS * 1.12, 8, 6]} />
+          </mesh>
         </group>
       ))}
-      <mesh position={[0, 0.268, 0]} castShadow>
-        <cylinderGeometry args={[0.145, 0.145, 0.03, 20]} />
-        <meshStandardMaterial
-          color={lens}
-          emissive={lens}
-          emissiveIntensity={intensity}
-          roughness={0.22}
-          metalness={0}
-        />
+      <mesh position={[0, 0.28, 0]} material={lensMaterial} castShadow>
+        <cylinderGeometry args={[0.185, 0.185, 0.04, 22]} />
       </mesh>
-      <mesh position={[0, 0.318, 0]} castShadow>
-        <cylinderGeometry args={[0.122, 0.13, 0.07, 20]} />
-        <meshStandardMaterial
-          color={lens}
-          emissive={lens}
-          emissiveIntensity={intensity}
-          roughness={0.2}
-          metalness={0}
-        />
+      <mesh position={[0, 0.3425, 0]} material={lensMaterial} castShadow>
+        <cylinderGeometry args={[0.158, 0.168, 0.085, 22]} />
       </mesh>
-      <mesh position={[0, 0.353, 0]} scale={[1, 1.05, 1]} castShadow>
-        <sphereGeometry args={[0.122, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial
-          color={lens}
-          emissive={lens}
-          emissiveIntensity={intensity}
-          roughness={0.18}
-          metalness={0}
-        />
+      <mesh position={[0, 0.385, 0]} material={lensMaterial} castShadow>
+        <sphereGeometry args={[0.156, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
       </mesh>
-      <mesh position={[0.126, 0.31, 0]}>
-        <boxGeometry args={[0.016, 0.115, 0.15]} />
-        <meshStandardMaterial color={darkLens} roughness={0.4} />
+      <mesh position={[0.16, 0.3425, 0]} material={darkLensMaterial}>
+        <boxGeometry args={[0.02, 0.115, 0.15]} />
       </mesh>
       {lit && (
         <>
-          <mesh position={[0, 0.378, 0]} scale={[1.3, 1.35, 1.3]}>
-            <sphereGeometry args={[0.135, 14, 10]} />
+          <mesh position={[0, 0.405, 0]}>
+            <sphereGeometry args={[0.19, 14, 10]} />
             <meshBasicMaterial
               color={lens}
               transparent
-              opacity={Math.min(0.28, 0.08 + currentMa / 65)}
+              opacity={haloInner}
               blending={THREE.AdditiveBlending}
               depthWrite={false}
+              toneMapped={false}
             />
           </mesh>
-          <mesh position={[0, 0.378, 0]}>
-            <sphereGeometry args={[0.26, 16, 12]} />
+          <mesh position={[0, 0.405, 0]}>
+            <sphereGeometry args={[0.34, 16, 12]} />
             <meshBasicMaterial
               color={lens}
               transparent
-              opacity={Math.min(0.12, 0.03 + currentMa / 150)}
+              opacity={haloOuter}
               blending={THREE.AdditiveBlending}
               depthWrite={false}
+              toneMapped={false}
             />
           </mesh>
-          <pointLight position={[0, 0.45, 0]} color={lens} intensity={1.5} distance={2.2} decay={2} />
+          <pointLight position={[0, 0.52, 0]} color={lens} intensity={lightIntensity} distance={2.4} decay={2} />
         </>
       )}
     </group>
@@ -237,53 +305,60 @@ function Led({
 
 function ButtonPartMesh({ part, span }: { part: ButtonPart; span: number }) {
   const half = span / 2;
-  const bodyWidth = 0.5;
-  const bodyDepth = 0.44;
-  const leadY = 0.12;
+  const bodyWidth = 0.58;
+  const bodyDepth = 0.5;
+  const leadY = 0.14;
   const horizLength = Math.max(0, half - bodyWidth / 2);
   const horizCenter = bodyWidth / 2 + horizLength / 2;
-  const plungerY = part.pressed ? 0.305 : 0.34;
-  const capY = part.pressed ? 0.358 : 0.393;
+  const plungerY = part.pressed ? 0.31 : 0.345;
+  const capY = part.pressed ? 0.365 : 0.4;
   return (
     <group>
       {[-1, 1].map((side) => (
         <group key={side}>
-          <mesh position={[side * half, 0.065, 0]} castShadow>
-            <boxGeometry args={[0.028, 0.13, 0.11]} />
-            <meshStandardMaterial color={LEAD_COLOR} metalness={0.9} roughness={0.3} />
+          <mesh position={[side * half, 0.09, 0]} material={LEAD_MATERIAL} castShadow>
+            <boxGeometry args={[0.03, 0.26, 0.13]} />
           </mesh>
           {horizLength > 0.005 && (
-            <mesh position={[side * horizCenter, leadY, 0]} castShadow>
-              <boxGeometry args={[horizLength, 0.026, 0.11]} />
-              <meshStandardMaterial color={LEAD_COLOR} metalness={0.9} roughness={0.3} />
+            <mesh position={[side * horizCenter, leadY, 0]} material={LEAD_MATERIAL} castShadow>
+              <boxGeometry args={[horizLength, 0.028, 0.13]} />
             </mesh>
           )}
         </group>
       ))}
       <RoundedBox
-        args={[bodyWidth, 0.22, bodyDepth]}
-        radius={0.03}
+        args={[bodyWidth, 0.24, bodyDepth]}
+        radius={0.035}
         smoothness={2}
-        position={[0, 0.16, 0]}
+        position={[0, 0.13, 0]}
         castShadow
+        receiveShadow
       >
         <meshStandardMaterial color="#1a1f1d" roughness={0.58} metalness={0.08} />
       </RoundedBox>
       <RoundedBox
-        args={[bodyWidth + 0.02, 0.028, bodyDepth + 0.02]}
+        args={[bodyWidth + 0.02, 0.03, bodyDepth + 0.02]}
         radius={0.012}
         smoothness={2}
-        position={[0, 0.276, 0]}
+        position={[0, 0.265, 0]}
         castShadow
       >
         <meshStandardMaterial color="#b6babb" roughness={0.34} metalness={0.82} />
       </RoundedBox>
+      {[-1, 1].flatMap((sx) =>
+        [-1, 1].map((sz) => (
+          <mesh key={`${sx}:${sz}`} position={[sx * 0.215, 0.285, sz * 0.175]}>
+            <cylinderGeometry args={[0.022, 0.022, 0.012, 10]} />
+            <meshStandardMaterial color="#7f8582" roughness={0.4} metalness={0.7} />
+          </mesh>
+        )),
+      )}
       <mesh position={[0, plungerY, 0]} castShadow>
-        <cylinderGeometry args={[0.112, 0.12, 0.1, 18]} />
+        <cylinderGeometry args={[0.122, 0.128, 0.1, 20]} />
         <meshStandardMaterial color={part.pressed ? '#2c3431' : '#3d4642'} roughness={0.5} />
       </mesh>
       <mesh position={[0, capY, 0]}>
-        <cylinderGeometry args={[0.07, 0.07, 0.008, 16]} />
+        <cylinderGeometry args={[0.084, 0.084, 0.012, 18]} />
         <meshStandardMaterial color={part.pressed ? '#222927' : '#2f3734'} roughness={0.55} />
       </mesh>
     </group>
@@ -291,9 +366,9 @@ function ButtonPartMesh({ part, span }: { part: ButtonPart; span: number }) {
 }
 
 function partHitSize(part: Part, span: number): [number, number, number] {
-  if (part.kind === 'button') return [Math.max(span + 0.18, 0.82), 0.42, 0.5];
-  if (part.kind === 'led') return [Math.max(span + 0.18, 0.62), 0.49, 0.36];
-  return [Math.max(span + 0.18, 0.96), 0.34, 0.28];
+  if (part.kind === 'button') return [Math.max(span + 0.18, 0.9), 0.46, 0.58];
+  if (part.kind === 'led') return [Math.max(span + 0.18, 0.66), 0.52, 0.4];
+  return [Math.max(span + 0.18, 1.0), 0.36, 0.3];
 }
 
 function PartMesh({
@@ -302,6 +377,7 @@ function PartMesh({
   highlighted,
   coarse,
   tapSlop,
+  showLabel,
   onSelect,
 }: {
   part: Part;
@@ -309,6 +385,7 @@ function PartMesh({
   highlighted: boolean;
   coarse: boolean;
   tapSlop: number;
+  showLabel: boolean;
   onSelect: (id: string) => void;
 }) {
   const tool = useProject((state) => state.tool);
@@ -329,6 +406,9 @@ function PartMesh({
   const ledRead = part.kind === 'led' ? circuit?.leds.find((item) => item.part_id === part.id) : undefined;
 
   const hit = partHitSize(part, span);
+  const ringInner = Math.max(0.34, span / 2 + 0.03);
+  const ringOuter = ringInner + 0.07;
+  const labelInfo = showLabel ? labelTexture(part.name) : null;
 
   const click = (event: ThreeEvent<MouseEvent>) => {
     if (tool !== 'select' || event.delta > tapSlop) return;
@@ -360,7 +440,7 @@ function PartMesh({
 
       {(selected || highlighted) && (
         <mesh position={[0, 0.018, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[Math.max(0.3, span / 2 + 0.02), Math.max(0.37, span / 2 + 0.09), 28]} />
+          <ringGeometry args={[ringInner, ringOuter, 28]} />
           <meshBasicMaterial
             color={highlighted ? '#68c7b5' : '#e0a33a'}
             transparent
@@ -368,6 +448,12 @@ function PartMesh({
             depthWrite={false}
           />
         </mesh>
+      )}
+
+      {labelInfo && (
+        <sprite position={[0, LABEL_Y[part.kind], 0]} scale={[LABEL_HEIGHT * labelInfo.aspect, LABEL_HEIGHT, 1]} renderOrder={12}>
+          <spriteMaterial map={labelInfo.texture} transparent depthTest={false} depthWrite={false} toneMapped={false} />
+        </sprite>
       )}
     </group>
   );
@@ -388,6 +474,7 @@ export function BreadboardParts() {
   }, [highlight, circuit]);
 
   if (!project) return null;
+  const showLabels = project.parts.length <= 10 && !profile.compact;
   return (
     <group>
       {project.parts.map((part) => {
@@ -403,6 +490,7 @@ export function BreadboardParts() {
             highlighted={highlighted}
             coarse={profile.coarse}
             tapSlop={profile.tapSlop}
+            showLabel={showLabels}
             onSelect={selectPart}
           />
         );
