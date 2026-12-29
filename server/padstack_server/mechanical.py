@@ -22,6 +22,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .geometry import UNO_R3, connector_overhang_mm
+
 CASING_FORMAT = "padstack-casing"
 CASING_VERSION = 1
 CASING_UNITS = "mm"
@@ -60,9 +62,6 @@ PART_HEIGHT_MM: dict[str, float] = {
     "led": 9.0,
     "button": 5.0,
 }
-PART_MOUNT_X_MM = 30.5
-PART_MOUNT_Y_MM = 19.5
-M3_CLEARANCE_DIAMETER_MM = 3.2
 
 FACES = ("left", "right", "front", "back", "top", "bottom")
 SIDE_FACES = ("left", "right", "front", "back")
@@ -74,19 +73,24 @@ SEVERITIES = ("error", "warn", "warning", "fix", "info")
 
 # Board templates. Coordinates in the board plane use x (width) and y (depth);
 # the enclosure and BuildProgram use X = x, Z = y, Y up. Front is +Z (board y
-# positive), back is -Z, left is -X, right is +X.
+# positive), back is -Z, left is -X, right is +X. The digital header edge is the
+# back, so depth y is the negated y of the shared geometry file.
 ARDUINO_UNO_R3_BOARD: dict[str, Any] = {
     "template": "arduino-uno-r3",
     "name": "Arduino Uno R3",
-    "width_mm": 68.58,
-    "depth_mm": 53.34,
-    "thickness_mm": 1.6,
+    "width_mm": UNO_R3["width_mm"],
+    "depth_mm": UNO_R3["height_mm"],
+    "thickness_mm": UNO_R3["thickness_mm"],
     "mounting_holes": [
-        {"id": "mh-1", "x_mm": -PART_MOUNT_X_MM, "y_mm": -PART_MOUNT_Y_MM, "diameter_mm": M3_CLEARANCE_DIAMETER_MM},
-        {"id": "mh-2", "x_mm": PART_MOUNT_X_MM, "y_mm": -PART_MOUNT_Y_MM, "diameter_mm": M3_CLEARANCE_DIAMETER_MM},
-        {"id": "mh-3", "x_mm": -PART_MOUNT_X_MM, "y_mm": PART_MOUNT_Y_MM, "diameter_mm": M3_CLEARANCE_DIAMETER_MM},
-        {"id": "mh-4", "x_mm": PART_MOUNT_X_MM, "y_mm": PART_MOUNT_Y_MM, "diameter_mm": M3_CLEARANCE_DIAMETER_MM},
+        {
+            "id": f"mh-{index}",
+            "x_mm": hole["x_mm"],
+            "y_mm": -hole["y_mm"],
+            "diameter_mm": hole["diameter_mm"],
+        }
+        for index, hole in enumerate(UNO_R3["mounting_holes"], start=1)
     ],
+    # The R3 reset button is pressed from above, so it gets no side opening.
     "ports": [
         {
             "id": "usb-b",
@@ -94,10 +98,11 @@ ARDUINO_UNO_R3_BOARD: dict[str, Any] = {
             "purpose": "usb",
             "face": "left",
             "x_mm": -34.29,
-            "y_mm": -13.0,
+            "y_mm": -UNO_R3["connectors"]["usb"]["y_mm"],
             "width_mm": 12.0,
-            "height_mm": 11.0,
+            "height_mm": UNO_R3["connectors"]["usb"]["height_mm"],
             "center_height_above_board_mm": 5.5,
+            "overhang_mm": connector_overhang_mm("usb"),
         },
         {
             "id": "dc-jack",
@@ -105,21 +110,11 @@ ARDUINO_UNO_R3_BOARD: dict[str, Any] = {
             "purpose": "power",
             "face": "left",
             "x_mm": -34.29,
-            "y_mm": 13.0,
+            "y_mm": -UNO_R3["connectors"]["power"]["y_mm"],
             "width_mm": 9.0,
-            "height_mm": 11.0,
+            "height_mm": UNO_R3["connectors"]["power"]["height_mm"],
             "center_height_above_board_mm": 5.5,
-        },
-        {
-            "id": "reset-button",
-            "label": "Reset button",
-            "purpose": "button",
-            "face": "left",
-            "x_mm": -34.29,
-            "y_mm": -1.0,
-            "width_mm": 5.0,
-            "height_mm": 4.5,
-            "center_height_above_board_mm": 3.0,
+            "overhang_mm": connector_overhang_mm("power"),
         },
     ],
 }
@@ -285,6 +280,7 @@ def derive_board(project: dict[str, Any]) -> dict[str, Any]:
             "center_height_above_board_mm": float(
                 port["center_height_above_board_mm"]
             ),
+            "overhang_mm": float(port.get("overhang_mm", 0.0)),
         }
         for port in template["ports"]
     ]
@@ -423,6 +419,13 @@ def enclosure_spec(
             )
         width = float(port["width_mm"]) + 2.0 * opts["port_margin_mm"]
         height = float(port["height_mm"]) + 2.0 * opts["port_margin_mm"]
+        center_v = _opening_v(board, opts, port)
+        if float(port.get("overhang_mm", 0.0)) > opts["clearance_mm"]:
+            # The socket sticks out through the wall, so the slot runs up to the
+            # rim. The board then drops straight in and the lid closes the slot.
+            bottom = center_v - height / 2.0
+            height = base_height - bottom
+            center_v = (base_height + bottom) / 2.0
         openings.append(
             {
                 "id": f"opening-{port['id']}",
@@ -430,7 +433,7 @@ def enclosure_spec(
                 "face": face,
                 "shape": "rect",
                 "center_u_mm": round(_opening_u(board, outer, port), 3),
-                "center_v_mm": round(_opening_v(board, opts, port), 3),
+                "center_v_mm": round(center_v, 3),
                 "width_mm": round(width, 3),
                 "height_mm": round(height, 3),
                 "purpose": port["purpose"],
@@ -466,6 +469,7 @@ def _opening_cutout_op(
     opening: dict[str, Any],
     outer: dict[str, Any],
     wall_mm: float,
+    base_height_mm: float,
 ) -> dict[str, Any]:
     face = opening["face"]
     u = float(opening["center_u_mm"])
@@ -478,6 +482,10 @@ def _opening_cutout_op(
     else:
         width = float(opening["width_mm"])
     overshoot = 1.0
+    if v + height / 2.0 >= base_height_mm - 0.001:
+        # Cut past the rim so the boolean leaves no thin skin on top.
+        height += overshoot
+        v += overshoot / 2.0
     outer_w = float(outer["width_mm"])
     outer_d = float(outer["depth_mm"])
     if face == "left":
@@ -635,7 +643,7 @@ def build_enclosure(
         base_with_holes = "base_tray"
 
     cutters = [
-        _opening_cutout_op(opening, outer, wall) for opening in spec["openings"]
+        _opening_cutout_op(opening, outer, wall, spec["base_height_mm"]) for opening in spec["openings"]
     ]
     if cutters:
         ops.extend(cutters)
@@ -1558,6 +1566,30 @@ def _expected_opening_center(
     return u, v
 
 
+def _opening_offset_mm(
+    opening: dict[str, Any],
+    port: dict[str, Any],
+    expected_u: float,
+    expected_v: float,
+    rim_v: float,
+) -> float:
+    """Distance from an opening to its port. A slot open to the rim is only
+    compared at its lower edge, because its centre sits higher by design."""
+    du = float(opening["center_u_mm"]) - expected_u
+    dv = float(opening["center_v_mm"]) - expected_v
+    if _reaches_rim(opening, rim_v):
+        bottom = float(opening["center_v_mm"]) - float(opening["height_mm"]) / 2.0
+        dv = max(0.0, bottom - (expected_v - float(port["height_mm"]) / 2.0))
+    return math.hypot(du, dv)
+
+
+def _reaches_rim(opening: dict[str, Any], rim_v: float) -> bool:
+    if opening["shape"] != "rect":
+        return False
+    top = float(opening["center_v_mm"]) + float(opening["height_mm"]) / 2.0
+    return top >= rim_v - 0.05
+
+
 def _opening_matches_port_size(opening: dict[str, Any], port: dict[str, Any]) -> bool:
     port_w = float(port["width_mm"])
     port_h = float(port["height_mm"])
@@ -1782,6 +1814,8 @@ def review_casing(project: dict[str, Any], package: dict[str, Any]) -> dict[str,
 
     # Required port openings.
     used_openings: set[int] = set()
+    rim_v = float(enclosure["floor_mm"]) + float(inner["height_mm"])
+    trapped: list[str] = []
     for port in board["ports"]:
         purpose = port["purpose"]
         face = port["face"]
@@ -1825,15 +1859,16 @@ def review_casing(project: dict[str, Any], package: dict[str, Any]) -> dict[str,
         best_index = -1
         best_distance = math.inf
         for index, opening in candidates:
-            distance = math.hypot(
-                float(opening["center_u_mm"]) - expected_u,
-                float(opening["center_v_mm"]) - expected_v,
+            distance = _opening_offset_mm(
+                opening, port, expected_u, expected_v, rim_v
             )
             if distance < best_distance:
                 best_distance = distance
                 best_index = index
         opening = openings[best_index]
         used_openings.add(best_index)
+        if float(port["overhang_mm"]) > clear_x and not _reaches_rim(opening, rim_v):
+            trapped.append(f"{port['label']} ({port['overhang_mm']:g} mm)")
         problems: list[str] = []
         if best_distance > ALIGN_TOLERANCE_MM + 1e-9:
             problems.append(
@@ -1878,6 +1913,29 @@ def review_casing(project: dict[str, Any], package: dict[str, Any]) -> dict[str,
                 )
             )
 
+    checks.append(
+        _check(
+            "drop_in",
+            "warn",
+            "The board may not go into the tray",
+            (
+                "These sockets stick out past the board edge, and their openings are "
+                f"closed at the top: {', '.join(trapped)}."
+            ),
+            "Run each opening up to the tray rim so the board can drop straight in.",
+            "enclosure.openings",
+        )
+        if trapped
+        else _check(
+            "drop_in",
+            "ok",
+            "The board drops straight into the tray",
+            "Every socket that sticks out has an opening that runs up to the rim.",
+            "",
+            "enclosure.openings",
+        )
+    )
+
     # Every opening must target a known port or be marked vent/display/other.
     target_problems: list[str] = []
     for opening in openings:
@@ -1895,9 +1953,8 @@ def review_casing(project: dict[str, Any], package: dict[str, Any]) -> dict[str,
         expected_u, expected_v = _expected_opening_center(
             board, package, port_match, max_standoff
         )
-        distance = math.hypot(
-            float(opening["center_u_mm"]) - expected_u,
-            float(opening["center_v_mm"]) - expected_v,
+        distance = _opening_offset_mm(
+            opening, port_match, expected_u, expected_v, rim_v
         )
         if (
             opening["face"] != port_match["face"]

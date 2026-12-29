@@ -2,8 +2,16 @@ import { RoundedBox } from '@react-three/drei';
 import { ThreeEvent } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { UNO_PIN_WIRE_Y, UNO_PINS, type UnoPinDef } from './layout';
-import { makeChipTexture, makeUnoTexture, topPlateGeometry } from './textures';
+import {
+  UNO_BOARD,
+  UNO_HEADERS,
+  UNO_PIN_WIRE_Y,
+  UNO_PINS,
+  UNO_SOCKET_HEIGHT,
+  type UnoPinDef,
+} from './layout';
+import { makeChipTexture, makeUnoTexture, unoOutlineShape, unoTopGeometry } from './textures';
+import { UNO_CHIP } from './unoParts';
 import { isTouchPointer, useSceneProfile } from './device';
 import { useProject } from '../state/project';
 
@@ -12,26 +20,19 @@ type Props = {
   rotation?: [number, number, number];
 };
 
-const BOARD_W = 6.86;
-const BOARD_D = 5.34;
-const BOARD_TOP = 0.18;
-const BOARD_BEVEL = 0.05;
+const BOARD_TOP = UNO_BOARD.top;
 
-const MOUNT_HOLES: Array<[number, number]> = [
-  [-3.05, -1.95],
-  [3.05, -1.95],
-  [-3.05, 1.95],
-  [3.05, 1.95],
-];
-const ICSP_Z = [-1.22, -0.95, -0.68];
-const ICSP_POS: Array<[number, number]> = ICSP_Z.flatMap((z) => [
-  [3.02, z] as [number, number],
-  [3.14, z] as [number, number],
+/** Programming headers are bare pins; all other headers are sockets. */
+const ICSP_PINS: Array<[number, number]> = [-0.254, 0, 0.254].flatMap((offset) => [
+  [2.92, offset] as [number, number],
+  [3.174, offset] as [number, number],
+  [-2.07 + offset, -1.977] as [number, number],
+  [-2.07 + offset, -1.723] as [number, number],
 ]);
-const ALL_PINS: Array<[number, number]> = [
-  ...UNO_PINS.map((pin) => [pin.x, pin.z] as [number, number]),
-  ...ICSP_POS,
-];
+
+const { usb: USB, power: JACK, mm: MM } = UNO_BOARD;
+const USB_L = (USB.x_max_mm - USB.x_min_mm) * MM;
+const JACK_L = (JACK.x_max_mm - JACK.x_min_mm) * MM;
 
 const TOP_PINS = UNO_PINS.filter((pin) => pin.side === 'top');
 const BOTTOM_PINS = UNO_PINS.filter((pin) => pin.side === 'bottom');
@@ -39,20 +40,18 @@ const PIN_ROW_HIT_DEPTH = 0.7;
 const PIN_HIT_PADDING = 0.26;
 const PIN_SNAP_X = 0.2;
 
-const CHIP_X = 0.45;
-const CHIP_Z = 0.72;
-const CHIP_XS = Array.from({ length: 14 }, (_, index) => CHIP_X + (index - 6.5) * 0.14);
+const CHIP_XS = Array.from({ length: 14 }, (_, index) => UNO_CHIP.x + (index - 6.5) * UNO_CHIP.pitch);
+const CHIP_BODY_W = UNO_CHIP.pitch * 14;
 
 const SMD_LIST: Array<{ x: number; z: number; size: [number, number, number]; color: string }> = [
-  { x: 0.35, z: -0.3, size: [0.28, 0.06, 0.14], color: '#c9c1ae' },
-  { x: 0.78, z: -0.3, size: [0.22, 0.06, 0.12], color: '#161a19' },
-  { x: 1.18, z: -0.3, size: [0.28, 0.06, 0.14], color: '#c9c1ae' },
-  { x: 0.55, z: -0.72, size: [0.22, 0.06, 0.12], color: '#161a19' },
-  { x: 1.55, z: -0.55, size: [0.26, 0.06, 0.14], color: '#c9c1ae' },
-  { x: 2.52, z: 0.22, size: [0.3, 0.07, 0.16], color: '#c9c1ae' },
-  { x: 2.55, z: 0.95, size: [0.24, 0.07, 0.12], color: '#161a19' },
-  { x: 2.45, z: 1.55, size: [0.3, 0.07, 0.15], color: '#c9c1ae' },
-  { x: -0.55, z: -0.85, size: [0.24, 0.06, 0.13], color: '#161a19' },
+  { x: -0.42, z: 0.12, size: [0.2, 0.06, 0.125], color: '#c9c1ae' },
+  { x: -0.42, z: 0.34, size: [0.2, 0.06, 0.125], color: '#161a19' },
+  { x: 0.35, z: 0.3, size: [0.32, 0.09, 0.13], color: '#b9a36b' },
+  { x: 2.62, z: 0.12, size: [0.2, 0.06, 0.125], color: '#c9c1ae' },
+  { x: 2.62, z: 0.34, size: [0.2, 0.06, 0.125], color: '#161a19' },
+  { x: 2.72, z: -0.55, size: [0.2, 0.05, 0.125], color: '#161a19' },
+  { x: -1.12, z: -0.62, size: [0.2, 0.06, 0.125], color: '#c9c1ae' },
+  { x: -1.12, z: -0.42, size: [0.2, 0.06, 0.125], color: '#161a19' },
 ];
 
 function PinRowTarget({
@@ -161,7 +160,7 @@ function PinTargets({ highlighted }: { highlighted: Set<string> }) {
               </mesh>
             )}
             {(hovered || marked) && (
-              <mesh position={[pin.x, 0.82, pin.z]} rotation={[-Math.PI / 2, 0, 0]}>
+              <mesh position={[pin.x, UNO_PIN_WIRE_Y + 0.012, pin.z]} rotation={[-Math.PI / 2, 0, 0]}>
                 <ringGeometry args={[0.13, 0.2, 18]} />
                 <meshBasicMaterial
                   color={marked ? '#68c7b5' : '#e8aa6f'}
@@ -200,22 +199,22 @@ function Capacitor({ x, z }: { x: number; z: number }) {
   return (
     <group position={[x, BOARD_TOP, z]}>
       <mesh position={[0, 0.014, 0]} castShadow>
-        <cylinderGeometry args={[0.25, 0.25, 0.028, 18]} />
+        <cylinderGeometry args={[0.32, 0.32, 0.028, 28]} />
         <meshStandardMaterial color="#141817" roughness={0.6} />
       </mesh>
       <mesh position={[0, 0.238, 0]} castShadow>
-        <cylinderGeometry args={[0.235, 0.235, 0.42, 18]} />
+        <cylinderGeometry args={[0.315, 0.315, 0.42, 28]} />
         <meshStandardMaterial color="#1c2224" roughness={0.38} metalness={0.42} />
       </mesh>
       <mesh position={[0, 0.457, 0]} castShadow>
-        <cylinderGeometry args={[0.215, 0.215, 0.018, 18]} />
+        <cylinderGeometry args={[0.29, 0.29, 0.018, 28]} />
         <meshStandardMaterial color="#c2c7c8" metalness={0.88} roughness={0.28} />
       </mesh>
       <mesh position={[-0.06, 0.468, 0]}>
         <boxGeometry args={[0.1, 0.004, 0.22]} />
         <meshStandardMaterial color="#2b3231" roughness={0.55} />
       </mesh>
-      <mesh position={[0.222, 0.238, 0.02]}>
+      <mesh position={[0.302, 0.238, 0.02]}>
         <boxGeometry args={[0.03, 0.34, 0.13]} />
         <meshStandardMaterial color="#93a5a8" roughness={0.65} />
       </mesh>
@@ -278,13 +277,21 @@ function OnboardLed({ x, z, color, lit }: { x: number; z: number; color: string;
   );
 }
 
+const SOIC_X = -1.7;
+const SOIC_Z = -1.143;
+
 export function UnoBoard({ position, rotation }: Props) {
   const texture = useMemo(makeUnoTexture, []);
   const chipTexture = useMemo(makeChipTexture, []);
-  const topGeometry = useMemo(() => topPlateGeometry(BOARD_W, BOARD_D, BOARD_BEVEL, 0.02), []);
-  const pinRef = useRef<THREE.InstancedMesh>(null);
-  const baseRef = useRef<THREE.InstancedMesh>(null);
-  const solderRef = useRef<THREE.InstancedMesh>(null);
+  const topGeometry = useMemo(unoTopGeometry, []);
+  const boardGeometry = useMemo(
+    () => new THREE.ExtrudeGeometry(unoOutlineShape(), { depth: BOARD_TOP, bevelEnabled: false, curveSegments: 24 }),
+    [],
+  );
+  const socketRef = useRef<THREE.InstancedMesh>(null);
+  const contactRef = useRef<THREE.InstancedMesh>(null);
+  const icspPinRef = useRef<THREE.InstancedMesh>(null);
+  const icspBaseRef = useRef<THREE.InstancedMesh>(null);
   const chipLegsRef = useRef<THREE.InstancedMesh>(null);
   const chipDropsRef = useRef<THREE.InstancedMesh>(null);
   const soicPinsRef = useRef<THREE.InstancedMesh>(null);
@@ -298,8 +305,9 @@ export function UnoBoard({ position, rotation }: Props) {
       texture?.dispose();
       chipTexture?.dispose();
       topGeometry.dispose();
+      boardGeometry.dispose();
     },
-    [texture, chipTexture, topGeometry],
+    [texture, chipTexture, topGeometry, boardGeometry],
   );
 
   useLayoutEffect(() => {
@@ -310,32 +318,32 @@ export function UnoBoard({ position, rotation }: Props) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
     };
-    setAll(pinRef.current, (i) => {
-      const [x, z] = ALL_PINS[i];
-      return matrix.makeTranslation(x, 0.56, z);
-    });
-    setAll(baseRef.current, (i) => {
-      const [x, z] = ALL_PINS[i];
-      return matrix.makeTranslation(x, 0.265, z);
-    });
-    setAll(solderRef.current, (i) => {
-      const [x, z] = ALL_PINS[i];
-      return matrix.makeTranslation(x, 0.206, z);
-    });
+    setAll(socketRef.current, (i) =>
+      matrix.makeTranslation(UNO_PINS[i].x, UNO_PIN_WIRE_Y + 0.001, UNO_PINS[i].z),
+    );
+    setAll(contactRef.current, (i) =>
+      matrix.makeTranslation(UNO_PINS[i].x, UNO_PIN_WIRE_Y + 0.003, UNO_PINS[i].z),
+    );
+    setAll(icspBaseRef.current, (i) =>
+      matrix.makeTranslation(ICSP_PINS[i][0], BOARD_TOP + 0.125, ICSP_PINS[i][1]),
+    );
+    setAll(icspPinRef.current, (i) =>
+      matrix.makeTranslation(ICSP_PINS[i][0], BOARD_TOP + 0.43, ICSP_PINS[i][1]),
+    );
     setAll(chipLegsRef.current, (i) => {
       const side = i < 14 ? -1 : 1;
-      const x = CHIP_XS[i % 14];
-      return matrix.makeTranslation(x, 0.445, CHIP_Z + side * 0.315);
+      return matrix.makeTranslation(CHIP_XS[i % 14], 0.6, UNO_CHIP.z + side * 0.345);
     });
     setAll(chipDropsRef.current, (i) => {
       const side = i < 14 ? -1 : 1;
-      const x = CHIP_XS[i % 14];
-      return matrix.makeTranslation(x, 0.376, CHIP_Z + side * 0.375);
+      return matrix.makeTranslation(CHIP_XS[i % 14], 0.51, UNO_CHIP.z + (side * UNO_CHIP.rowSpacing) / 2);
     });
     setAll(soicPinsRef.current, (i) => {
-      const side = i < 6 ? 1 : -1;
-      const x = -1.45 + (i % 6 - 2.5) * 0.085;
-      return matrix.makeTranslation(x, 0.198, -1.45 + side * 0.245);
+      const along = ((i % 8) - 3.5) * 0.05;
+      const side = i % 16 < 8 ? -1 : 1;
+      return i < 16
+        ? matrix.makeTranslation(SOIC_X + along, BOARD_TOP + 0.012, SOIC_Z + side * 0.255)
+        : matrix.makeTranslation(SOIC_X + side * 0.255, BOARD_TOP + 0.012, SOIC_Z + along);
     });
   }, []);
 
@@ -356,17 +364,9 @@ export function UnoBoard({ position, rotation }: Props) {
 
   return (
     <group position={position} rotation={rotation}>
-      <RoundedBox
-        args={[BOARD_W, BOARD_TOP, BOARD_D]}
-        radius={BOARD_BEVEL}
-        smoothness={3}
-        position={[0, BOARD_TOP / 2, 0]}
-        castShadow
-        receiveShadow
-      >
+      <mesh geometry={boardGeometry} rotation={[-Math.PI / 2, 0, 0]} castShadow receiveShadow>
         <meshStandardMaterial color="#17583c" roughness={0.52} metalness={0.08} />
-      </RoundedBox>
-
+      </mesh>
       <mesh
         position={[0, BOARD_TOP + 0.0014, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
@@ -381,53 +381,60 @@ export function UnoBoard({ position, rotation }: Props) {
         />
       </mesh>
 
-      {MOUNT_HOLES.map(([x, z]) => (
-        <group key={`${x}:${z}`} position={[x, BOARD_TOP + 0.003, z]}>
-          <mesh>
-            <cylinderGeometry args={[0.17, 0.17, 0.012, 18]} />
-            <meshStandardMaterial color="#cfa258" metalness={0.82} roughness={0.35} />
-          </mesh>
-          <mesh position={[0, 0.003, 0]}>
-            <cylinderGeometry args={[0.095, 0.095, 0.018, 14]} />
-            <meshStandardMaterial color="#090d0c" roughness={0.9} />
-          </mesh>
-        </group>
+      {UNO_BOARD.holes.map(([x, z]) => (
+        <mesh key={`${x}:${z}`} position={[x, BOARD_TOP + 0.003, z]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[UNO_BOARD.holeRadius, UNO_BOARD.holeRadius + 0.055, 28]} />
+          <meshStandardMaterial color="#d8dcd6" metalness={0.75} roughness={0.35} />
+        </mesh>
       ))}
 
-      <instancedMesh ref={solderRef} args={[undefined, undefined, ALL_PINS.length]} castShadow>
-        <cylinderGeometry args={[0.042, 0.096, 0.06, 10]} />
-        <meshStandardMaterial color="#b8bdb9" metalness={0.88} roughness={0.33} />
+      {UNO_HEADERS.map(([x, z, count]) => (
+        <mesh key={`${x}:${z}`} position={[x, BOARD_TOP + UNO_SOCKET_HEIGHT / 2, z]} castShadow receiveShadow>
+          <boxGeometry args={[count * 0.254, UNO_SOCKET_HEIGHT, 0.25]} />
+          <meshStandardMaterial color="#1b201e" roughness={0.6} metalness={0.04} />
+        </mesh>
+      ))}
+      <instancedMesh ref={socketRef} args={[undefined, undefined, UNO_PINS.length]}>
+        <boxGeometry args={[0.13, 0.002, 0.13]} />
+        <meshStandardMaterial color="#c49a48" metalness={0.8} roughness={0.38} />
       </instancedMesh>
-      <instancedMesh ref={baseRef} args={[undefined, undefined, ALL_PINS.length]} castShadow receiveShadow>
-        <boxGeometry args={[0.13, 0.17, 0.13]} />
-        <meshStandardMaterial color="#111513" roughness={0.68} />
+      <instancedMesh ref={contactRef} args={[undefined, undefined, UNO_PINS.length]}>
+        <boxGeometry args={[0.085, 0.002, 0.085]} />
+        <meshStandardMaterial color="#030404" roughness={1} />
       </instancedMesh>
-      <instancedMesh ref={pinRef} args={[undefined, undefined, ALL_PINS.length]} castShadow>
-        <boxGeometry args={[0.06, 0.44, 0.06]} />
+
+      <instancedMesh ref={icspBaseRef} args={[undefined, undefined, ICSP_PINS.length]} castShadow>
+        <boxGeometry args={[0.246, 0.25, 0.246]} />
+        <meshStandardMaterial color="#151a18" roughness={0.66} />
+      </instancedMesh>
+      <instancedMesh ref={icspPinRef} args={[undefined, undefined, ICSP_PINS.length]} castShadow>
+        <boxGeometry args={[0.064, 0.62, 0.064]} />
         <meshStandardMaterial color="#d2a64a" metalness={0.9} roughness={0.32} />
       </instancedMesh>
 
+      {/* ATmega328P in its DIP-28 socket */}
       <RoundedBox
-        args={[2.32, 0.14, 0.78]}
+        args={[CHIP_BODY_W + 0.04, 0.3, 0.98]}
         radius={0.03}
         smoothness={2}
-        position={[CHIP_X, 0.25, CHIP_Z]}
+        position={[UNO_CHIP.x, BOARD_TOP + 0.15, UNO_CHIP.z]}
         castShadow
+        receiveShadow
       >
-        <meshStandardMaterial color="#111413" roughness={0.62} />
+        <meshStandardMaterial color="#20272a" roughness={0.7} />
       </RoundedBox>
       <RoundedBox
-        args={[1.96, 0.22, 0.5]}
-        radius={0.025}
+        args={[CHIP_BODY_W - 0.06, 0.32, 0.65]}
+        radius={0.03}
         smoothness={2}
-        position={[CHIP_X, 0.47, CHIP_Z]}
+        position={[UNO_CHIP.x, 0.66, UNO_CHIP.z]}
         castShadow
       >
-        <meshStandardMaterial color="#141819" roughness={0.66} metalness={0.05} />
+        <meshStandardMaterial color="#111516" roughness={0.6} metalness={0.05} />
       </RoundedBox>
       {chipTexture && (
-        <mesh position={[CHIP_X, 0.583, CHIP_Z]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[1.84, 0.4]} />
+        <mesh position={[UNO_CHIP.x, 0.823, UNO_CHIP.z]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[2.4, 0.6]} />
           <meshStandardMaterial
             map={chipTexture}
             transparent
@@ -438,107 +445,122 @@ export function UnoBoard({ position, rotation }: Props) {
           />
         </mesh>
       )}
+      <mesh position={[UNO_CHIP.x - CHIP_BODY_W / 2 + 0.035, 0.8215, UNO_CHIP.z]} rotation={[-Math.PI / 2, 0, -Math.PI / 2]}>
+        <circleGeometry args={[0.1, 20, 0, Math.PI]} />
+        <meshStandardMaterial color="#030505" roughness={0.9} />
+      </mesh>
       <instancedMesh ref={chipLegsRef} args={[undefined, undefined, 28]} castShadow>
-        <boxGeometry args={[0.045, 0.026, 0.17]} />
+        <boxGeometry args={[0.13, 0.026, 0.08]} />
         <meshStandardMaterial color="#b9bdb8" metalness={0.9} roughness={0.3} />
       </instancedMesh>
       <instancedMesh ref={chipDropsRef} args={[undefined, undefined, 28]} castShadow>
-        <boxGeometry args={[0.045, 0.115, 0.026]} />
+        <boxGeometry args={[0.1, 0.2, 0.026]} />
         <meshStandardMaterial color="#b9bdb8" metalness={0.9} roughness={0.3} />
       </instancedMesh>
 
-      <group position={[2.15, BOARD_TOP, 0.72]}>
-        <mesh position={[0, 0.3, 0]} scale={[1.5, 1, 0.82]} castShadow>
-          <cylinderGeometry args={[0.115, 0.115, 0.44, 16]} />
-          <meshStandardMaterial color="#c5c9cb" metalness={0.86} roughness={0.28} />
+      {/* 16 MHz crystal, lying next to the USB chip */}
+      <group position={[-1.75, BOARD_TOP, -0.42]}>
+        <mesh position={[0, 0.17, 0]} scale={[2.3, 1, 1]} castShadow>
+          <cylinderGeometry args={[0.2, 0.2, 0.32, 28]} />
+          <meshStandardMaterial color="#c9cdcf" metalness={0.86} roughness={0.26} />
         </mesh>
-        {[-1, 1].map((side) => (
-          <mesh key={side} position={[side * 0.11, 0.05, 0]} castShadow>
-            <cylinderGeometry args={[0.018, 0.018, 0.1, 8]} />
-            <meshStandardMaterial color="#b9bdb8" metalness={0.9} roughness={0.3} />
-          </mesh>
-        ))}
-        <mesh position={[0, 0.02, 0]}>
-          <cylinderGeometry args={[0.085, 0.095, 0.04, 12]} />
-          <meshStandardMaterial color="#161a19" roughness={0.7} />
+        <mesh position={[0, 0.02, 0]} scale={[2.3, 1, 1]}>
+          <cylinderGeometry args={[0.23, 0.23, 0.035, 28]} />
+          <meshStandardMaterial color="#aeb4b5" metalness={0.8} roughness={0.36} />
         </mesh>
       </group>
 
-      <group position={[-2.35, BOARD_TOP, -2.37]}>
-        <RoundedBox args={[0.44, 0.12, 0.38]} radius={0.03} smoothness={2} position={[0, 0.06, 0]} castShadow>
-          <meshStandardMaterial color="#bfc4c5" metalness={0.8} roughness={0.34} />
+      {/* Reset button, pressed from above */}
+      <group position={[-2.86, BOARD_TOP, -2.2]}>
+        <RoundedBox args={[0.6, 0.34, 0.6]} radius={0.03} smoothness={2} position={[0, 0.17, 0]} castShadow>
+          <meshStandardMaterial color="#c3c8c9" metalness={0.75} roughness={0.36} />
         </RoundedBox>
-        <mesh position={[0, 0.15, 0]} castShadow>
-          <cylinderGeometry args={[0.105, 0.115, 0.1, 16]} />
-          <meshStandardMaterial color="#2b322f" roughness={0.55} />
+        <mesh position={[0, 0.4, 0]} castShadow>
+          <cylinderGeometry args={[0.165, 0.175, 0.14, 24]} />
+          <meshStandardMaterial color="#b4493d" roughness={0.5} />
         </mesh>
       </group>
 
-      <group position={[-2.78, BOARD_TOP, -1.55]}>
-        <RoundedBox args={[1.42, 0.66, 1.14]} radius={0.05} smoothness={2} position={[0, 0.33, 0]} castShadow>
-          <meshStandardMaterial color="#b9bec1" metalness={0.82} roughness={0.32} />
+      {/* USB-B socket: overhangs the board edge like the real one */}
+      <group position={[((USB.x_min_mm + USB.x_max_mm) / 2) * MM, BOARD_TOP, -USB.y_mm * MM]}>
+        <RoundedBox
+          args={[USB_L, USB.height_mm * MM, USB.width_mm * MM]}
+          radius={0.045}
+          smoothness={2}
+          position={[0, (USB.height_mm * MM) / 2, 0]}
+          castShadow
+        >
+          <meshStandardMaterial color="#c3c8ca" metalness={0.82} roughness={0.3} />
         </RoundedBox>
-        <mesh position={[-0.714, 0.34, 0]}>
-          <boxGeometry args={[0.032, 0.52, 0.94]} />
-          <meshStandardMaterial color="#1a1e1f" roughness={0.5} />
+        <mesh position={[-USB_L / 2 - 0.002, 0.55, 0]}>
+          <boxGeometry args={[0.012, 0.8, 0.86]} />
+          <meshStandardMaterial color="#0b0e0e" roughness={0.8} />
         </mesh>
-        <mesh position={[-0.732, 0.34, 0]}>
-          <boxGeometry args={[0.018, 0.34, 0.64]} />
-          <meshStandardMaterial color="#070909" roughness={0.85} />
+        <mesh position={[-USB_L / 2 - 0.006, 0.55, 0]}>
+          <boxGeometry args={[0.014, 0.34, 0.56]} />
+          <meshStandardMaterial color="#e4e4dc" roughness={0.6} />
         </mesh>
-        <mesh position={[-0.743, 0.32, 0]}>
-          <boxGeometry args={[0.014, 0.07, 0.46]} />
-          <meshStandardMaterial color="#c7c9c4" roughness={0.62} />
+        <mesh position={[0.1, USB.height_mm * MM + 0.001, 0]}>
+          <boxGeometry args={[0.5, 0.004, 0.05]} />
+          <meshStandardMaterial color="#7d8486" metalness={0.7} roughness={0.5} />
         </mesh>
-        {[-1, 1].map((side) => (
-          <mesh key={side} position={[0, 0.015, side * 0.63]} castShadow>
-            <boxGeometry args={[0.26, 0.03, 0.12]} />
-            <meshStandardMaterial color="#b9bec1" metalness={0.8} roughness={0.35} />
-          </mesh>
-        ))}
       </group>
 
-      <group position={[-2.38, BOARD_TOP, 0.35]}>
-        <RoundedBox args={[2.05, 0.78, 0.95]} radius={0.06} smoothness={2} position={[0, 0.39, 0]} castShadow>
-          <meshStandardMaterial color="#161a19" roughness={0.58} metalness={0.15} />
+      {/* DC jack */}
+      <group position={[((JACK.x_min_mm + JACK.x_max_mm) / 2) * MM, BOARD_TOP, -JACK.y_mm * MM]}>
+        <RoundedBox
+          args={[JACK_L - 0.3, 0.62, JACK.width_mm * MM]}
+          radius={0.04}
+          smoothness={2}
+          position={[0.15, 0.31, 0]}
+          castShadow
+        >
+          <meshStandardMaterial color="#15191a" roughness={0.56} />
         </RoundedBox>
-        <mesh position={[0, 0.782, 0]}>
-          <boxGeometry args={[1.3, 0.01, 0.03]} />
-          <meshStandardMaterial color="#0c100f" roughness={0.7} />
+        <mesh position={[0.15, 0.64, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.4, 0.4, JACK_L - 0.32, 28]} />
+          <meshStandardMaterial color="#15191a" roughness={0.56} />
         </mesh>
-        <mesh position={[-1.06, 0.37, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.27, 0.27, 0.09, 18]} />
-          <meshStandardMaterial color="#2d3231" metalness={0.7} roughness={0.36} />
+        <RoundedBox
+          args={[0.32, JACK.height_mm * MM, JACK.width_mm * MM]}
+          radius={0.05}
+          smoothness={2}
+          position={[-JACK_L / 2 + 0.16, (JACK.height_mm * MM) / 2, 0]}
+          castShadow
+        >
+          <meshStandardMaterial color="#191e1f" roughness={0.52} />
+        </RoundedBox>
+        <mesh position={[-JACK_L / 2 - 0.002, 0.62, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.3, 0.3, 0.012, 28]} />
+          <meshStandardMaterial color="#030404" roughness={0.9} />
         </mesh>
-        <mesh position={[-1.115, 0.37, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.115, 0.115, 0.05, 16]} />
-          <meshStandardMaterial color="#050707" roughness={0.85} />
-        </mesh>
-        <mesh position={[-1.13, 0.37, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.032, 0.032, 0.1, 10]} />
-          <meshStandardMaterial color="#b99a5a" metalness={0.85} roughness={0.35} />
+        <mesh position={[-JACK_L / 2 - 0.004, 0.62, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.1, 0.1, 0.02, 16]} />
+          <meshStandardMaterial color="#c8a45a" metalness={0.85} roughness={0.32} />
         </mesh>
       </group>
 
-      <RoundedBox args={[0.58, 0.12, 0.42]} radius={0.02} smoothness={2} position={[-1.45, 0.24, -1.45]} castShadow>
-        <meshStandardMaterial color="#161a1b" roughness={0.62} />
+      {/* USB interface chip */}
+      <RoundedBox args={[0.5, 0.1, 0.5]} radius={0.012} smoothness={2} position={[SOIC_X, BOARD_TOP + 0.055, SOIC_Z]} castShadow>
+        <meshStandardMaterial color="#14181a" roughness={0.6} />
       </RoundedBox>
-      <instancedMesh ref={soicPinsRef} args={[undefined, undefined, 12]} castShadow>
-        <boxGeometry args={[0.028, 0.028, 0.09]} />
-        <meshStandardMaterial color="#b9bdbb" metalness={0.86} roughness={0.35} />
+      <instancedMesh ref={soicPinsRef} args={[undefined, undefined, 32]}>
+        <boxGeometry args={[0.026, 0.022, 0.026]} />
+        <meshStandardMaterial color="#c3c8c4" metalness={0.86} roughness={0.35} />
       </instancedMesh>
 
-      <group position={[-0.15, BOARD_TOP, -0.45]}>
-        <RoundedBox args={[0.4, 0.12, 0.3]} radius={0.02} smoothness={2} position={[0, 0.06, 0]} castShadow>
+      {/* 5 V regulator */}
+      <group position={[-2.72, BOARD_TOP, 0.62]}>
+        <RoundedBox args={[0.36, 0.17, 0.65]} radius={0.02} smoothness={2} position={[0, 0.09, 0]} castShadow>
           <meshStandardMaterial color="#15191a" roughness={0.6} />
         </RoundedBox>
-        <mesh position={[0, 0.005, -0.19]} castShadow>
-          <boxGeometry args={[0.2, 0.02, 0.12]} />
+        <mesh position={[-0.24, 0.015, 0]} castShadow>
+          <boxGeometry args={[0.16, 0.03, 0.3]} />
           <meshStandardMaterial color="#b9bdbb" metalness={0.85} roughness={0.35} />
         </mesh>
-        {[-0.12, 0, 0.12].map((dx) => (
-          <mesh key={dx} position={[dx, 0.008, 0.18]}>
-            <boxGeometry args={[0.05, 0.02, 0.1]} />
+        {[-0.23, 0, 0.23].map((dz) => (
+          <mesh key={dz} position={[0.24, 0.015, dz]}>
+            <boxGeometry args={[0.16, 0.03, 0.075]} />
             <meshStandardMaterial color="#b9bdbb" metalness={0.85} roughness={0.35} />
           </mesh>
         ))}
@@ -548,13 +570,13 @@ export function UnoBoard({ position, rotation }: Props) {
         <Smd key={`${smd.x}:${smd.z}`} x={smd.x} z={smd.z} size={smd.size} color={smd.color} />
       ))}
 
-      <Capacitor x={-1.02} z={0.15} />
-      <Capacitor x={-1.02} z={0.95} />
+      <Capacitor x={-1.85} z={1.15} />
+      <Capacitor x={-1.1} z={1.15} />
 
-      <OnboardLed x={2.08} z={-1.65} color="#6fc49a" lit={benchOn} />
-      <OnboardLed x={2.4} z={-1.65} color="#e0a33a" lit={benchOn && d13High} />
-      <OnboardLed x={2.72} z={-1.65} color="#7c5c2e" lit={false} />
-      <OnboardLed x={3.04} z={-1.65} color="#7c5c2e" lit={false} />
+      <OnboardLed x={2.72} z={-0.9} color="#6fc49a" lit={benchOn} />
+      <OnboardLed x={-0.24} z={-1.34} color="#f0a030" lit={benchOn && d13High} />
+      <OnboardLed x={-0.24} z={-1.0} color="#8a6a34" lit={false} />
+      <OnboardLed x={-0.24} z={-0.78} color="#8a6a34" lit={false} />
 
       <PinTargets highlighted={highlightedPins} />
     </group>

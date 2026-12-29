@@ -27,7 +27,7 @@ const PLUG_GEOMETRY = {
 
 const PLUG_OFFSET: Record<WireEndKind, { housing: number; collar: number }> = {
   hole: { housing: 0.155, collar: 0.31 },
-  pin: { housing: 0.075, collar: 0.23 },
+  pin: { housing: 0.135, collar: 0.28 },
 };
 
 const PLUG_MATERIAL = {

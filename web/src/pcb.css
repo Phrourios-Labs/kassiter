@@ -220,6 +220,22 @@
   height: auto;
 }
 
+.pcb-panel .pcb-fit {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pcb-panel .pcb-fit .pcb-preview-frame {
+  padding: 0;
+}
+
+.pcb-panel .pcb-fit-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
 .pcb-panel .pcb-preview-note {
   overflow-wrap: anywhere;
 }

@@ -220,12 +220,6 @@ export function MechanicalPanel() {
     }
   };
 
-  const mountX = board && board.mounting_holes.length > 0
-    ? Math.max(...board.mounting_holes.map((hole) => Math.abs(hole.x_mm)))
-    : null;
-  const mountY = board && board.mounting_holes.length > 0
-    ? Math.max(...board.mounting_holes.map((hole) => Math.abs(hole.y_mm)))
-    : null;
   const holeDiameter = board?.mounting_holes[0]?.diameter_mm ?? null;
 
   return (
@@ -262,9 +256,7 @@ export function MechanicalPanel() {
             </p>
             <p className="small-note">
               {board.name} with {board.mounting_holes.length} M3 mounting holes
-              {mountX !== null && mountY !== null && holeDiameter !== null
-                ? ` at +/-${formatNumber(mountX)} / +/-${formatNumber(mountY)} mm, ${formatMm(holeDiameter)} diameter`
-                : ''}
+              {holeDiameter !== null ? `, ${formatMm(holeDiameter)} diameter, in the uneven Uno pattern` : ''}
               . Part allowance {formatMm(board.part_allowance_mm)} above board (
               {board.part_allowance_source === 'default' ? 'conservative default' : 'from project parts'}).
             </p>

@@ -25,6 +25,9 @@ dev = [
 [tool.setuptools.packages.find]
 include = ["padstack_server*"]
 
+[tool.setuptools.package-data]
+padstack_server = ["*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

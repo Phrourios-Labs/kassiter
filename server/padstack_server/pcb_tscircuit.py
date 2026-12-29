@@ -228,10 +228,23 @@ def render_spec_tsx(spec: dict[str, Any]) -> str:
             f"    <pinheader {_attr('name', header.get('name', 'J'))} "
             f"pinCount={{{len(labels)}}} "
             f'pitch="{_format_number(header.get("pitch_mm", 2.54))}mm" '
-            f"pinLabels={{{labels_json}}} showSilkscreenPinLabels"
+            f"pinLabels={{{labels_json}}}"
+            f"{'' if rotation_attr else ' showSilkscreenPinLabels'}"
             f'{rotation_attr} pcbX="{_format_number(header.get("x_mm", 0))}mm" '
             f'pcbY="{_format_number(header.get("y_mm", 0))}mm" />'
         )
+        if not rotation_attr:
+            continue
+        # tscircuit turns the labels of a rotated header upside down, so these
+        # are placed one by one.
+        for pin in header.get("pins", []) or []:
+            if isinstance(pin, dict):
+                lines.append(
+                    f"    <silkscreentext {_attr('text', pin.get('name', ''))} "
+                    f'pcbX="{_format_number(pin.get("x_mm", 0))}mm" '
+                    f'pcbY="{_format_number(float(pin.get("y_mm", 0)) - 1.6)}mm" '
+                    'fontSize="0.6mm" />'
+                )
 
     for part in spec.get("parts", []) or []:
         if not isinstance(part, dict):

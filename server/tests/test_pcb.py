@@ -175,10 +175,10 @@ def test_board_spec_for_blink_project(client: TestClient) -> None:
         (hole["id"], hole["x_mm"], hole["y_mm"], hole["diameter_mm"])
         for hole in holes
     } == {
-        ("H1", -30.5, 19.5, 3.2),
-        ("H2", 30.5, 19.5, 3.2),
-        ("H3", -30.5, -19.5, 3.2),
-        ("H4", 30.5, -19.5, 3.2),
+        ("H1", -19.05, 24.13, 3.2),
+        ("H2", 31.75, 8.89, 3.2),
+        ("H3", -20.32, -24.13, 3.2),
+        ("H4", 31.75, -19.05, 3.2),
     }
 
     headers = spec["headers"]
@@ -187,25 +187,25 @@ def test_board_spec_for_blink_project(client: TestClient) -> None:
     assert [len(h["pins"]) for h in headers] == [8, 10, 8, 6]
     centers = {h["id"]: (h["x_mm"], h["y_mm"]) for h in headers}
     assert centers == {
-        "J1": (-4.11, 22.2),
-        "J2": (20.03, 22.2),
-        "J3": (-4.11, -22.2),
-        "J4": (24.15, -22.2),
+        "J1": (20.32, 24.13),
+        "J2": (-4.06, 24.13),
+        "J3": (2.54, -24.13),
+        "J4": (22.86, -24.13),
     }
     for header in headers:
         assert header["pitch_mm"] == 2.54
-        assert header["rotation_deg"] == 0
+        assert header["rotation_deg"] == (180 if header["id"] in ("J1", "J2") else 0)
     pins = {
         pin["name"]: (pin["anchor"], pin["x_mm"], pin["y_mm"])
         for header in headers
         for pin in header["pins"]
     }
-    assert pins["D0"] == ("uno-1:D0", -13.0, 22.2)
-    assert pins["D13"] == ("uno-1:D13", 21.3, 22.2)
-    assert pins["GND3"] == ("uno-1:GND3", 23.84, 22.2)
-    assert pins["GND1"] == ("uno-1:GND1", -0.3, -22.2)
-    assert pins["A0"] == ("uno-1:A0", 17.8, -22.2)
-    assert pins["A5"] == ("uno-1:A5", 30.5, -22.2)
+    assert pins["D0"] == ("uno-1:D0", 29.21, 24.13)
+    assert pins["D13"] == ("uno-1:D13", -5.33, 24.13)
+    assert pins["GND3"] == ("uno-1:GND3", -7.87, 24.13)
+    assert pins["GND1"] == ("uno-1:GND1", 6.35, -24.13)
+    assert pins["A0"] == ("uno-1:A0", 16.51, -24.13)
+    assert pins["A5"] == ("uno-1:A5", 29.21, -24.13)
     assert len(pins) == 32
 
     parts = spec["parts"]
@@ -533,8 +533,8 @@ def test_tsx_contents_and_download(client: TestClient) -> None:
     assert 'thickness="1.6mm"' in tsx
     assert 'title="Blink Test shield"' in tsx
     assert tsx.count("<hole ") == 4
-    assert '<hole name="H1" pcbX="-30.5mm" pcbY="19.5mm" diameter="3.2mm" />' in tsx
-    assert '<hole name="H4" pcbX="30.5mm" pcbY="-19.5mm" diameter="3.2mm" />' in tsx
+    assert '<hole name="H1" pcbX="-19.05mm" pcbY="24.13mm" diameter="3.2mm" />' in tsx
+    assert '<hole name="H4" pcbX="31.75mm" pcbY="-19.05mm" diameter="3.2mm" />' in tsx
     assert '<pinheader name="J1" pinCount={8} pitch="2.54mm"' in tsx
     assert (
         'pinLabels={["D8", "D9", "D10", "D11", "D12", "D13", "GND3", '

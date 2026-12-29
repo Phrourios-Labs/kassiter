@@ -2,10 +2,12 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   PCB_EXPORTS,
   PcbRequestError,
+  downloadFitCheck,
   downloadPcbExport,
   fetchPcbSpec,
   fetchPcbSvg,
   fetchPcbTsx,
+  pcbFitCheckUrl,
   triggerDownload,
   type PcbExportKey,
   type PcbPart,
@@ -201,7 +203,7 @@ export function PcbPanel() {
     setErrorDetail(null);
   };
 
-  const runDownload = async (key: 'tsx' | PcbExportKey) => {
+  const runDownload = async (key: 'tsx' | 'fit-letter' | 'fit-a4' | PcbExportKey) => {
     if (!project || blocked || busy) return;
     setBusy(key);
     setError(null);
@@ -226,6 +228,12 @@ export function PcbPanel() {
           new Blob([tsx], { type: 'text/plain;charset=utf-8' }),
           `${current.id}-tscircuit.tsx`,
         );
+      } else if (key === 'fit-letter' || key === 'fit-a4') {
+        const { blob, filename } = await downloadFitCheck(
+          current.id,
+          key === 'fit-a4' ? 'a4' : 'letter',
+        );
+        triggerDownload(blob, filename);
       } else {
         const { blob, filename } = await downloadPcbExport(current.id, key);
         triggerDownload(blob, filename);
@@ -282,6 +290,36 @@ export function PcbPanel() {
         <p className="pcb-error" role="alert">
           {specError}
         </p>
+      )}
+
+      {spec && projectId && (
+        <div className="pcb-fit">
+          <div className="pcb-preview-frame">
+            <img
+              src={pcbFitCheckUrl(projectId, 'board', serverRevision)}
+              alt={`True-scale shield layout with ${spec.parts.length} parts, four screw holes and the Uno sockets`}
+            />
+          </div>
+          <p className="small-note">
+            Before you order: print the fit check at 100% and lay it on your
+            Uno. Clone boards can differ.
+          </p>
+          <div className="pcb-fit-actions">
+            {(['fit-letter', 'fit-a4'] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                className="btn pcb-download"
+                disabled={blocked || busy !== null}
+                title={blockedMessage ?? 'Download a true-scale page to print'}
+                onClick={() => void runDownload(key)}
+              >
+                <span>Fit check</span>
+                <span className="mono pcb-format">{key === 'fit-a4' ? 'A4' : 'Letter'}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       {spec && (
@@ -428,7 +466,7 @@ export function PcbPanel() {
       </p>
 
       <div className="pcb-preview-head">
-        <p className="eyebrow">PCB preview</p>
+        <p className="eyebrow">Routed copper</p>
         <button
           type="button"
           className="btn pcb-preview-refresh"

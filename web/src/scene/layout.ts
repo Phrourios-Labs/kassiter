@@ -1,4 +1,26 @@
+import unoR3 from '../../../server/padstack_server/uno_r3.json';
+
 export type Vec3 = [number, number, number];
+
+/** One scene unit is 10 mm. Board y points up on paper; scene z points down. */
+const MM = 0.1;
+const toScene = (x: number, y: number): [number, number] => [x * MM, -y * MM];
+
+/**
+ * Physical Uno R3 geometry. The server uses the same JSON file for the PCB and
+ * the casing, so the bench cannot show a different board from the one you order.
+ */
+export const UNO_BOARD = {
+  width: unoR3.width_mm * MM,
+  depth: unoR3.height_mm * MM,
+  top: unoR3.thickness_mm * MM,
+  outline: unoR3.outline.map(([x, y]) => toScene(x, y)),
+  holes: unoR3.mounting_holes.map((hole) => toScene(hole.x_mm, hole.y_mm)),
+  holeRadius: (unoR3.mounting_holes[0].diameter_mm / 2) * MM,
+  usb: unoR3.connectors.usb,
+  power: unoR3.connectors.power,
+  mm: MM,
+};
 
 export const UNO = {
   position: [-7.2, 0, 1.8] as Vec3,
@@ -223,18 +245,56 @@ export type UnoPinDef = {
   side: 'top' | 'bottom';
 };
 
+/** What a pin can do besides plain digital or analog use. Shown on hover. */
+const PIN_ROLES: Partial<Record<UnoPinName, string>> = {
+  D0: 'serial RX',
+  D1: 'serial TX',
+  D2: 'interrupt',
+  D3: 'PWM, interrupt',
+  D5: 'PWM',
+  D6: 'PWM',
+  D9: 'PWM',
+  D10: 'PWM, SPI SS',
+  D11: 'PWM, SPI MOSI',
+  D12: 'SPI MISO',
+  D13: 'SPI SCK, onboard LED',
+  A4: 'analog in, same as SDA',
+  A5: 'analog in, same as SCL',
+  SDA: 'I2C data, same as A4',
+  SCL: 'I2C clock, same as A5',
+  AREF: 'analog reference',
+  IOREF: 'board logic voltage, 5 V',
+  RESET: 'pull low to restart',
+  VIN: 'raw supply input',
+  '3V3': '3.3 V out, 50 mA max',
+  '5V': '5 V supply',
+  NC: 'not connected',
+};
+
+export const UNO_PWM_PINS: ReadonlySet<string> = new Set(['D3', 'D5', 'D6', 'D9', 'D10', 'D11']);
+
 function buildUnoPins(): UnoPinDef[] {
   const out: UnoPinDef[] = [];
-  UNO_TOP_PINS.forEach((name, index) => {
-    const x = index < 8 ? -1.3 + index * BB.pitch : 0.86 + (index - 8) * BB.pitch;
-    out.push({ name, label: name, x, z: -2.22, side: 'top' });
-  });
-  UNO_BOTTOM_PINS.forEach((name, index) => {
-    const x = index < 8 ? -1.3 + index * BB.pitch : 1.78 + (index - 8) * BB.pitch;
-    out.push({ name, label: name, x, z: 2.22, side: 'bottom' });
-  });
+  for (const header of unoR3.headers) {
+    const side = header.y_mm > 0 ? 'top' : 'bottom';
+    const row: readonly UnoPinName[] = side === 'top' ? UNO_TOP_PINS : UNO_BOTTOM_PINS;
+    const start = row.indexOf(header.first_pin as UnoPinName);
+    row.slice(start, start + header.pin_count).forEach((name, index) => {
+      const [x, z] = toScene(header.x_mm + index * header.step_mm, header.y_mm);
+      const role = PIN_ROLES[name];
+      out.push({ name, label: role ? `${name} · ${role}` : name, x, z, side });
+    });
+  }
   return out;
 }
+
+/** Header sockets as [centre x, centre z, pin count]. */
+export const UNO_HEADERS: Array<[number, number, number]> = unoR3.headers.map((header) => {
+  const [x, z] = toScene(header.x_mm + ((header.pin_count - 1) * header.step_mm) / 2, header.y_mm);
+  return [x, z, header.pin_count];
+});
+
+export const UNO_SOCKET_HEIGHT = 0.85;
 
 export const UNO_PINS: UnoPinDef[] = buildUnoPins();
 
@@ -242,7 +302,8 @@ export const UNO_PIN_MAP: Record<string, UnoPinDef> = Object.fromEntries(
   UNO_PINS.map((pin) => [pin.name, pin]),
 );
 
-export const UNO_PIN_WIRE_Y = 0.74;
+/** Wires plug into the top face of the header sockets. */
+export const UNO_PIN_WIRE_Y = UNO_BOARD.top + UNO_SOCKET_HEIGHT;
 
 export function boardPinWorld(anchor: string, boardId = 'uno-1'): Vec3 | null {
   const parts = anchor.split(':');

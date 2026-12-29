@@ -111,10 +111,10 @@ def test_derive_board_defaults_and_fingerprint() -> None:
     assert len(board["mounting_holes"]) == 4
     assert {
         (hole["x_mm"], hole["y_mm"]) for hole in board["mounting_holes"]
-    } == {(-30.5, -19.5), (30.5, -19.5), (-30.5, 19.5), (30.5, 19.5)}
+    } == {(-19.05, -24.13), (31.75, -8.89), (-20.32, 24.13), (31.75, 19.05)}
     assert all(hole["diameter_mm"] == 3.2 for hole in board["mounting_holes"])
     ports = {port["purpose"]: port for port in board["ports"]}
-    assert set(ports) == {"usb", "power", "button"}
+    assert set(ports) == {"usb", "power"}
     assert all(port["face"] == "left" for port in board["ports"])
     assert ports["usb"]["y_mm"] < 0 < ports["power"]["y_mm"]
     assert board["part_allowance_mm"] == 12.0
@@ -181,19 +181,20 @@ def test_build_enclosure_defaults_and_package_consistency() -> None:
     assert len(enclosure["standoffs"]) == 4
     assert {
         (item["x_mm"], item["y_mm"]) for item in enclosure["standoffs"]
-    } == {(-30.5, -19.5), (30.5, -19.5), (-30.5, 19.5), (30.5, 19.5)}
+    } == {(-19.05, -24.13), (31.75, -8.89), (-20.32, 24.13), (31.75, 19.05)}
     assert all(item["height_mm"] == 6.0 for item in enclosure["standoffs"])
     assert all(item["outer_diameter_mm"] == 5.5 for item in enclosure["standoffs"])
     assert all(item["hole_diameter_mm"] == 3.2 for item in enclosure["standoffs"])
     openings = enclosure["openings"]
-    assert [item["purpose"] for item in openings] == ["usb", "power", "button"]
+    assert [item["purpose"] for item in openings] == ["usb", "power"]
     assert all(item["face"] == "left" and item["shape"] == "rect" for item in openings)
-    assert openings[0]["center_u_mm"] == 17.07
-    assert openings[0]["center_v_mm"] == 15.5
+    assert openings[0]["center_u_mm"] == 18.64
+    # Both sockets overhang the board, so their slots run up to the tray rim.
+    for item in openings:
+        assert item["center_v_mm"] + item["height_mm"] / 2 == pytest.approx(24.0)
+        assert item["center_v_mm"] - item["height_mm"] / 2 == pytest.approx(9.5)
     assert openings[0]["width_mm"] == 13.0
-    assert openings[0]["height_mm"] == 12.0
-    assert openings[1]["center_u_mm"] == 43.07
-    assert openings[2]["center_u_mm"] == 29.07
+    assert openings[1]["center_u_mm"] == 49.12
     assert package["board"]["fingerprint"] == mechanical.derive_board(UNO_PROJECT)["fingerprint"]
 
 
@@ -405,7 +406,7 @@ def test_review_good_case() -> None:
         "standoff_dimensions",
         "opening_usb",
         "opening_power",
-        "opening_button",
+        "drop_in",
         "opening_targets",
         "fingerprint",
         "board_match",
@@ -441,6 +442,35 @@ def test_review_cavity_failures_and_clearance_warning() -> None:
     review = mechanical.review_casing(UNO_PROJECT, tight)
     assert review["status"] == "warn"
     assert _check(review, "cavity_fit")["severity"] == "warn"
+
+
+def test_review_flags_closed_window_around_overhanging_socket() -> None:
+    package = _package(UNO_PROJECT)
+    closed = copy.deepcopy(package)
+    usb = closed["enclosure"]["openings"][0]
+    usb.update(center_v_mm=15.5, height_mm=12.0)
+    review = mechanical.review_casing(UNO_PROJECT, closed)
+    assert _check(review, "opening_usb")["severity"] == "ok"
+    drop_in = _check(review, "drop_in")
+    assert drop_in["severity"] == "warn"
+    assert "USB-B (6.35 mm)" in drop_in["message"]
+    assert "DC" not in drop_in["message"]
+
+
+def test_review_rejects_slot_that_starts_above_the_socket() -> None:
+    package = copy.deepcopy(_package(UNO_PROJECT))
+    usb = package["enclosure"]["openings"][0]
+    usb.update(center_v_mm=18.0, height_mm=12.0)
+    review = mechanical.review_casing(UNO_PROJECT, package)
+    assert _check(review, "opening_usb")["severity"] == "error"
+
+
+def test_open_slots_are_cut_past_the_rim() -> None:
+    program = mechanical.build_enclosure(UNO_PROJECT)
+    cutters = [op for op in program["ops"] if op["id"].startswith("cutout_")]
+    assert len(cutters) == 2
+    for op in cutters:
+        assert op["params"]["translate"][1] + op["params"]["size"][1] / 2 > 24.5
 
 
 def test_review_interior_height_failure() -> None:
