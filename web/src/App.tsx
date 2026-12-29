@@ -8,6 +8,8 @@ import { HardwarePanel } from './components/HardwarePanel';
 import { Inspector } from './components/Inspector';
 import { LearnPanel } from './components/LearnPanel';
 import { Mark } from './components/Mark';
+import { MechanicalPanel } from './components/MechanicalPanel';
+import { MeterPanel } from './components/MeterPanel';
 import { MobileDockTabs, type MobileDockTab } from './components/MobileDockTabs';
 import { PartsTray } from './components/PartsTray';
 import { PhotoPanel } from './components/PhotoPanel';
@@ -338,6 +340,7 @@ export default function App() {
           <div className="dock-group" data-group="project">
             <ProjectList />
             <ExportsPanel />
+            <MechanicalPanel />
           </div>
           <div className="dock-group" data-group="guide">
             {mode === 'learn' && <LearnPanel />}
@@ -369,6 +372,7 @@ export default function App() {
           </div>
           <div className="dock-group" data-group="guide">
             <Diagnostics />
+            <MeterPanel />
             <HardwarePanel />
           </div>
           <div className="dock-group" data-group="agent">
