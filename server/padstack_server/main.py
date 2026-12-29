@@ -12,6 +12,7 @@ from . import __version__
 from .agent import AgentRuntime
 from .api_agent import router as agent_router
 from .api_fabrication import router as fabrication_router
+from .api_firmware import router as firmware_router
 from .api_projects import router as projects_router
 from .circuit import analyze_project
 from .config import Settings
@@ -78,6 +79,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return analyze_project(body.project)
 
     app.include_router(fabrication_router)
+    app.include_router(firmware_router)
     app.include_router(projects_router)
     app.include_router(agent_router)
 
