@@ -2,11 +2,11 @@
 
 Checked 2026-12-28; updated 2026-12-29. Padstack takes behaviour and architecture lessons from these projects. It does not copy code or assets from any project without a permissive licence.
 
-## The projects behind the original brief
+## Prior art
 
 | Project | Stars | Licence | What to learn | What not to do |
 |---|---|---|---|---|
-| `DhananiParita/Robotics-Lab` | 0 | none (all rights reserved) | The exact site in the reference screenshots: Next.js + React Three Fiber procedural boards, breadboard with a small nodal solver, Learn/Build/Wire flow, recorder. | Do not copy code, part models, layout or name. Facts only. |
+| `DhananiParita/Robotics-Lab` | 0 | none (all rights reserved) | The first inspiration for this project. Next.js and React Three Fiber, eight procedural boards, a breadboard with a small nodal solver, a soldering game and a recorder. It covers more boards and parts than Padstack. | Do not copy code, part models, layout or name. Compared 2026-12-29 at `4df303f`: no shared run of 30 code tokens; the four shared 20-token runs are one invisible click target written the usual React Three Fiber way. |
 | `Albatany/VoltCraft` | 14 | MIT | Closest full browser workbench: 3D table, 146 parts, guided projects, code runner, English and Indonesian. Its README cites Robotics Lab as inspiration. | Keep attribution if any code is reused. Prefer writing our own and use it as a behaviour reference. |
 | `davidmonterocrespo24/velxio` | 4.7k | AGPLv3 plus commercial licence | Architecture: browser AVR and RP2040 with `avr8js`/`rp2040js`, server QEMU for ESP32 and STM32, compile/flash, serial, instruments, MCP server. | Do not fork or copy code unless Padstack is AGPL. The self-hosted build drops STM32, Pi Linux and branded boards. |
 | `SimonThuillier/simple-circuit-engine` | 11 | MIT | Three.js circuit editor and simulation library with a simple discrete graph model for teaching. | Its model is not physical; good for lessons, not for analog accuracy. |

@@ -138,7 +138,7 @@ in a package is opened or read.
   "version": 1,
   "captured_at": "2026-12-29T12:00:00Z",
   "units": "mm",
-  "source": {"tool": "padstack", "version": "0.3.0", "program_revision": "optional"},
+  "source": {"tool": "padstack", "version": "0.2.0", "program_revision": "optional"},
   "board": {
     "width_mm": 68.58,
     "depth_mm": 53.34,

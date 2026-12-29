@@ -1,0 +1,20 @@
+name: Board or case does not fit
+description: A pin, hole or opening is in the wrong place on real hardware
+body:
+  - type: input
+    id: board
+    attributes:
+      label: Which board, exactly?
+      description: Maker, model and revision. Clones differ, so say if it is one.
+    validations: { required: true }
+  - type: input
+    id: bar
+    attributes:
+      label: How long is the 50 mm bar on your fit check print?
+      description: If it is not 50 mm, the printer scaled the page. Print again at 100%.
+    validations: { required: true }
+  - type: textarea
+    id: off
+    attributes:
+      label: What is off, and by how much? A photo with a ruler helps.
+    validations: { required: true }

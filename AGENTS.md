@@ -25,6 +25,7 @@ On the server copy `deploy/padstack.env.example` to `deploy/padstack.env` and in
 | `server/padstack_server/uno_r3.json` | the only source of Uno R3 positions, in mm; used by the bench, PCB and casing. Never copy its numbers into code |
 | `server/padstack_server/main.py` | FastAPI app, security headers, health, circuit check route, static PWA mount |
 | `server/padstack_server/config.py` | loopback defaults, paths and local service settings (`PADSTACK_*` env) |
+| `server/padstack_server/origin_guard.py` | refuses unknown host names and other websites |
 | `server/padstack_server/store.py` | project folders, atomic JSON saves, revisions, firmware files, assets, annotations, chat, optional casing record |
 | `server/padstack_server/archive.py` | validated project archive export and import |
 | `server/padstack_server/api_projects.py` | project, asset, annotation, chat and archive routes |

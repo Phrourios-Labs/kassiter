@@ -72,7 +72,12 @@ Padstack binds loopback and serves same-origin assets. Runtime calls go only to 
 | `PADSTACK_ARDUINO_CLI` | `arduino-cli` on `PATH` | Uno firmware compiler |
 | `PADSTACK_TSCI_BIN` | `tsci` on `PATH` | tscircuit PCB exporter |
 | `PADSTACK_REPLICATOR_HOME` | `~/projects/replicator` | optional Replicator validation |
+| `PADSTACK_ALLOWED_HOSTS` | empty | extra host names the server answers to, comma separated |
 | `PADSTACK_DATA` | `~/.local/share/padstack` | project folders |
+
+Padstack has no login. Keep it on loopback, or publish it on a private network and add that name to `PADSTACK_ALLOWED_HOSTS`. See [SECURITY.md](SECURITY.md).
+
+The bench, circuit check, meter, lessons and Blink simulation need none of these services.
 
 ## Checks
 
@@ -116,7 +121,7 @@ Licences and prior art are in [docs/REFERENCES.md](docs/REFERENCES.md).
 - [docs/PHASE1_SPEC.md](docs/PHASE1_SPEC.md): project, circuit, store and agent contract.
 - [docs/PCB.md](docs/PCB.md), [docs/CASING.md](docs/CASING.md), [docs/HARDWARE.md](docs/HARDWARE.md): board, casing and probe details.
 - [docs/REFERENCES.md](docs/REFERENCES.md), [docs/RESEARCH.md](docs/RESEARCH.md), [docs/BRAND.md](docs/BRAND.md).
-- [AGENTS.md](AGENTS.md): contributor rules.
+- [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md) and [AGENTS.md](AGENTS.md).
 
 ## Licence
 

@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from .geometry import UNO_R3, connector_overhang_mm
 
 CASING_FORMAT = "padstack-casing"
@@ -806,7 +807,7 @@ def build_casing_package(
     *,
     captured_at: str | None = None,
     source_tool: str = "padstack",
-    source_version: str = "0.3.0",
+    source_version: str = __version__,
     notes: str | None = None,
 ) -> dict[str, Any]:
     """Build a padstack-casing/v1 package matching build_enclosure(project, options)."""

@@ -21,6 +21,7 @@ from .api_projects import router as projects_router
 from .api_readiness import router as readiness_router
 from .circuit import analyze_project
 from .config import Settings
+from .origin_guard import OriginGuard
 from .store import ProjectStore
 
 CSP = (
@@ -58,6 +59,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.store = ProjectStore(settings.data_dir)
     app.state.agent_runtime = AgentRuntime(settings)
+
+    app.add_middleware(OriginGuard, allowed_hosts=settings.allowed_hosts)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next) -> Response:
