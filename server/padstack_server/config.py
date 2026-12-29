@@ -57,6 +57,7 @@ class Settings:
     whisper_model: Path = field(default_factory=_default_whisper_model)
     llm_timeout_s: int = 180
     max_upload_bytes: int = 15 * 1024 * 1024
+    allowed_hosts: tuple[str, ...] = ()
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -78,5 +79,10 @@ class Settings:
             llm_timeout_s=int(os.environ.get("PADSTACK_LLM_TIMEOUT_S", "180")),
             max_upload_bytes=int(
                 os.environ.get("PADSTACK_MAX_UPLOAD_BYTES", str(15 * 1024 * 1024))
+            ),
+            allowed_hosts=tuple(
+                name.strip()
+                for name in os.environ.get("PADSTACK_ALLOWED_HOSTS", "").split(",")
+                if name.strip()
             ),
         )
