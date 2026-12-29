@@ -44,6 +44,10 @@ These are lab services on the workstation, not third-party cloud endpoints:
 
 All of these stay loopback or tailnet. No app traffic goes to an outside host.
 
+Padstack server dependencies are permissive: FastAPI (MIT), Uvicorn (BSD-3-Clause), pydantic (MIT), httpx (BSD-3-Clause), python-multipart (Apache-2.0), pyserial (BSD-3-Clause), pytest (MIT, development only). Frontend dependencies remain MIT/Apache-2.0 as listed above.
+
+Deployment note (2026-12-28): on workstation the whisper model is `/home/user/kaiwa/models/ggml-small.bin`; `whisper-cli` runs with `-ng` on CPU. Kokoro TTS is configured at `https://gpu-host.example.ts.net:8880` but was unreachable while gpu-host was offline; the API reports 503 until the service is up.
+
 ## Hardware tools to grow into
 
 - `hardware-lab/software/lab-mcp`: read-only tools first; gated writes with audit; plain refusal for dangerous calls.

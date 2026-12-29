@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import APIRouter, File, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, ValidationError
+from starlette.concurrency import run_in_threadpool
 
 from .agent import AgentBadRequest, AgentRuntime, AgentUnavailable
 from .config import Settings
@@ -86,7 +87,8 @@ async def agent_chat(request: Request):
     if error is not None:
         return error
     try:
-        outcome = _runtime(request).chat(
+        outcome = await run_in_threadpool(
+            _runtime(request).chat,
             store,
             project_id=body.project_id,
             message=body.message,
@@ -125,7 +127,7 @@ async def voice_transcribe(request: Request, file: UploadFile = File(...)):
     if len(content) > MAX_AUDIO_BYTES:
         return _error(413, "audio_too_large", "Audio must be 25 MB or smaller.")
     try:
-        text = transcribe_wav(settings, content)
+        text = await run_in_threadpool(transcribe_wav, settings, content)
     except VoiceBadAudio as exc:
         return _error(400, "bad_audio", str(exc))
     except VoiceUnavailable as exc:
@@ -142,7 +144,9 @@ async def voice_speak(request: Request):
     if error is not None:
         return error
     try:
-        audio, content_type = synthesize_speech(settings, body.text, body.voice, body.speed)
+        audio, content_type = await run_in_threadpool(
+            synthesize_speech, settings, body.text, body.voice, body.speed
+        )
     except VoiceBadAudio as exc:
         return _error(400, "bad_request", str(exc))
     except VoiceUnavailable as exc:

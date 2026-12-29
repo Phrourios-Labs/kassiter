@@ -1,26 +1,232 @@
 import { useEffect, useState } from 'react';
-import { getHealth, type Health } from './api';
-import { CameraIcon, MicIcon } from './components/Icons';
+import { AgentPanel } from './components/AgentPanel';
+import { Diagnostics } from './components/Diagnostics';
+import { Inspector } from './components/Inspector';
+import { LearnPanel } from './components/LearnPanel';
 import { Mark } from './components/Mark';
+import { PartsTray } from './components/PartsTray';
+import { PhotoPanel } from './components/PhotoPanel';
+import { ProjectList } from './components/ProjectList';
 import { Bench } from './scene/Bench';
-import { BOARD_TEMPLATES, useProject } from './state/project';
+import { anchorLabel } from './scene/layout';
+import { useProject, type SaveState } from './state/project';
 
-export default function App() {
-  const mode = useProject((state) => state.mode);
-  const setMode = useProject((state) => state.setMode);
-  const boardTemplate = useProject((state) => state.boardTemplate);
-  const [health, setHealth] = useState<Health | null | undefined>(undefined);
+function saveLabel(state: SaveState): string {
+  switch (state) {
+    case 'saved':
+      return 'saved';
+    case 'dirty':
+      return 'unsaved';
+    case 'saving':
+      return 'saving';
+    case 'offline':
+      return 'offline';
+    case 'conflict':
+      return 'conflict';
+    case 'error':
+      return 'save error';
+    default:
+      return 'loading';
+  }
+}
+
+function ProjectNameField() {
+  const project = useProject((state) => state.project);
+  const saveState = useProject((state) => state.saveState);
+  const saveError = useProject((state) => state.saveError);
+  const renameProject = useProject((state) => state.renameProject);
+  const [name, setName] = useState(project?.name ?? '');
 
   useEffect(() => {
-    const controller = new AbortController();
-    getHealth(controller.signal).then(setHealth);
-    return () => controller.abort();
+    setName(project?.name ?? '');
+  }, [project?.id, project?.name]);
+
+  if (!project) {
+    return (
+      <div className="project-head">
+        <span className="project-name-placeholder">Loading project…</span>
+      </div>
+    );
+  }
+
+  const commit = () => {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setName(project.name);
+      return;
+    }
+    if (trimmed !== project.name) renameProject(trimmed);
+  };
+
+  return (
+    <div className="project-head">
+      <input
+        className="project-name"
+        aria-label="Project name"
+        value={name}
+        disabled={project.id === 'preview-blink'}
+        onChange={(event) => setName(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur();
+          if (event.key === 'Escape') {
+            setName(project.name);
+            event.currentTarget.blur();
+          }
+        }}
+      />
+      <span
+        className={`save-pill save-${saveState}`}
+        title={saveError ?? `Project ${saveLabel(saveState)}`}
+      >
+        {saveLabel(saveState)}
+      </span>
+    </div>
+  );
+}
+
+function NoticeBar() {
+  const notice = useProject((state) => state.notice);
+  const saveState = useProject((state) => state.saveState);
+  const clearNotice = useProject((state) => state.clearNotice);
+  const resolveConflict = useProject((state) => state.resolveConflict);
+  if (!notice) return null;
+  return (
+    <div className={`notice-bar notice-${notice.kind}`} role="status">
+      <span>{notice.text}</span>
+      {saveState === 'conflict' && (
+        <button type="button" className="btn notice-action" onClick={() => void resolveConflict()}>
+          Reload server copy
+        </button>
+      )}
+      <button type="button" className="notice-close" aria-label="Dismiss notice" onClick={clearNotice}>
+        ×
+      </button>
+    </div>
+  );
+}
+
+function StageOverlay() {
+  const project = useProject((state) => state.project);
+  const circuit = useProject((state) => state.circuit);
+  const tool = useProject((state) => state.tool);
+  const placeDraft = useProject((state) => state.placeDraft);
+  const wireStart = useProject((state) => state.wireStart);
+  const hoverAnchor = useProject((state) => state.hoverAnchor);
+  const setBenchPower = useProject((state) => state.setBenchPower);
+  const cancelTool = useProject((state) => state.cancelTool);
+
+  const power = project?.bench.power ?? false;
+
+  let hint = 'Select a part or wire';
+  if (tool === 'place' && placeDraft) {
+    const label =
+      placeDraft.kind === 'resistor'
+        ? `${placeDraft.value ?? 220} Ω resistor`
+        : placeDraft.kind === 'led'
+          ? `${placeDraft.color ?? 'red'} LED`
+          : 'pushbutton';
+    hint = `Click a breadboard hole to place the ${label}`;
+  } else if (tool === 'wire') {
+    hint = wireStart
+      ? `Wire from ${anchorLabel(wireStart)}: click a second point`
+      : 'Click any breadboard hole or board pin to start a wire';
+  } else if (tool === 'move') {
+    hint = 'Click a breadboard hole to move the selected part';
+  }
+
+  const onLed = circuit?.leds.find((led) => led.on);
+  const dcLabel =
+    circuit === null
+      ? 'DC check waiting'
+      : circuit.status === 'off'
+        ? 'DC: power off'
+        : onLed
+          ? `DC ${circuit.status} · ${onLed.name} ${onLed.current_ma.toFixed(1)} mA`
+          : `DC ${circuit.status}`;
+
+  return (
+    <>
+      <div className="stage-controls">
+        <button
+          type="button"
+          className={`power-btn${power ? ' is-on' : ''}`}
+          aria-pressed={power}
+          onClick={() => setBenchPower(!power)}
+          title="Toggle bench power for the DC circuit check"
+        >
+          <span className="power-dot" aria-hidden="true" />
+          {power ? 'Power on' : 'Power off'}
+        </button>
+        {tool !== 'select' && (
+          <button type="button" className="stage-cancel" onClick={cancelTool}>
+            Cancel (Esc)
+          </button>
+        )}
+      </div>
+      <div className="stage-meta">
+        <span className="meta-chip">{hint}</span>
+        {hoverAnchor && (
+          <span className="meta-hover mono">
+            {hoverAnchor.id.includes(':') ? 'pin' : 'hole'} {hoverAnchor.label}
+          </span>
+        )}
+        <span className={`meta-dc meta-dc-${circuit?.status ?? 'off'}`}>{dcLabel}</span>
+      </div>
+    </>
+  );
+}
+
+export default function App() {
+  const bootstrap = useProject((state) => state.bootstrap);
+  const project = useProject((state) => state.project);
+  const loading = useProject((state) => state.loading);
+  const serverOnline = useProject((state) => state.serverOnline);
+  const serverVersion = useProject((state) => state.serverVersion);
+  const setMode = useProject((state) => state.setMode);
+  const mode = project?.mode ?? 'learn';
+
+  useEffect(() => {
+    void bootstrap();
+  }, [bootstrap]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = Boolean(
+        target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable),
+      );
+      if (typing) return;
+      const state = useProject.getState();
+      if (event.key === 'Escape') {
+        if (state.tool !== 'select') state.cancelTool();
+        else state.clearSelection();
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) state.redo();
+        else state.undo();
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'y') {
+        event.preventDefault();
+        state.redo();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const activeBoard =
-    BOARD_TEMPLATES.find((board) => board.id === boardTemplate) ?? BOARD_TEMPLATES[0];
-  const serverLabel =
-    health === undefined ? 'checking' : health ? `server ok · v${health.version}` : 'preview only';
+  const serverLabel = serverOnline
+    ? serverVersion
+      ? `server ok · v${serverVersion}`
+      : 'server ok'
+    : 'server offline';
 
   return (
     <div className="app" data-mode={mode}>
@@ -31,6 +237,8 @@ export default function App() {
           <span className="brand-tag">engineering lab</span>
         </div>
 
+        <ProjectNameField />
+
         <div className="mode-switch" role="group" aria-label="Workspace mode">
           {(['learn', 'lab'] as const).map((item) => (
             <button
@@ -38,6 +246,7 @@ export default function App() {
               type="button"
               className={mode === item ? 'mode active' : 'mode'}
               aria-pressed={mode === item}
+              disabled={!project}
               onClick={() => setMode(item)}
             >
               {item === 'learn' ? 'Learn' : 'Lab'}
@@ -46,7 +255,7 @@ export default function App() {
         </div>
 
         <div
-          className={health ? 'server-pill is-live' : 'server-pill'}
+          className={serverOnline ? 'server-pill is-live' : 'server-pill'}
           title="Local server status"
           aria-live="polite"
         >
@@ -55,91 +264,48 @@ export default function App() {
         </div>
       </header>
 
-      <aside className="dock dock-left" aria-label="Bench">
-        <section>
-          <p className="eyebrow">Phase 0 preview</p>
-          <h2>Bench</h2>
-          <p className="lede">
-            {mode === 'learn'
-              ? 'Guided projects, hints first, checks before power.'
-              : 'Free build, instruments, firmware and diagnostics.'}
-          </p>
-        </section>
-
-        <section>
-          <h3>Board templates</h3>
-          <ul className="board-list">
-            {BOARD_TEMPLATES.map((board) => (
-              <li
-                key={board.id}
-                className={board.id === boardTemplate ? 'board active' : 'board'}
-              >
-                <span>{board.name}</span>
-                <span className="note">{board.id === boardTemplate ? 'in view' : board.note}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="small-note">Only the Uno scene is built in this preview.</p>
-        </section>
-
-        <section>
-          <h3>Parts and wiring</h3>
-          <p className="muted">
-            Parts tray, breadboard snapping and wire drawing arrive in Phase 1.
-          </p>
-        </section>
+      <aside className="dock dock-left" aria-label="Projects, guide and parts">
+        <ProjectList />
+        {mode === 'learn' && <LearnPanel />}
+        {mode === 'lab' && (
+          <section className="dock-section">
+            <p className="eyebrow">Lab mode</p>
+            <h2>Free bench</h2>
+            <p className="lede">
+              Build freely, inspect the circuit, and approve agent patches before they change the
+              project.
+            </p>
+          </section>
+        )}
+        <PartsTray />
       </aside>
 
       <main className="stage">
         <div className="canvas-wrap">
-          <Bench />
+          {project ? (
+            <Bench />
+          ) : (
+            <div className="stage-empty">{loading ? 'Loading the bench…' : 'No project open.'}</div>
+          )}
         </div>
-        <div className="stage-meta">
-          <span className="meta-chip">Preview scene</span>
-          <span className="meta-hint">drag to orbit · scroll to zoom</span>
-        </div>
+        <NoticeBar />
+        {project && <StageOverlay />}
       </main>
 
-      <aside className="dock dock-right" aria-label="Agent">
-        <section>
-          <p className="eyebrow">Local agent</p>
-          <h2>Not wired yet</h2>
-          <p className="lede">
-            The agent will read this project, look through the bench camera, mark pins on screen and
-            answer by voice.
-          </p>
-        </section>
-
-        <div className="agent-actions">
-          <button type="button" className="agent-btn" disabled title="Camera capture arrives in Phase 1">
-            <CameraIcon />
-            <span>See bench</span>
-            <span className="soon">Phase 1</span>
-          </button>
-          <button type="button" className="agent-btn" disabled title="Voice arrives in Phase 1">
-            <MicIcon />
-            <span>Talk</span>
-            <span className="soon">Phase 1</span>
-          </button>
-        </div>
-
-        <section className="agent-plan">
-          <h3>Planned loop</h3>
-          <ol>
-            <li>See the board or photo</li>
-            <li>Read the project and netlist</li>
-            <li>Mark pins, probes or edits</li>
-            <li>Check, then act behind approval</li>
-          </ol>
-        </section>
-
-        <p className="local-note">Local only. No cloud model, no telemetry.</p>
+      <aside className="dock dock-right" aria-label="Inspector and local agent">
+        <Inspector />
+        <Diagnostics />
+        <AgentPanel />
+        <PhotoPanel />
       </aside>
 
       <footer className="statusbar">
-        <span>Phase 0 scaffold</span>
+        <span>Phase 1 · bench and agent</span>
         <span className="status-mid">
-          {mode === 'learn' ? 'Learn mode' : 'Lab mode'} · {activeBoard.name}
+          {mode === 'learn' ? 'Learn mode' : 'Lab mode'}
+          {project
+            ? ` · ${project.name} · ${project.parts.length} part${project.parts.length === 1 ? '' : 's'}, ${project.wires.length} wire${project.wires.length === 1 ? '' : 's'}`
+            : ''}
         </span>
         <span className="mono">127.0.0.1:8768</span>
       </footer>

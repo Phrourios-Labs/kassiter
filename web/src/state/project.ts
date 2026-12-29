@@ -407,12 +407,28 @@ export const useProject = create<ProjectState>((set, get) => {
     return ok;
   }
 
+  async function waitForSaved(): Promise<boolean> {
+    const initial = get();
+    if (!initial.project || initial.project.id === 'preview-blink' || !initial.serverOnline) return false;
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const current = get();
+      if (current.saveState === 'saved' && !saveInFlight) return true;
+      if (current.saveState === 'conflict' || current.saveState === 'error') return false;
+      if (current.saveState === 'offline' && !saveInFlight) return false;
+      if (!saveInFlight) {
+        const ok = await saveInternal();
+        if (ok) return true;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 75));
+    }
+    return get().saveState === 'saved' && !saveInFlight;
+  }
+
   async function flushBeforeSwitch() {
     const state = get();
-    if (!state.project || state.project.id === 'preview-blink') return;
-    if (state.saveState === 'dirty' || state.saveState === 'saving' || state.saveState === 'offline') {
-      await saveInternal();
-    }
+    if (!state.project || state.project.id === 'preview-blink' || !state.serverOnline) return;
+    if (state.saveState === 'saved' && !saveInFlight) return;
+    await waitForSaved();
   }
 
   function adoptProject(doc: ProjectDoc, messages: ChatMessage[]) {
@@ -959,6 +975,17 @@ export const useProject = create<ProjectState>((set, get) => {
         });
       }
       set({ agentPending: true, agentError: null, notice: null });
+      const saved = await waitForSaved();
+      if (!saved) {
+        set({
+          agentPending: false,
+          agentError:
+            get().saveState === 'conflict'
+              ? 'Resolve the project conflict before asking the agent.'
+              : 'Could not save the project before asking the agent.',
+        });
+        return null;
+      }
       try {
         const response = await agentChat({
           project_id: project.id,
@@ -1043,8 +1070,10 @@ export const useProject = create<ProjectState>((set, get) => {
         return null;
       }
       set({ notice: null });
-      if (get().saveState === 'dirty' || get().saveState === 'offline') {
-        await saveInternal();
+      const saved = await waitForSaved();
+      if (!saved) {
+        set({ notice: { kind: 'error', text: 'Could not save the project before uploading the photo.' } });
+        return null;
       }
       try {
         const current = get().project;

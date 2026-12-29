@@ -1,0 +1,17 @@
+[Unit]
+Description=Padstack local engineering lab
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/user/projects/padstack
+EnvironmentFile=/home/user/projects/padstack/deploy/padstack.env
+Environment=PYTHONPATH=/home/user/projects/padstack/server
+ExecStart=/home/user/projects/padstack/.venv/bin/python -m padstack_server
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

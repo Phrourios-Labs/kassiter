@@ -10,21 +10,34 @@ Each phase ends with a check that proves it. A phase stays open until the check 
 - PWA manifest, icons, service worker, local-only check script.
 - Proof: `./scripts/check.sh` passes; the built page loads from the server in a browser.
 
-## Phase 1: the bench and the agent
+## Phase 1: the bench and the agent (built 2026-12-28; field check pending)
 
 Goal: the loop that makes Padstack different works on one project.
 
-- Project store: create, open, save, list; one `project.json` per project; attachments folder; undo for edits.
-- 3D bench: parts tray, place and move parts, breadboard hole snapping, wire drawing, selection and inspector.
-- Small DC check: supply, resistor, LED, button; warns on short and unsafe LED current before power.
-- Learn shell: first guided project (blink an LED on Uno) with step checks and hints. Lab shell reveals free build and notes.
-- Local agent: server tool loop with project read, view highlight, camera frame request and annotation patch. Chat panel with transcript.
-- Camera and voice: webcam and phone capture, push-to-talk STT via `whisper-cli`, sentence TTS via Kokoro, explicit Live indicator.
-- Photo upload from the phone into the project as an attachment with annotation layers.
-- PWA served by FastAPI and published through `tailscale serve`.
-- Egress check: `scripts/check_local_only.py` already runs in `./scripts/check.sh`; widen it as the server grows.
+Delivered:
 
-Exit check: from a phone on the tailnet, open Padstack over HTTPS, start the blink project, place an LED and resistor, ask the agent by voice where to put the resistor, and get a pin highlight on screen; save and reopen the project on the desktop.
+- Project store: create (Blink lesson or blank bench), open, rename, save, list; one `project.json` per project plus `assets/` and `chat.json`; atomic writes, revision conflict checks and browser undo/redo.
+- 3D bench: parts tray (220 ohm and 1 k ohm resistors, red and green LEDs, pushbutton), place and move parts on breadboard holes, wires to holes, rails and board pins, selection and inspector, procedural Uno R3 pin labels and silkscreen.
+- DC check: 5 V and 3V3 rails, D13 output, resistors, LEDs and buttons; nets, current readings, short and overcurrent warnings before and while powered.
+- Learn shell: Blink on Uno with six checked steps and hints. Lab shell: free bench, inspector, diagnostics.
+- Local agent: server tool loop (`read_project`, `check_circuit`, `highlight`, `focus`, `request_camera_frame`, `annotate_photo`, `propose_patch`), transcript in `chat.json`, Apply/Dismiss for proposed ops, camera frame request and resume.
+- Camera and voice: webcam preview with explicit LIVE indicator and one-frame capture; push-to-talk recording converted to 16 kHz mono WAV and sent to `whisper-cli`; Kokoro TTS endpoint with clear 503 when the service is down.
+- Photos: phone/file photo upload stored as original assets, normalized annotation overlays from the agent, per-mark removal, photo analysis through the agent.
+- PWA served by FastAPI on loopback 8768; systemd user unit on workstation; `tailscale serve` HTTPS on port 8768 exposing it to the tailnet only.
+- Egress check: `scripts/check_local_only.py` runs in `./scripts/check.sh` and reports only inert URL literals.
+
+Proof so far (2026-12-28):
+
+- `./scripts/check.sh` exits 0: 71 server tests, TypeScript check, Vite production build, local-only check.
+- Live HTTP smoke on a test server and on the workstation deployment: create project, circuit check, save/conflict, photo upload/fetch, annotation save, agent tool call against a scripted local OpenAI-compatible stub (highlight action returned and chat saved), agent unavailable returns 503, live whisper-cli transcription of an espeak sample returned the expected sentence on workstation.
+- Tailnet HTTPS check from devbox: `/`, `/api/health`, manifest, service worker and icons return 200 with CSP and Permissions-Policy.
+
+Still open for the exit check:
+
+- Browser visual and touch check (Browser switch was off during the build session): place parts and wires by hand, confirm labels, highlights and mobile layout.
+- Live model call through llama-swap (`agent`/`vision` aliases) was not run because no chat model was loaded and the GPU was left idle. Test with a small prompt once allowed.
+- Kokoro TTS could not be verified live: gpu-host was offline and `PADSTACK_TTS_URL` timed out; the API returns the documented 503 until Kokoro is running.
+- Real microphone capture in a browser and phone camera permissions over HTTPS are unverified on hardware.
 
 ## Phase 2: firmware, emulation and real boards
 
@@ -65,4 +78,4 @@ Exit check: one project produces a fab-ready Gerber set and BOM, a printable enc
 
 ## Immediate next step
 
-Start Phase 1 with the project store, the wireable 3D bench, and the agent tool loop in that order. Keep the scaffold's panels honest until each piece lands.
+Verify Phase 1 in a real browser on desktop and phone (Browser switch on), run one live `agent` and `vision` turn with llama-swap, and start Kokoro (gpu-host) to check spoken replies. Then start Phase 2 with the firmware editor and `avr8js` blink simulation for the same Uno project.

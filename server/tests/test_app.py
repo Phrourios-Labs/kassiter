@@ -69,3 +69,20 @@ def test_default_host_is_loopback(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = Settings.from_env()
     assert settings.host == "127.0.0.1"
     assert settings.port == 8768
+
+
+def test_projects_and_circuit_check_are_wired_into_the_app(tmp_path: Path) -> None:
+    client = TestClient(create_app(_settings(tmp_path)))
+    created = client.post("/api/projects", json={"template": "blink-uno"})
+    assert created.status_code == 201
+    project = created.json()
+    assert project["lesson"] == "blink-uno"
+
+    checked = client.post("/api/circuit/check", json={"project": project})
+    assert checked.status_code == 200
+    body = checked.json()
+    assert body["status"] == "off"
+    assert body["powered"] is False
+    assert body["lesson"]["id"] == "blink-uno"
+    assert len(body["lesson"]["steps"]) == 6
+    assert client.get(f"/api/projects/{project['id']}").status_code == 200

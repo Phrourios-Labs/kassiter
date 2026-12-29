@@ -12,3 +12,4 @@ dist/
 data/
 captures/
 .env
+deploy/padstack.env

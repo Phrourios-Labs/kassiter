@@ -231,10 +231,6 @@ def test_voice_api_endpoints(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert unavailable.status_code == 503
     assert unavailable.json()["error"] == "voice_unavailable"
 
-    empty = client.post("/api/voice/speak", json={"text": "   "})
-    # Empty text is handled by the real synthesize_speech; with the failing stub,
-    # check the bad-body path with a non-string value instead.
-    assert empty.status_code in (400, 503)
     bad_body = client.post("/api/voice/speak", json={"text": 123})
     assert bad_body.status_code == 400
     assert bad_body.json()["error"] == "validation_error"

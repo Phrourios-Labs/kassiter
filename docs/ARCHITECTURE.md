@@ -1,6 +1,6 @@
 # Padstack architecture
 
-Status: Phase 0 scaffold, 2026-12-28. This document is the source of truth for boundaries. Features arrive in the order set by `docs/PLAN.md`.
+Status: Phase 1 bench and agent, 2026-12-28. This document is the source of truth for boundaries. Features arrive in the order set by `docs/PLAN.md`. The exact Phase 1 data, store, solver and agent contract is in `docs/PHASE1_SPEC.md`.
 
 ## What Padstack is
 
@@ -27,21 +27,21 @@ desktop browser / phone PWA            (tailnet only, HTTPS from tailscale serve
         |
         |  /api + /ws  (same origin)
         v
-FastAPI on 127.0.0.1:8768              (workstation)
-  |-- project store: local project folders, JSON + assets, git-friendly
-  |-- agent runtime: tool loop, policy, approvals, audit log
-  |-- /api/health, static PWA from web/dist
+FastAPI on 127.0.0.1:8768              (workstation, user unit padstack.service)
+  |-- project store: projects/<id>/{project.json, assets/, chat.json}, atomic writes
+  |-- circuit solver: nets, DC analysis, warnings, blink lesson progress
+  |-- agent runtime: bounded tool loop, frame-request sessions, visible chat log
+  |-- /api/health, /api/circuit/check, static PWA from web/dist
   |
-  |-- llama-swap http://127.0.0.1:9090/v1   fast, agent, coder, vision roles
-  |-- Berth gateway                          Halocline 27B dense for images
-  |-- Kokoro TTS http://127.0.0.1:8880       sentence audio, CPU
-  |-- whisper.cpp (whisper-cli)              16 kHz mono speech to text
+  |-- llama-swap http://127.0.0.1:9090/v1   agent role (and vision role) via env config
+  |-- Kokoro TTS https://gpu-host.example.ts.net:8880   sentence audio, CPU, via env
+  |-- whisper-cli /usr/bin/whisper-cli      CPU only (-ng), 16 kHz mono WAV input
   |
-  |-- pyserial / esptool / avrdude / OpenOCD / picotool / arduino-cli / PlatformIO
-  |-- QEMU (server-side ESP32 first; separate process)
-  |-- lab-mcp tools: serial scan and read, captures, scope snapshot, datasheet lookup
-  |-- KiCad CLI: ERC, DRC, Gerber, Excellon, BOM, CPL   (separate process)
-  `-- Replicator MCP: enclosure solids, print checks, STL/3MF, Cycles stills
+  |-- pyserial / esptool / avrdude / OpenOCD / picotool / arduino-cli / PlatformIO   (not built)
+  |-- QEMU (server-side ESP32 first; separate process)                                (not built)
+  |-- lab-mcp tools: serial scan and read, captures, scope snapshot, datasheet lookup (not built)
+  |-- KiCad CLI: ERC, DRC, Gerber, Excellon, BOM, CPL   (separate process)            (not built)
+  `-- Replicator MCP: enclosure solids, print checks, STL/3MF, Cycles stills          (not built)
 ```
 
 The browser never talks to a model, compiler, USB device or tool directly. The server owns those connections, so the phone and desktop get the same behaviour and one audit trail.
@@ -50,92 +50,94 @@ The browser never talks to a model, compiler, USB device or tool directly. The s
 
 - React 19, Vite, TypeScript, Three.js with React Three Fiber and drei, Zustand.
 - Installable PWA: manifest, icons, service worker for the app shell. API routes stay network-only.
-- One Canvas holds the 3D bench. Docks hold parts, inspector, instruments and agent. A command palette comes later.
+- One Canvas holds the 3D bench: procedural Uno R3 with silkscreen pin labels, breadboard with 600 terminal holes and four 50-hole rails, parts tray with resistors, LEDs and a pushbutton, wire drawing to holes and board pins, part move/select/inspect, LED lighting from the solver, agent highlight/focus labels and camera target panning.
+- Docks hold projects, guided lesson, parts, inspector and diagnostics on the left and right; the agent, camera/voice controls and photos sit in the right dock. Under 980 px the page stacks into one scrollable mobile companion with the bench first.
 - Every model and texture is procedural. No remote HDRs (avoid drei `Environment` presets), fonts, icons or images.
-- Phone layout is a companion: the 3D scene plus camera, photo capture and voice. Heavy panels collapse.
 - Colour, spacing and state live in CSS custom properties. No hard-coded colours in components.
+- Zustand holds one project document plus view state: active tool, selection, hover, highlight/focus, agent transcript, undo/redo stacks and autosave state. Edits are debounced saves with `expected_revision` conflict detection.
 
 ## Server
 
-- Python 3.11+, FastAPI, Uvicorn, pydantic, pyserial.
-- Binds `127.0.0.1` by default. `tailscale serve` provides HTTPS and the tailnet-only URL.
+- Python 3.11+, FastAPI, Uvicorn, pydantic, httpx, python-multipart, pyserial.
+- Binds `127.0.0.1` by default (port 8768; 8765 is taken by Repograph on devbox). `tailscale serve` provides HTTPS and the tailnet-only URL. On workstation a user systemd unit reads `deploy/padstack.env`.
 - Serves `web/dist` at `/` when present and `/api/*` for data.
+- Modules: `store.py` (project folders, revisions, assets, annotations, chat), `api_projects.py`, `boards.py` (Uno pin map), `circuit.py` (nets, nodal DC solver, warnings, blink lesson), `agent.py` (tool loop, frame sessions), `voice.py` (whisper-cli and Kokoro client), `api_agent.py` (chat and voice routes), `main.py` (app, headers, health, `/api/circuit/check`).
 - Security headers on every response: CSP with `default-src 'self'`, no framing, camera and microphone limited to self, no referrer.
-- Project folders default to the OS data dir via `PADSTACK_DATA`; the store never writes outside a project folder except the app index.
+- Project folders default to `~/.local/share/padstack` via `PADSTACK_DATA`; the store never writes outside a project folder. Chat transcripts live in `chat.json` beside `project.json`.
 
 ## One project document
 
 A project is a folder. `project.json` is the source of truth; assets live beside it and are referenced, never overwritten.
 
-Draft shape (fields grow with phases, the document id stays stable):
+Actual shape (see `docs/PHASE1_SPEC.md` for the full contract):
 
 ```json
 {
   "version": 1,
-  "id": "blink-uno",
+  "id": "blink-on-uno-a1b2",
   "name": "Blink on Uno",
   "mode": "learn",
-  "boards": [{"id": "uno-1", "template": "arduino-uno-r3", "position": [0, 0, 0], "rotation": [0, 0, 0]}],
-  "parts": [{"id": "led-1", "type": "led", "pins": {"anode": "f12", "cathode": "g12"}}],
-  "wires": [{"id": "w-1", "from": "uno-1:D13", "to": "f12", "color": "amber"}],
-  "firmware": {"dir": "firmware/", "entry": "main.ino", "language": "arduino"},
-  "simulation": {"engine": "avr8js", "last_run": null},
-  "attachments": [{"id": "photo-1", "file": "assets/photo-1.jpg", "kind": "board-photo", "taken": "..."}],
-  "notes": [],
-  "revisions": []
+  "lesson": "blink-uno",
+  "created_at": "2026-12-28T22:00:00Z",
+  "updated_at": "2026-12-28T22:00:00Z",
+  "revision": 1,
+  "boards": [{"id": "uno-1", "template": "arduino-uno-r3", "position": [-8.4, 0, -4.6], "rotation": [0, 0.28, 0]}],
+  "parts": [{"id": "r1", "kind": "resistor", "name": "R1", "value": 220, "pins": {"a": "e14", "b": "e18"}}],
+  "wires": [{"id": "w1", "from": "uno-1:D13", "to": "e14", "color": "amber"}],
+  "bench": {"power": false, "outputs": {"D13": "high"}},
+  "attachments": [{"id": "att-a1b2c3d4", "file": "assets/att-a1b2c3d4.png", "kind": "board-photo", "mime": "image/png", "bytes": 1234, "sha256": "...", "created_at": "...", "annotations": []}],
+  "notes": []
 }
 ```
 
 Rules:
 
-- Views and modes read the same object. An edit is one validated change with undo.
-- Attachments keep the original file. Annotations, boxes and labels are layers in the document.
-- Findings and agent claims carry `observed`, `inferred` or `unknown`.
-- A project exports cleanly without the app: JSON plus assets, with firmware files in plain text.
+- Views and modes read the same object. An edit is one validated change with undo in the browser, then a debounced save with `expected_revision`; a mismatch returns 409 with the server document.
+- The web UI keeps undo snapshots in memory. The server keeps revision fields but no per-edit diff log yet.
+- Attachments keep the original file. Annotations, boxes, pins, arrows and labels are normalized 0..1 layers in the document. Agent marks carry `source: "agent"` and an `observed`, `inferred` or `unknown` label.
+- Chat transcript is visible messages only (`chat.json`): user and assistant text, capped at 200 messages and 8,000 characters each. Internal tool calls are not persisted.
+- Agent patch proposals are on-screen only until the user clicks Apply; Apply runs the validated ops in the browser with undo and autosave.
+- A project exports cleanly without the app: JSON plus assets. Firmware files arrive in Phase 2.
 
 ## Agent runtime
 
-The agent runs in the server. It is a bounded tool loop against a local OpenAI-compatible endpoint, with the project document and selected frames as context.
+The agent runs in the server (`agent.py`). It is a bounded (6-step) tool loop against a local OpenAI-compatible endpoint, with the project summary, recent visible transcript and an optional camera or photo frame.
 
-- Model roles: `fast` for short hints and classification, `agent` or `coder` for tool loops, `vision` (or Berth Halocline dense) for camera and photo frames.
+- Model roles: `agent` for tool loops and `vision` for turns with an image; set by `PADSTACK_AGENT_MODEL` and `PADSTACK_VISION_MODEL`. On the lab llama-swap config both aliases resolve to the Halocline A3B console. The server never loads a model itself.
 - One active model per session; avoid cold-load churn because a load costs 10 to 150 s.
-- Tools are declared with a tier: `read` (always allowed), `propose` (returns a patch the UI can apply), `gated` (needs a human approval and writes an audit entry).
-- Proposed edits arrive as structured patches against the project, validated before they land, like Replicator's BuildProgram patches.
-- The agent can request a camera frame, highlight pins or parts in the 3D view and draw an overlay on a photo. It cannot call arbitrary shell commands.
+- Tools are declared server-side and validated before they become UI actions:
 
-Draft tool groups (names settle when implemented):
-
-| Group | Examples | Tier |
+| Tool | Tier | Effect |
 |---|---|---|
-| Project | read document, read selection, inspect netlist, read notes | read |
-| View | highlight part or net, focus camera, draw annotation | propose |
-| Sim | run firmware, step simulation, read serial output | read or propose |
-| Vision | capture frame, crop and zoom, save annotation layer | read |
-| Fabrication | validate netlist, export Gerber set and BOM | gated |
-| Hardware | serial scan and read, scope snapshot, capture analyze | read (from lab-mcp) |
-| Hardware | flash firmware, erase, supply set, motor or RF | gated |
+| `read_project` | read | Returns project document and latest circuit check |
+| `check_circuit` | read | Returns warnings, currents, supply, nets and lesson progress |
+| `highlight` | propose view | Marks an anchor, part, wire or net in the 3D view |
+| `focus` | propose view | Highlights a target and pans the camera target toward it |
+| `request_camera_frame` | read request | Stops the loop and asks the browser for one frame; a follow-up request with `resume_frame` continues the turn |
+| `annotate_photo` | propose view | Adds normalized marks to an attachment; the UI stores them with undo |
+| `propose_patch` | propose edit | Returns structured ops (`add_part`, `move_part`, `remove_part`, `add_wire`, `remove_wire`, `set_power`, `set_output`, `swap_led_pins`); the UI applies them only after Apply |
 
-The hardware layer reuses `hardware-lab/software/lab-mcp` policy: read-only first, gated writes with the exact command shown, refusals tested.
+- The agent cannot call arbitrary shell commands, edit files, flash hardware or change the project directly. Gated hardware tools from `hardware-lab/software/lab-mcp` arrive with USB support, using the same policy: read-only first, gated writes with the exact command shown, refusals tested, audit entries.
+- Pending camera-frame conversations live in server memory for the session id (capped at 16), so a restart drops an unfinished frame request; the visible transcript is saved per project.
+- When the local model endpoint is down or returns an error, the API returns 503 with a plain message and no fabricated reply.
 
 ## Vision and voice
 
-- **Sources**: desktop webcam, phone rear camera through the PWA, microscope camera through v4l2 or OBS. All captured in the browser with `getUserMedia` over HTTPS.
-- **Frames**: a frame is sent only when the user or agent asks, or at a low rate while Live is on. A visible indicator stays on while capture is active. Frames are kept in memory unless saved to the project.
-- **Vision model**: images go to the local `vision` role or Berth Halocline dense. No image leaves the tailnet.
-- **Voice input**: push-to-talk first. Audio is recorded in the browser, posted to the server as 16 kHz mono WAV and transcribed with `whisper-cli`. Full-duplex comes later.
-- **Voice output**: Kokoro on CPU, streamed by sentence. Keep answers short and lead with the action.
-- **Latency**: turn-based conversation is the target for Phase 1. Continuous listening, wake word and barge-in are later work.
-- **Annotations**: the model returns structured marks (pin, box, arrow, text) that the UI draws over the 3D view or the photo. The model never draws pixels.
+- **Sources**: desktop webcam, phone rear camera through the PWA, microscope camera through v4l2 or OBS. All captured in the browser with `getUserMedia` over HTTPS. The camera preview has an explicit LIVE indicator.
+- **Frames**: a frame is sent when the user asks (See bench or a message while the camera is active) or when the agent requests one and the client resumes with it. Frames are kept in memory and resized to 1024 px max JPEG; they are not stored in the project unless uploaded as a photo.
+- **Vision model**: image turns call the configured `vision` role, local only. On the lab llama-swap config it resolves to the same Halocline A3B console as `agent`. No image leaves the tailnet.
+- **Voice input**: push-to-talk. The browser records, decodes, resamples and encodes 16 kHz mono 16-bit WAV (`web/src/media.ts`), then posts it to `/api/voice/transcribe`. The server runs `whisper-cli -nt -np -l en -ng -m <model>` on CPU with a 120 s timeout. Errors are 400 (bad audio), 503 (binary or model missing) and 502 (whisper failure).
+- **Voice output**: `/api/voice/speak` posts to the configured Kokoro OpenAI-compatible `/v1/audio/speech` endpoint (MP3 by default) and returns audio bytes; an unreachable service returns 503 with a plain reason. The browser plays the blob when `Speak replies` is on and strips markdown before speaking.
+- **Latency**: turn-based conversation is the Phase 1 target. Continuous listening, wake word and barge-in are later work.
+- **Annotations**: the model returns structured marks (box, pin, arrow, text) with normalized coordinates; the UI draws them over the photo and stores them in the project. The model never draws pixels. Users can remove marks or upload photos from a phone camera input.
 
 ## Emulation and circuit checks
 
-- **AVR** (Uno, Nano, Mega): `avr8js` in a Web Worker. MIT.
-- **RP2040 and RP2350** (Pico): `rp2040js` in a Web Worker. MIT.
-- **ESP32 family**: Espressif QEMU on the server, bridged over WebSocket for GPIO, serial and console. Separate process, GPL family.
-- **Raspberry Pi Linux**: deferred. Multi-GB boot images and heavy emulation do not earn a place in the first versions.
-- **Compile**: `arduino-cli` or PlatformIO on the server, offline toolchains where possible.
-- **Circuits**: a small DC solver for breadboard checks first (resistors, LEDs, buttons, simple transistors). SPICE-level analog later through `eecircuit-engine` (MIT, ngspice compiled to WASM) if it holds up.
-- **Board templates** are data: pin map, power pins, footprint, family and documentation source. Every pin comes from a local datasheet or vendor page, never from memory. First templates: Arduino Uno R3, Raspberry Pi Pico, ESP32 DevKit, Raspberry Pi 4 and 5 (design target, no Linux emulation).
+- **Circuits (Phase 1, built)**: a pure-Python DC solver in `circuit.py`. Union-find nets over terminal strips, four rails, Uno pins and wires; nodal analysis with Gaussian elimination for resistors, LEDs (color Vf plus series resistance) and buttons; 5 V source (0.1 ohm) and 3V3 source (0.2 ohm), D2-D13 outputs with 25 ohm series resistance, high-Z when absent. Reports short between 5V and GND even unpowered, overcurrent (over 500 mA supply or 30 mA LED), dim LED (under 1 mA), LED/resistor/button currents, supply currents, nets and the six-step Blink on Uno lesson check.
+- **Emulation (Phase 2, not built)**: AVR (Uno, Nano, Mega) with `avr8js` in a Web Worker; RP2040 and RP2350 (Pico) with `rp2040js`; ESP32 family with Espressif QEMU on the server bridged over WebSocket. Raspberry Pi Linux is deferred.
+- **Compile (Phase 2, not built)**: `arduino-cli` or PlatformIO on the server, offline toolchains where possible.
+- **Board templates**: `arduino-uno-r3` pin data and 3D geometry exist. Pico, ESP32 DevKit, Nano, Mega, C3/S3 and Pi 4/5 pin maps come in Phase 2 from local datasheets; none are claimed now.
+- **SPICE-level analog** through `eecircuit-engine` (MIT) is a later option if the DC solver is not enough.
 
 ## Hardware bridge
 
@@ -156,9 +158,10 @@ The hardware layer reuses `hardware-lab/software/lab-mcp` policy: read-only firs
 1. No external runtime origins. The page loads only same-origin assets.
 2. CSP `default-src 'self'`; `connect-src 'self'`; images limited to self, data and blob.
 3. The service worker ignores cross-origin requests and never caches `/api`.
-4. Server config lists the only outbound endpoints: llama-swap, Berth, Kokoro and whisper are local; QEMU, KiCad and Replicator are local processes.
+4. Server config lists the only outbound endpoints: llama-swap, Kokoro and whisper are local or tailnet; QEMU, KiCad and Replicator are local processes when built. Settings come from `PADSTACK_*` env; the browser never receives service URLs.
 5. `scripts/check_local_only.py` scans the built web bundle for URL literals and fails on anything outside a documented inert allowlist. Keep the allowlist empty of runtime origins.
 6. No analytics, update pings, error reporting SDKs or remote fonts.
+7. The service worker ignores cross-origin requests and never caches `/api`.
 
 ## Decisions
 
@@ -172,10 +175,17 @@ The hardware layer reuses `hardware-lab/software/lab-mcp` policy: read-only firs
 | 2026-12-28 | One project document, two modes | Avoids two applications drifting apart. |
 | 2026-12-28 | Replicator over MCP for fabrication | Keeps exact solids, print checks and renders in the tool that already proves them. |
 | 2026-12-28 | No Raspberry Pi Linux emulation early | Boot images and emulator binaries add weight without serving the first bench loop. |
+| 2026-12-28 | Phase 1 port 8768 | 8765 is already used by Repograph on devbox. |
+| 2026-12-28 | Project JSON folder plus assets and chat.json | Human-readable, easy to back up, one folder per project; atomic replace avoids torn writes. |
+| 2026-12-28 | Agent proposes edits as ops; browser applies with undo | The model cannot mutate the document or call shell; each change stays reversible and visible. |
+| 2026-12-28 | Camera frame request stored in server memory per session | Avoids holding a model connection open across the user's camera permission gesture; unfinished requests drop on restart. |
+| 2026-12-28 | STT CPU-only (`whisper-cli -ng`) | Keeps speech recognition off the single GPU and away from model VRAM; short clips transcribe in a few seconds. |
+| 2026-12-28 | Tailscale serve on port 8768; user systemd unit on workstation | Tailnet-only HTTPS is needed for phone camera and microphone; no public exposure. |
 
 ## Open questions
 
 - Home etching output: SVG/PDF masks, or a KiCad plot preset?
 - Which scope/LA hardware will the first diagnostics phase support (`hardware-lab` has a DHO802 and BM235 planned)?
 - Should the repo be public (MIT) or private? Dependencies stay permissive either way.
-- Where does the production instance live: workstation directly, or a small container on the same host?
+- Production instance is currently `/home/user/projects/padstack` on workstation as a user unit; move it to a container later only if isolation needs it.
+- Kokoro TTS depends on gpu-host being online; add a fallback local CPU voice or accept the clear 503 until gpu-host is up.

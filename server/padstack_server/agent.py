@@ -801,6 +801,7 @@ class AgentRuntime:
 
         if not reply:
             reply = "I could not produce an answer for that request."
+        reply = reply[:8000]
         if frame_request:
             # The assistant question is part of the visible transcript.
             visible.append({"role": "assistant", "content": reply, "created_at": _utc_now()})

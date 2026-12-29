@@ -5,7 +5,7 @@ Padstack is a local-first engineering lab in the browser: one project document f
 ## Commands
 
 ```sh
-./scripts/check.sh                                # server tests + web typecheck and build
+./scripts/check.sh                                # server tests + web typecheck, build and local-only check
 PYTHONPATH=server python3 -m pytest -q server/tests
 PYTHONPATH=server python3 -m uvicorn padstack_server.main:app --host 127.0.0.1 --port 8768
 npm --prefix web run dev                          # http://127.0.0.1:5173, proxies /api to 8768
@@ -14,18 +14,31 @@ python3 tools/make_icons.py                       # regenerate PWA icons
 python3 scripts/check_local_only.py               # fail on external URL literals in web/dist
 ```
 
+On the server copy `deploy/padstack.env.example` to `deploy/padstack.env` and install `deploy/padstack.service` as a user unit.
+
 ## Map
 
 | Path | Owns |
 |---|---|
-| `server/padstack_server/main.py` | FastAPI app, security headers, health endpoint, static PWA mount |
-| `server/padstack_server/config.py` | loopback defaults and paths (`PADSTACK_*` env) |
-| `web/src/App.tsx` | application shell, mode switch, panels, server status |
-| `web/src/scene/` | procedural Three.js bench: breadboard, boards, parts, wires |
-| `web/src/state/` | Zustand state; later the project document view model |
+| `server/padstack_server/main.py` | FastAPI app, security headers, health, circuit check route, static PWA mount |
+| `server/padstack_server/config.py` | loopback defaults, paths and local service settings (`PADSTACK_*` env) |
+| `server/padstack_server/store.py` | project folders, atomic JSON saves, revisions, assets, annotations, chat |
+| `server/padstack_server/api_projects.py` | project, asset, annotation and chat routes |
+| `server/padstack_server/boards.py` | board pin data (`arduino-uno-r3`) |
+| `server/padstack_server/circuit.py` | net extraction, DC solver, warnings, blink lesson progress |
+| `server/padstack_server/agent.py` | bounded local model tool loop and frame-request sessions |
+| `server/padstack_server/voice.py` | whisper-cli transcription and Kokoro speech client |
+| `server/padstack_server/api_agent.py` | agent chat and voice HTTP routes |
+| `web/src/App.tsx` | application shell, project name, mode switch, stage controls, undo keys |
+| `web/src/scene/` | procedural Three.js bench: breadboard, Uno pins, parts, wires, highlights, focus |
+| `web/src/state/` | Zustand project state, autosave, undo/redo, agent actions, patch ops |
+| `web/src/components/` | project list, lesson, parts tray, inspector, diagnostics, agent panel, photo panel |
+| `web/src/media.ts` | image resize, camera frame capture, 16 kHz mono WAV encoding |
 | `web/public/` | PWA manifest, service worker, icons |
+| `deploy/` | systemd user unit and environment template for workstation |
 | `docs/ARCHITECTURE.md` | system boundaries and decisions |
 | `docs/PLAN.md` | phases and proof checks |
+| `docs/PHASE1_SPEC.md` | Phase 1 contract: document shape, anchors, store API, solver output, agent API |
 | `docs/REFERENCES.md` | prior art and licence notes |
 | `docs/BRAND.md` | name, tokens, visual rules |
 
@@ -40,6 +53,6 @@ python3 scripts/check_local_only.py               # fail on external URL literal
 7. **Procedural geometry first.** Parts and boards are built in code. No downloaded model files, textures or remote assets.
 8. **Check every claim.** Run `./scripts/check.sh` and report the real output. If a feature is not wired, the UI says so.
 
-## Current state (Phase 0)
+## Current state (Phase 1, 2026-12-28)
 
-The 3D bench preview, Learn and Lab mode switch, server health pill, PWA manifest and service worker exist. Wiring, project storage, the agent loop, emulation, KiCad and Replicator bridges are not built yet. The panels label placeholders as placeholders.
+The interactive bench, project store with undo and autosave, DC circuit check, Blink lesson, local agent tool loop, camera frame request, push-to-talk STT, Kokoro TTS endpoint, photo upload with annotations, PWA and tailnet deployment exist. Automated tests pass and the server runs as `padstack.service` on workstation behind `tailscale serve` on port 8768. Firmware, emulation, USB hardware tools, KiCad and Replicator bridges are not built yet; the panels do not claim they are. The browser visual check and live model inference were not run in the build session because the Browser switch was off and the GPU was left idle; verify those in the next session.

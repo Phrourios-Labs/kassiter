@@ -1,4 +1,4 @@
-const CACHE = 'padstack-shell-v1';
+const CACHE = 'padstack-shell-v2';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
