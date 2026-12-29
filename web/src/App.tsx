@@ -4,6 +4,7 @@ import { BenchBoundary } from './components/BenchBoundary';
 import { Diagnostics } from './components/Diagnostics';
 import { ExportsPanel } from './components/ExportsPanel';
 import { FirmwarePanel } from './components/FirmwarePanel';
+import { HardwarePanel } from './components/HardwarePanel';
 import { Inspector } from './components/Inspector';
 import { LearnPanel } from './components/LearnPanel';
 import { Mark } from './components/Mark';
@@ -364,6 +365,7 @@ export default function App() {
           </div>
           <div className="dock-group" data-group="guide">
             <Diagnostics />
+            <HardwarePanel />
           </div>
           <div className="dock-group" data-group="agent">
             <AgentPanel />
