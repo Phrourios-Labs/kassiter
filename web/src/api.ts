@@ -16,6 +16,10 @@ export function projectExportUrl(projectId: string, file: ProjectExportFile): st
   return `/api/projects/${encodeURIComponent(projectId)}/export/${file}`;
 }
 
+export function projectArchiveUrl(projectId: string): string {
+  return `/api/projects/${encodeURIComponent(projectId)}/archive.zip`;
+}
+
 export type Health = {
   name: string;
   version: string;
@@ -91,6 +95,18 @@ export async function createProject(
 
 export async function getProject(projectId: string): Promise<ProjectDoc> {
   return jsonRequest<ProjectDoc>(`/api/projects/${encodeURIComponent(projectId)}`);
+}
+
+export async function importProjectArchive(file: File): Promise<ProjectDoc> {
+  const form = new FormData();
+  form.set('file', file);
+  const response = await fetch('/api/projects/import', {
+    method: 'POST',
+    body: form,
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) throw await parseError(response);
+  return (await response.json()) as ProjectDoc;
 }
 
 export async function saveProject(

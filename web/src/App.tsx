@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AgentPanel } from './components/AgentPanel';
+import { BenchBoundary } from './components/BenchBoundary';
 import { Diagnostics } from './components/Diagnostics';
 import { ExportsPanel } from './components/ExportsPanel';
 import { FirmwarePanel } from './components/FirmwarePanel';
@@ -334,21 +335,6 @@ export default function App() {
           </div>
         </aside>
 
-        <main className="stage">
-          <div className="canvas-wrap">
-            {project ? (
-              <Bench />
-            ) : (
-              <div className="stage-empty">
-                <Mark size={28} />
-                <span>{loading ? 'Loading the bench' : 'No project open. Start or open one in Projects.'}</span>
-              </div>
-            )}
-          </div>
-          <NoticeBar />
-          {project && <StageOverlay />}
-        </main>
-
         <aside className="dock dock-right" aria-label="Inspector, firmware and local agent">
           <div className="dock-group" data-group="parts">
             <Inspector />
@@ -365,6 +351,23 @@ export default function App() {
           </div>
         </aside>
       </div>
+
+      <main className="stage">
+        <div className="canvas-wrap">
+          {project ? (
+            <BenchBoundary key={project.id}>
+              <Bench />
+            </BenchBoundary>
+          ) : (
+            <div className="stage-empty">
+              <Mark size={28} />
+              <span>{loading ? 'Loading the bench' : 'No project open. Start or open one in Projects.'}</span>
+            </div>
+          )}
+        </div>
+        <NoticeBar />
+        {project && <StageOverlay />}
+      </main>
 
       <footer className="statusbar">
         <span className="status-left">Local engineering bench</span>

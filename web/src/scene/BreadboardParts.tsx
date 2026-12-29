@@ -160,7 +160,7 @@ function Led({
   const half = span / 2;
   const lens = LED_COLORS[part.color];
   const darkLens = useMemo(() => new THREE.Color(lens).multiplyScalar(0.42).getStyle(), [lens]);
-  const intensity = lit ? Math.min(1.9, 0.45 + currentMa / 16) : 0.03;
+  const intensity = lit ? Math.min(3.2, 1.0 + currentMa / 9) : 0.03;
   const leadY = 0.255;
   const horizLength = Math.max(0, half - 0.09);
   return (
@@ -207,16 +207,29 @@ function Led({
         <meshStandardMaterial color={darkLens} roughness={0.4} />
       </mesh>
       {lit && (
-        <mesh position={[0, 0.378, 0]} scale={[1.18, 1.24, 1.18]}>
-          <sphereGeometry args={[0.125, 14, 10]} />
-          <meshBasicMaterial
-            color={lens}
-            transparent
-            opacity={Math.min(0.16, 0.04 + currentMa / 160)}
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
-          />
-        </mesh>
+        <>
+          <mesh position={[0, 0.378, 0]} scale={[1.3, 1.35, 1.3]}>
+            <sphereGeometry args={[0.135, 14, 10]} />
+            <meshBasicMaterial
+              color={lens}
+              transparent
+              opacity={Math.min(0.28, 0.08 + currentMa / 65)}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+            />
+          </mesh>
+          <mesh position={[0, 0.378, 0]}>
+            <sphereGeometry args={[0.26, 16, 12]} />
+            <meshBasicMaterial
+              color={lens}
+              transparent
+              opacity={Math.min(0.12, 0.03 + currentMa / 150)}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+            />
+          </mesh>
+          <pointLight position={[0, 0.45, 0]} color={lens} intensity={1.5} distance={2.2} decay={2} />
+        </>
       )}
     </group>
   );

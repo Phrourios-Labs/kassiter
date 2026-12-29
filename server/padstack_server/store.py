@@ -69,7 +69,7 @@ _SAFE_ASSET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 _UNO_BOARD = {
     "id": "uno-1",
     "template": "arduino-uno-r3",
-    "position": [-8.4, 0, -4.6],
+    "position": [-7.2, 0, 1.8],
     "rotation": [0, 0.28, 0],
 }
 

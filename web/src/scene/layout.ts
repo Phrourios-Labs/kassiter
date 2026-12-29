@@ -1,7 +1,7 @@
 export type Vec3 = [number, number, number];
 
 export const UNO = {
-  position: [-8.4, 0, -4.6] as Vec3,
+  position: [-7.2, 0, 1.8] as Vec3,
   rotationY: 0.28,
 };
 

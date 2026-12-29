@@ -92,7 +92,7 @@ def test_create_blink_and_blank_templates(client: TestClient) -> None:
         {
             "id": "uno-1",
             "template": "arduino-uno-r3",
-            "position": [-8.4, 0, -4.6],
+            "position": [-7.2, 0, 1.8],
             "rotation": [0, 0.28, 0],
         }
     ]

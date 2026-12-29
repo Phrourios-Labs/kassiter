@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useProject } from '../state/project';
 import { PlusIcon } from './Icons';
 
@@ -8,6 +9,8 @@ export function ProjectList() {
   const serverOnline = useProject((state) => state.serverOnline);
   const openProject = useProject((state) => state.openProject);
   const newProject = useProject((state) => state.newProject);
+  const importProject = useProject((state) => state.importProject);
+  const importRef = useRef<HTMLInputElement>(null);
   const undo = useProject((state) => state.undo);
   const redo = useProject((state) => state.redo);
   const canUndo = useProject((state) => state.past.length > 0);
@@ -40,6 +43,31 @@ export function ProjectList() {
           <PlusIcon />
           <span>Lab bench</span>
         </button>
+      </div>
+
+      <div className="archive-import-row">
+        <button
+          type="button"
+          className="btn archive-import"
+          disabled={loading || !serverOnline}
+          title={projectDisabledTitle ?? 'Import a Padstack project archive'}
+          onClick={() => importRef.current?.click()}
+        >
+          Import archive
+        </button>
+        <input
+          ref={importRef}
+          className="archive-file-input"
+          type="file"
+          accept=".zip,application/zip"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (file) void importProject(file);
+          }}
+        />
       </div>
 
       <ul className="project-list">

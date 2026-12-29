@@ -7,6 +7,7 @@ import {
   getChat,
   getHealth,
   getProject,
+  importProjectArchive,
   listProjects,
   saveProject,
   uploadAttachment,
@@ -105,6 +106,7 @@ type ProjectState = {
   refreshProjects: () => Promise<void>;
   openProject: (id: string) => Promise<void>;
   newProject: (template: 'blink-uno' | 'blank') => Promise<void>;
+  importProject: (file: File) => Promise<void>;
   renameProject: (name: string) => void;
   setMode: (mode: Mode) => void;
   setNotice: (notice: Notice | null) => void;
@@ -602,6 +604,26 @@ export const useProject = create<ProjectState>((set, get) => {
         await get().refreshProjects();
       } catch (error) {
         set({ notice: { kind: 'error', text: errorMessage(error, 'Could not create project.') } });
+      } finally {
+        set({ loading: false });
+      }
+    },
+
+    async importProject(file: File) {
+      if (!get().serverOnline) {
+        set({ notice: { kind: 'error', text: 'The local server is offline.' } });
+        return;
+      }
+      set({ loading: true });
+      await flushBeforeSwitch();
+      try {
+        const doc = await importProjectArchive(file);
+        const messages = await getChat(doc.id).catch(() => []);
+        adoptProject(doc, messages);
+        await get().refreshProjects();
+        set({ notice: { kind: 'good', text: `Imported ${doc.name}.` } });
+      } catch (error) {
+        set({ notice: { kind: 'error', text: errorMessage(error, 'Could not import archive.') } });
       } finally {
         set({ loading: false });
       }

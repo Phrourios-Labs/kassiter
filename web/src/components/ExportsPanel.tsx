@@ -1,4 +1,4 @@
-import { projectExportUrl, type ProjectExportFile } from '../api';
+import { projectArchiveUrl, projectExportUrl, type ProjectExportFile } from '../api';
 import { useProject } from '../state/project';
 
 const EXPORTS: Array<{ file: ProjectExportFile; label: string; format: string }> = [
@@ -27,7 +27,7 @@ export function ExportsPanel() {
           ? 'Reload the server copy before exporting'
           : undefined;
 
-  const download = async (file: ProjectExportFile) => {
+  const download = async (hrefFor: (projectId: string) => string) => {
     const ok = await flushSave();
     const current = useProject.getState().project;
     if (!ok || !current) {
@@ -43,7 +43,7 @@ export function ExportsPanel() {
       return;
     }
     const link = document.createElement('a');
-    link.href = projectExportUrl(current.id, file);
+    link.href = hrefFor(current.id);
     link.download = '';
     document.body.appendChild(link);
     link.click();
@@ -62,15 +62,26 @@ export function ExportsPanel() {
             className="export-link"
             disabled={blocked}
             title={blockedMessage ?? `Download ${item.label} from the saved project`}
-            onClick={() => void download(item.file)}
+            onClick={() => void download((id) => projectExportUrl(id, item.file))}
           >
             <span>{item.label}</span>
             <span className="export-format mono">{item.format}</span>
           </button>
         ))}
+        <button
+          type="button"
+          className="export-link"
+          disabled={blocked}
+          title={blockedMessage ?? 'Download a project archive with chat, firmware and assets'}
+          onClick={() => void download(projectArchiveUrl)}
+        >
+          <span>Project archive</span>
+          <span className="export-format mono">ZIP</span>
+        </button>
       </div>
       <p className="small-note">
-        Downloads read the saved project. Padstack did not run electrical sign-off.
+        Downloads read the saved project. The archive holds the project, chat, firmware and assets.
+        Padstack did not run electrical sign-off.
       </p>
     </section>
   );
