@@ -1,0 +1,236 @@
+.pcb-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pcb-panel .pcb-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pcb-panel .pcb-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.pcb-panel .pcb-facts > div {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+
+.pcb-panel .pcb-facts dt {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.pcb-panel .pcb-facts dd {
+  margin: 2px 0 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.pcb-panel .pcb-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pcb-panel .pcb-group-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.pcb-panel .pcb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.pcb-panel .pcb-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-2);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.pcb-panel .pcb-meta {
+  color: var(--muted);
+}
+
+.pcb-panel .pcb-warning-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.pcb-panel .pcb-warning {
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg-2);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.pcb-panel .pcb-warning-warning {
+  border-left-color: var(--flux);
+}
+
+.pcb-panel .pcb-warning-error {
+  border-left-color: var(--bad);
+}
+
+.pcb-panel .pcb-warning-info {
+  color: var(--muted);
+}
+
+.pcb-panel .pcb-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pcb-panel .pcb-download {
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  text-align: left;
+}
+
+.pcb-panel .pcb-format {
+  color: var(--muted);
+  letter-spacing: 0;
+}
+
+.pcb-panel .pcb-download.btn-primary .pcb-format {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.pcb-panel .pcb-busy {
+  color: var(--flux);
+}
+
+.pcb-panel .pcb-error {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--bad);
+  border-radius: 8px;
+  background: var(--bg-2);
+  color: var(--bad-ink);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.pcb-panel .pcb-error-title {
+  margin: 0;
+  font-weight: 500;
+}
+
+.pcb-panel .pcb-hint {
+  margin: 0;
+  color: var(--ink);
+}
+
+.pcb-panel .pcb-error-detail {
+  max-height: 160px;
+  margin: 0;
+  padding: 6px 8px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pcb-panel .pcb-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pcb-panel .pcb-preview-refresh {
+  flex: 0 0 auto;
+  min-height: 36px;
+}
+
+.pcb-panel .pcb-preview-frame {
+  min-width: 0;
+  padding: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-2);
+}
+
+.pcb-panel .pcb-preview-frame img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+}
+
+.pcb-panel .pcb-preview-note {
+  overflow-wrap: anywhere;
+}
+
+.pcb-panel .pcb-preview-error {
+  color: var(--bad-ink);
+}
+
+@media (max-width: 980px) {
+  .pcb-panel .pcb-download,
+  .pcb-panel .pcb-preview-refresh {
+    min-height: 44px;
+  }
+}

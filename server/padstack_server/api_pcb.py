@@ -1,0 +1,112 @@
+"""HTTP API for PCB board spec, tscircuit TSX and PCB exports."""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse, Response
+
+from .api_projects import _error, _get_store
+from .pcb import build_board_spec
+from .pcb_tscircuit import (
+    EXPORT_FORMATS,
+    PcbExportFailed,
+    PcbExportTimeout,
+    PcbToolchainUnavailable,
+    export_pcb_with_tsci,
+    generate_tsx,
+)
+from .store import ProjectNotFound, ProjectStore, ProjectValidationError
+
+router = APIRouter(prefix="/api")
+
+_FILENAME_UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
+
+
+def _download_filename(project_id: Any, suffix: str) -> str:
+    safe = _FILENAME_UNSAFE.sub("-", str(project_id)).strip(".-")
+    safe = safe[:64].rstrip(".-") or "project"
+    return f"{safe}-{suffix}"
+
+
+def _attachment_headers(filename: str) -> dict[str, str]:
+    return {"Content-Disposition": f'attachment; filename="{filename}"'}
+
+
+def _load_project(
+    store: ProjectStore, project_id: str
+) -> tuple[dict[str, Any] | None, JSONResponse | None]:
+    try:
+        return store.get_project(project_id), None
+    except ProjectNotFound as exc:
+        return None, _error(404, "not_found", str(exc))
+    except ProjectValidationError as exc:
+        return None, _error(400, "validation_error", str(exc))
+
+
+@router.get("/projects/{project_id:path}/pcb")
+def get_pcb_spec(project_id: str, request: Request):
+    store = _get_store(request)
+    if isinstance(store, JSONResponse):
+        return store
+    project, error = _load_project(store, project_id)
+    if error is not None:
+        return error
+    return JSONResponse(content=build_board_spec(project))
+
+
+@router.get("/projects/{project_id:path}/pcb/tscircuit.tsx")
+def get_pcb_tscircuit(project_id: str, request: Request):
+    store = _get_store(request)
+    if isinstance(store, JSONResponse):
+        return store
+    project, error = _load_project(store, project_id)
+    if error is not None:
+        return error
+    filename = _download_filename(project_id, "tscircuit.tsx")
+    return Response(
+        content=generate_tsx(project),
+        media_type="text/plain",
+        headers=_attachment_headers(filename),
+    )
+
+
+@router.get("/projects/{project_id:path}/pcb/export/{export_format}")
+def export_pcb(project_id: str, export_format: str, request: Request):
+    spec = EXPORT_FORMATS.get(export_format)
+    if spec is None:
+        allowed = ", ".join(EXPORT_FORMATS)
+        return _error(
+            400,
+            "invalid_format",
+            f"Unknown PCB export format {export_format!r}. Use one of: {allowed}.",
+        )
+    store = _get_store(request)
+    if isinstance(store, JSONResponse):
+        return store
+    project, error = _load_project(store, project_id)
+    if error is not None:
+        return error
+    try:
+        data = export_pcb_with_tsci(project, export_format)
+    except PcbToolchainUnavailable as exc:
+        return _error(503, "pcb_toolchain_unavailable", str(exc))
+    except PcbExportTimeout as exc:
+        return _error(504, "pcb_export_timeout", str(exc))
+    except PcbExportFailed as exc:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": "pcb_export_failed",
+                "message": str(exc),
+                "stderr": exc.stderr,
+            },
+        )
+    filename = _download_filename(project_id, spec["suffix"])
+    return Response(
+        content=data,
+        media_type=spec["media_type"],
+        headers=_attachment_headers(filename),
+    )
