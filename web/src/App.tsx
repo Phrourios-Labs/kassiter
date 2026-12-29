@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AgentPanel } from './components/AgentPanel';
 import { Diagnostics } from './components/Diagnostics';
 import { ExportsPanel } from './components/ExportsPanel';
@@ -6,10 +6,12 @@ import { FirmwarePanel } from './components/FirmwarePanel';
 import { Inspector } from './components/Inspector';
 import { LearnPanel } from './components/LearnPanel';
 import { Mark } from './components/Mark';
+import { MobileDockTabs, type MobileDockTab } from './components/MobileDockTabs';
 import { PartsTray } from './components/PartsTray';
 import { PhotoPanel } from './components/PhotoPanel';
 import { ProjectList } from './components/ProjectList';
 import { CloseIcon } from './components/Icons';
+import { initInstallPrompt, promptInstall, subscribeInstallState } from './pwa';
 import { Bench } from './scene/Bench';
 import { anchorLabel } from './scene/layout';
 import { useProject, type SaveState } from './state/project';
@@ -189,10 +191,32 @@ export default function App() {
   const serverVersion = useProject((state) => state.serverVersion);
   const setMode = useProject((state) => state.setMode);
   const mode = project?.mode ?? 'learn';
+  const projectId = project?.id ?? null;
+  const [mobileTab, setMobileTab] = useState<MobileDockTab>('parts');
+  const [installAvailable, setInstallAvailable] = useState(false);
+  const docksRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+
+  useEffect(() => {
+    const stopListening = initInstallPrompt();
+    const unsubscribe = subscribeInstallState(setInstallAvailable);
+    return () => {
+      unsubscribe();
+      stopListening();
+    };
+  }, []);
+
+  useEffect(() => {
+    setMobileTab('parts');
+  }, [projectId]);
+
+  useEffect(() => {
+    const docks = docksRef.current;
+    if (docks) docks.scrollTop = 0;
+  }, [mobileTab, projectId]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -233,7 +257,7 @@ export default function App() {
     : 'Server offline';
 
   return (
-    <div className="app" data-mode={mode}>
+    <div className="app" data-mode={mode} data-mobile-tab={mobileTab}>
       <header className="topbar">
         <div className="brand">
           <Mark size={24} />
@@ -258,59 +282,89 @@ export default function App() {
           ))}
         </div>
 
-        <div
-          className={serverOnline ? 'server-status is-live' : 'server-status'}
-          title="Local server status"
-          aria-live="polite"
-          aria-label={serverLabel}
-        >
-          <span className="dot" aria-hidden="true" />
-          <span className="server-label">{serverOnline ? 'Server ok' : 'Server offline'}</span>
-          {serverOnline && serverVersion ? (
-            <span className="server-version">v{serverVersion}</span>
-          ) : null}
+        <div className="topbar-tail">
+          {installAvailable && (
+            <button
+              type="button"
+              className="install-btn"
+              title="Install Padstack as an app"
+              onClick={() => void promptInstall()}
+            >
+              Install
+            </button>
+          )}
+          <div
+            className={serverOnline ? 'server-status is-live' : 'server-status'}
+            title="Local server status"
+            aria-live="polite"
+            aria-label={serverLabel}
+          >
+            <span className="dot" aria-hidden="true" />
+            <span className="server-label">{serverOnline ? 'Server ok' : 'Server offline'}</span>
+            {serverOnline && serverVersion ? (
+              <span className="server-version">v{serverVersion}</span>
+            ) : null}
+          </div>
         </div>
       </header>
 
-      <aside className="dock dock-left" aria-label="Projects, guide and parts">
-        <ProjectList />
-        <ExportsPanel />
-        {mode === 'learn' && <LearnPanel />}
-        {mode === 'lab' && (
-          <section className="dock-section">
-            <p className="eyebrow">Lab mode</p>
-            <h2>Free bench</h2>
-            <p className="lede">
-              Build freely, inspect the circuit, and approve agent patches before they change the
-              project.
-            </p>
-          </section>
-        )}
-        <PartsTray />
-      </aside>
+      <div className="docks" ref={docksRef}>
+        <MobileDockTabs active={mobileTab} mode={mode} onChange={setMobileTab} />
 
-      <main className="stage">
-        <div className="canvas-wrap">
-          {project ? (
-            <Bench />
-          ) : (
-            <div className="stage-empty">
-              <Mark size={28} />
-              <span>{loading ? 'Loading the bench' : 'No project open. Start or open one in Projects.'}</span>
-            </div>
-          )}
-        </div>
-        <NoticeBar />
-        {project && <StageOverlay />}
-      </main>
+        <aside className="dock dock-left" aria-label="Projects, guide and parts">
+          <div className="dock-group" data-group="project">
+            <ProjectList />
+            <ExportsPanel />
+          </div>
+          <div className="dock-group" data-group="guide">
+            {mode === 'learn' && <LearnPanel />}
+            {mode === 'lab' && (
+              <section className="dock-section lab-guide">
+                <p className="eyebrow">Lab mode</p>
+                <h2>Free bench</h2>
+                <p className="lede">
+                  Build freely, inspect the circuit, and approve agent patches before they change
+                  the project.
+                </p>
+              </section>
+            )}
+          </div>
+          <div className="dock-group" data-group="parts">
+            <PartsTray />
+          </div>
+        </aside>
 
-      <aside className="dock dock-right" aria-label="Inspector, firmware and local agent">
-        <Inspector />
-        <FirmwarePanel />
-        <Diagnostics />
-        <AgentPanel />
-        <PhotoPanel />
-      </aside>
+        <main className="stage">
+          <div className="canvas-wrap">
+            {project ? (
+              <Bench />
+            ) : (
+              <div className="stage-empty">
+                <Mark size={28} />
+                <span>{loading ? 'Loading the bench' : 'No project open. Start or open one in Projects.'}</span>
+              </div>
+            )}
+          </div>
+          <NoticeBar />
+          {project && <StageOverlay />}
+        </main>
+
+        <aside className="dock dock-right" aria-label="Inspector, firmware and local agent">
+          <div className="dock-group" data-group="parts">
+            <Inspector />
+          </div>
+          <div className="dock-group" data-group="firmware">
+            <FirmwarePanel />
+          </div>
+          <div className="dock-group" data-group="guide">
+            <Diagnostics />
+          </div>
+          <div className="dock-group" data-group="agent">
+            <AgentPanel />
+            <PhotoPanel />
+          </div>
+        </aside>
+      </div>
 
       <footer className="statusbar">
         <span className="status-left">Local engineering bench</span>

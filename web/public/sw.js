@@ -1,4 +1,4 @@
-const CACHE = 'padstack-shell-v3';
+const CACHE = 'padstack-shell-v4';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -25,8 +25,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put('/', copy));
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then((cache) => cache.put('/', copy));
+          }
           return response;
         })
         .catch(() => caches.match('/')),
