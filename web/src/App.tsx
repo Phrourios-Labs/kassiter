@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { AgentPanel } from './components/AgentPanel';
 import { BenchBoundary } from './components/BenchBoundary';
 import { Diagnostics } from './components/Diagnostics';
@@ -14,7 +14,6 @@ import { ProjectList } from './components/ProjectList';
 import { CloseIcon } from './components/Icons';
 import { initInstallPrompt, promptInstall, subscribeInstallState } from './pwa';
 import { Bench } from './scene/Bench';
-import { anchorLabel } from './scene/layout';
 import { useProject, type SaveState } from './state/project';
 
 function saveLabel(state: SaveState): string {
@@ -64,10 +63,13 @@ function ProjectNameField() {
     if (trimmed !== project.name) renameProject(trimmed);
   };
 
+  const nameChars = Math.min(Math.max(name.trim().length, 6), 30);
+
   return (
     <div className="project-head">
       <input
         className="project-name"
+        style={{ '--project-name-chars': nameChars } as CSSProperties}
         aria-label="Project name"
         value={name}
         disabled={project.id === 'preview-blink'}
@@ -125,7 +127,8 @@ function StageOverlay() {
 
   const power = project?.bench.power ?? false;
 
-  let hint = 'Select a part or wire';
+  let hintFine = 'Select a part or wire';
+  let hintCoarse = 'Tap a part or wire to select';
   if (tool === 'place' && placeDraft) {
     const label =
       placeDraft.kind === 'resistor'
@@ -133,13 +136,19 @@ function StageOverlay() {
         : placeDraft.kind === 'led'
           ? `${placeDraft.color ?? 'red'} LED`
           : 'pushbutton';
-    hint = `Click a breadboard hole to place the ${label}`;
+    hintFine = `Click a hole to place the ${label}`;
+    hintCoarse = `Tap a hole to place the ${label}`;
   } else if (tool === 'wire') {
-    hint = wireStart
-      ? `Wire from ${anchorLabel(wireStart)}: click a second point`
-      : 'Click any breadboard hole or board pin to start a wire';
+    if (wireStart) {
+      hintFine = 'Click a second point to finish the wire';
+      hintCoarse = 'Tap a second point to finish the wire';
+    } else {
+      hintFine = 'Click a hole or pin to start a wire';
+      hintCoarse = 'Tap a hole or pin to start a wire';
+    }
   } else if (tool === 'move') {
-    hint = 'Click a breadboard hole to move the selected part';
+    hintFine = 'Click a hole to move the part';
+    hintCoarse = 'Tap a hole to move the part';
   }
 
   const onLed = circuit?.leds.find((led) => led.on);
@@ -172,13 +181,24 @@ function StageOverlay() {
         )}
       </div>
       <div className="stage-meta">
-        <span className="meta-chip">{hint}</span>
-        {hoverAnchor && (
-          <span className="meta-hover mono">
-            {hoverAnchor.id.includes(':') ? 'pin' : 'hole'} {hoverAnchor.label}
+        <div className="stage-guide">
+          <span className="meta-chip stage-hint">
+            <span className="hint-fine">{hintFine}</span>
+            <span className="hint-coarse">{hintCoarse}</span>
           </span>
-        )}
-        <span className={`meta-dc meta-dc-${circuit?.status ?? 'off'}`}>{dcLabel}</span>
+          <span className="stage-camera-hint">
+            <span className="hint-fine">Drag to orbit, scroll to zoom, right-drag to pan</span>
+            <span className="hint-coarse">Drag to orbit, pinch to zoom, two-finger pan</span>
+          </span>
+        </div>
+        <div className="stage-status">
+          {hoverAnchor && (
+            <span className="meta-hover mono">
+              {hoverAnchor.id.includes(':') ? 'pin' : 'hole'} {hoverAnchor.label}
+            </span>
+          )}
+          <span className={`meta-dc meta-dc-${circuit?.status ?? 'off'}`}>{dcLabel}</span>
+        </div>
       </div>
     </>
   );
@@ -361,7 +381,12 @@ export default function App() {
           ) : (
             <div className="stage-empty">
               <Mark size={28} />
-              <span>{loading ? 'Loading the bench' : 'No project open. Start or open one in Projects.'}</span>
+              <span className="stage-empty-title">
+                {loading ? 'Loading the bench' : 'No project open'}
+              </span>
+              {!loading && (
+                <span className="stage-empty-note">Start or open a project to begin.</span>
+              )}
             </div>
           )}
         </div>
