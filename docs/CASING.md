@@ -25,7 +25,7 @@ Arduino Uno R3 defaults:
 | `width_mm` | 68.58 |
 | `depth_mm` | 53.34 |
 | `thickness_mm` | 1.6 |
-| `mounting_holes` | 4 M3 holes at (+/-30.5, +/-19.5) mm, diameter 3.2 mm |
+| `mounting_holes` | 4 M3 holes at (-19.05, -24.13), (31.75, -8.89), (-20.32, 24.13) and (31.75, 19.05) mm, diameter 3.2 mm |
 | `fingerprint` | lowercase sha256 hex digest of the canonical board geometry |
 
 Board plane coordinates use `x_mm` across the width and `y_mm` across the
@@ -37,9 +37,16 @@ Modeled external ports sit on the left edge (x = -34.29 mm):
 
 | Port | Purpose | Face | y_mm | Width along edge | Height above board | Center above board |
 |---|---|---|---|---|---|---|
-| `usb-b` | `usb` | left | -13.0 | 12.0 mm | 11.0 mm | 5.5 mm |
-| `dc-jack` | `power` | left | 13.0 | 9.0 mm | 11.0 mm | 5.5 mm |
-| `reset-button` | `button` | left | -1.0 | 5.0 mm | 4.5 mm | 3.0 mm |
+| `usb-b` | `usb` | left | -11.43 | 12.0 mm | 11.0 mm | 5.5 mm |
+| `dc-jack` | `power` | left | 19.05 | 9.0 mm | 11.0 mm | 5.5 mm |
+
+The USB socket sticks out 6.35 mm past the board edge and the DC jack 1.90 mm.
+Their openings therefore run up to the tray rim, so the board drops straight
+in and the lid closes the slots. The R3 reset button is pressed from above and
+has no opening; lift the lid to use it.
+
+All positions come from `server/padstack_server/uno_r3.json`. Casings made
+before 2026-12-29 used wrong hole positions and fail the review.
 
 Part height allowance:
 
@@ -277,7 +284,8 @@ warning, else `ok`. Checks:
 | `interior_height` | Interior height covers tallest standoff + board thickness + current part allowance + 1.0 mm minimum top clearance |
 | `standoff_positions` | Standoff count matches mounting holes and every hole has a standoff within 0.6 mm |
 | `standoff_dimensions` | Hole diameter at least 2.8 mm, outer diameter at least 4.5 mm, hole smaller than outer |
-| `opening_usb`, `opening_power`, `opening_button` | Required opening exists for the purpose on the port face, center within 1.5 mm of the modeled port position, opening at least port width and height (or circle diameter at least the larger port dimension) |
+| `opening_usb`, `opening_power` | Required opening exists for the purpose on the port face, center within 1.5 mm of the modeled port position, opening at least port width and height (or circle diameter at least the larger port dimension) |
+| `drop_in` | Every socket that sticks out past the board has an opening that runs up to the tray rim, else a warning |
 | `opening_targets` | Every opening with purpose `usb`, `power` or `button` matches a modeled port; `vent`, `display` and `other` are allowed anywhere |
 | `fingerprint` | Package board fingerprint equals the current board fingerprint; mismatch is an error |
 | `board_match` | Package board dimensions and mounting holes match the current board model |

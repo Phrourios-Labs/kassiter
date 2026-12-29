@@ -2019,9 +2019,11 @@ button:disabled {
     grid-template-columns: 1fr 1fr;
   }
 
+  /* The Uno fills the top left corner here, so the controls go to the right. */
   .stage-controls {
     top: 10px;
-    left: max(12px, env(safe-area-inset-left));
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
   }
 
   .power-btn,

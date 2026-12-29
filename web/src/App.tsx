@@ -418,7 +418,7 @@ export default function App() {
             ? `, ${project.name}, ${project.parts.length} part${project.parts.length === 1 ? '' : 's'}, ${project.wires.length} wire${project.wires.length === 1 ? '' : 's'}`
             : ''}
         </span>
-        <span className="status-host">127.0.0.1:8768</span>
+        <span className="status-host">{window.location.host}</span>
       </footer>
     </div>
   );

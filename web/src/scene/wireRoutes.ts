@@ -15,7 +15,7 @@ export const NEUTRAL_ROUTE: WireRoute = { lateral: 0, arch: 0, fanFrom: 0, fanTo
 /** Height of the connector collar above the anchor point for each end kind. */
 export const PLUG_EXIT: Record<WireEndKind, number> = {
   hole: 0.32,
-  pin: 0.26,
+  pin: 0.3,
 };
 
 export function wireEndKind(anchor: string): WireEndKind {

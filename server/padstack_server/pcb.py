@@ -12,23 +12,18 @@ from typing import Any
 
 from .boards import ARDUINO_UNO_R3, BoardTemplate
 from .circuit import analyze_project, build_nets
+from .geometry import PIN_POSITIONS_MM, UNO_R3
 
 PCB_SPEC_VERSION = 1
 CARRIER_TEMPLATE = "uno-r3-shield"
-BOARD_WIDTH_MM = 68.58
-BOARD_HEIGHT_MM = 53.34
-BOARD_THICKNESS_MM = 1.6
-MM_PER_LAYOUT_UNIT = 10.0
+BOARD_WIDTH_MM: float = UNO_R3["width_mm"]
+BOARD_HEIGHT_MM: float = UNO_R3["height_mm"]
+BOARD_THICKNESS_MM: float = UNO_R3["thickness_mm"]
 HEADER_PITCH_MM = 2.54
 DEFAULT_BOARD_ID = "uno-1"
 DEFAULT_UNO_TEMPLATE = ARDUINO_UNO_R3["id"]
 
-MOUNTING_HOLES: tuple[dict[str, Any], ...] = (
-    {"id": "H1", "x_mm": -30.5, "y_mm": 19.5, "diameter_mm": 3.2},
-    {"id": "H2", "x_mm": 30.5, "y_mm": 19.5, "diameter_mm": 3.2},
-    {"id": "H3", "x_mm": -30.5, "y_mm": -19.5, "diameter_mm": 3.2},
-    {"id": "H4", "x_mm": 30.5, "y_mm": -19.5, "diameter_mm": 3.2},
-)
+MOUNTING_HOLES: tuple[dict[str, Any], ...] = tuple(UNO_R3["mounting_holes"])
 
 _TOP_PINS = ARDUINO_UNO_R3["top_pins"]
 _BOTTOM_PINS = ARDUINO_UNO_R3["bottom_pins"]
@@ -73,9 +68,11 @@ PART_PCB_PINS: dict[str, dict[str, str]] = {
 }
 
 # Deterministic placement slots inside the header rows, mounting holes and
-# board edge. Seven columns by four rows fit the largest pushbutton footprint
-# (about 7 x 9 mm) without touching a neighbour.
-PART_COLUMNS_MM: tuple[float, ...] = (-24.0, -16.0, -8.0, 0.0, 8.0, 16.0, 24.0)
+# board edge. Six columns by four rows fit the largest pushbutton footprint
+# (about 7 x 9 mm) without touching a neighbour. Nothing sits further left than
+# x = -19.5 mm: soldered leads there would hang over the metal USB shell and
+# the DC jack of the Uno below.
+PART_COLUMNS_MM: tuple[float, ...] = (-16.0, -8.0, 0.0, 8.0, 16.0, 24.0)
 PART_ROWS_MM: tuple[float, ...] = (14.0, 4.5, -4.5, -14.0)
 PART_SLOTS: tuple[tuple[float, float], ...] = tuple(
     (x, y) for y in PART_ROWS_MM for x in PART_COLUMNS_MM
@@ -86,8 +83,8 @@ _RAIL_RE = re.compile(r"^(TR|TB|BR|BN)\d+$")
 _RESERVED_NAMES = frozenset({"J1", "J2", "J3", "J4"})
 
 _CONNECTOR_NOTE = (
-    "Modeled position on the left edge for enclosure and silkscreen. "
-    "Measure the physical board before ordering an enclosure."
+    "Position from the KiCad Uno R3 footprint. Clone boards can differ: "
+    "print the fit check and compare your board before ordering."
 )
 
 CONNECTORS: tuple[dict[str, Any], ...] = (
@@ -97,7 +94,7 @@ CONNECTORS: tuple[dict[str, Any], ...] = (
         "silkscreen_label": "USB-B",
         "side": "left",
         "x_mm": -34.29,
-        "y_mm": 13.0,
+        "y_mm": UNO_R3["connectors"]["usb"]["y_mm"],
         "modeled": True,
         "note": _CONNECTOR_NOTE,
     },
@@ -107,7 +104,7 @@ CONNECTORS: tuple[dict[str, Any], ...] = (
         "silkscreen_label": "DC",
         "side": "left",
         "x_mm": -34.29,
-        "y_mm": -13.0,
+        "y_mm": UNO_R3["connectors"]["power"]["y_mm"],
         "modeled": True,
         "note": _CONNECTOR_NOTE,
     },
@@ -134,34 +131,12 @@ def _warning(
     return entry
 
 
-def _layout_pin_position(name: str) -> tuple[float, float]:
-    """Mirror web/src/scene/layout.ts pin x/z scaled to 10 mm per unit."""
-    if name in _TOP_PINS:
-        index = _TOP_PINS.index(name)
-        if index < 8:
-            ux = -1.3 + index * 0.254
-        else:
-            ux = 0.86 + (index - 8) * 0.254
-        uz = -2.22
-    else:
-        index = _BOTTOM_PINS.index(name)
-        if index < 8:
-            ux = -1.3 + index * 0.254
-        else:
-            ux = 1.78 + (index - 8) * 0.254
-        uz = 2.22
-    return (
-        round(ux * MM_PER_LAYOUT_UNIT, 3),
-        round(-uz * MM_PER_LAYOUT_UNIT, 3),
-    )
-
-
 def _build_headers(board_id: str) -> list[dict[str, Any]]:
     headers: list[dict[str, Any]] = []
     for group in HEADER_GROUPS:
         positioned: list[dict[str, Any]] = []
         for index, pin_name in enumerate(group["pins"], start=1):
-            x_mm, y_mm = _layout_pin_position(pin_name)
+            x_mm, y_mm = PIN_POSITIONS_MM[pin_name]
             positioned.append(
                 {
                     "pin": index,
@@ -185,7 +160,8 @@ def _build_headers(board_id: str) -> list[dict[str, Any]]:
                 "pitch_mm": HEADER_PITCH_MM,
                 "x_mm": center_x,
                 "y_mm": center_y,
-                "rotation_deg": 0,
+                # Pin 1 of the digital headers is on the right, so they turn round.
+                "rotation_deg": 180 if positioned[0]["x_mm"] > positioned[-1]["x_mm"] else 0,
                 "pins": positioned,
             }
         )

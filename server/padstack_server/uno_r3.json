@@ -1,0 +1,36 @@
+{
+  "id": "arduino-uno-r3",
+  "units": "mm",
+  "origin": "Board centre, seen from above with the USB socket on the left. +x points right, +y points to the digital header edge.",
+  "source": "Outline, header, hole and connector positions from the KiCad footprint Module:Arduino_UNO_R3_WithMountingHoles, re-centred on the board.",
+  "width_mm": 68.58,
+  "height_mm": 53.34,
+  "thickness_mm": 1.6,
+  "outline": [
+    [-34.29, -26.67],
+    [31.75, -26.67],
+    [31.75, -24.13],
+    [34.29, -21.59],
+    [34.29, 11.18],
+    [31.75, 13.72],
+    [31.75, 25.15],
+    [30.23, 26.67],
+    [-34.29, 26.67]
+  ],
+  "mounting_holes": [
+    { "id": "H1", "x_mm": -19.05, "y_mm": 24.13, "diameter_mm": 3.2 },
+    { "id": "H2", "x_mm": 31.75, "y_mm": 8.89, "diameter_mm": 3.2 },
+    { "id": "H3", "x_mm": -20.32, "y_mm": -24.13, "diameter_mm": 3.2 },
+    { "id": "H4", "x_mm": 31.75, "y_mm": -19.05, "diameter_mm": 3.2 }
+  ],
+  "headers": [
+    { "id": "J1", "first_pin": "D0", "pin_count": 8, "x_mm": 29.21, "y_mm": 24.13, "step_mm": -2.54 },
+    { "id": "J2", "first_pin": "D8", "pin_count": 10, "x_mm": 7.37, "y_mm": 24.13, "step_mm": -2.54 },
+    { "id": "J3", "first_pin": "NC", "pin_count": 8, "x_mm": -6.35, "y_mm": -24.13, "step_mm": 2.54 },
+    { "id": "J4", "first_pin": "A0", "pin_count": 6, "x_mm": 16.51, "y_mm": -24.13, "step_mm": 2.54 }
+  ],
+  "connectors": {
+    "usb": { "x_min_mm": -40.64, "x_max_mm": -24.76, "y_mm": 11.43, "width_mm": 11.43, "height_mm": 11.0 },
+    "power": { "x_min_mm": -36.19, "x_max_mm": -22.86, "y_mm": -19.05, "width_mm": 8.89, "height_mm": 11.0 }
+  }
+}

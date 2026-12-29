@@ -1,5 +1,15 @@
 import * as THREE from 'three';
-import { BB, BB_ROWS, UNO_PINS, UNO_PIN_MAP, breadboardHolePositions, holeColumnX } from './layout';
+import {
+  BB,
+  BB_ROWS,
+  UNO_BOARD,
+  UNO_PINS,
+  UNO_PIN_MAP,
+  UNO_PWM_PINS,
+  breadboardHolePositions,
+  holeColumnX,
+} from './layout';
+import { UNO_CHIP } from './unoParts';
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -73,6 +83,34 @@ export function topPlateGeometry(width: number, depth: number, inset: number, co
   return geometry;
 }
 
+/** Uno outline with drilled mounting holes, in board x and negated z. */
+export function unoOutlineShape(): THREE.Shape {
+  const shape = new THREE.Shape();
+  UNO_BOARD.outline.forEach(([x, z], index) => {
+    if (index === 0) shape.moveTo(x, -z);
+    else shape.lineTo(x, -z);
+  });
+  shape.closePath();
+  for (const [x, z] of UNO_BOARD.holes) {
+    const hole = new THREE.Path();
+    hole.absarc(x, -z, UNO_BOARD.holeRadius, 0, Math.PI * 2, true);
+    shape.holes.push(hole);
+  }
+  return shape;
+}
+
+/** Flat top face of the Uno, with UVs mapped against the full board size. */
+export function unoTopGeometry(): THREE.ShapeGeometry {
+  const geometry = new THREE.ShapeGeometry(unoOutlineShape(), 24);
+  const pos = geometry.attributes.position;
+  const uv = geometry.attributes.uv;
+  for (let i = 0; i < pos.count; i += 1) {
+    uv.setXY(i, pos.getX(i) / UNO_BOARD.width + 0.5, pos.getY(i) / UNO_BOARD.depth + 0.5);
+  }
+  uv.needsUpdate = true;
+  return geometry;
+}
+
 export function makeBenchTexture(): THREE.CanvasTexture | null {
   return makeCanvasTexture(
     512,
@@ -131,14 +169,6 @@ export function makeChipTexture(): THREE.CanvasTexture | null {
     ctx.fillStyle = 'rgba(158,168,164,0.64)';
     ctx.font = `500 24px ${MONO}`;
     ctx.fillText('PADSTACK · 2643', w * 0.53, h * 0.69);
-    ctx.fillStyle = 'rgba(6,9,9,0.95)';
-    ctx.beginPath();
-    ctx.arc(0, h / 2, h * 0.16, -Math.PI / 2, Math.PI / 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(186,194,190,0.8)';
-    ctx.beginPath();
-    ctx.arc(w * 0.085, h * 0.82, 5, 0, Math.PI * 2);
-    ctx.fill();
   });
 }
 
@@ -258,9 +288,9 @@ export function makeBreadboardTexture(): THREE.CanvasTexture | null {
 
 export function makeUnoTexture(): THREE.CanvasTexture | null {
   const W = 2048;
-  const H = Math.round((W * 5.34) / 6.86);
-  const px = (x: number) => ((x + 3.43) / 6.86) * W;
-  const pz = (z: number) => ((z + 2.67) / 5.34) * H;
+  const H = Math.round((W * UNO_BOARD.depth) / UNO_BOARD.width);
+  const px = (x: number) => (x / UNO_BOARD.width + 0.5) * W;
+  const pz = (z: number) => (z / UNO_BOARD.depth + 0.5) * H;
 
   return makeCanvasTexture(W, H, (ctx, w, h) => {
     type Pt = [number, number];
@@ -325,68 +355,52 @@ export function makeUnoTexture(): THREE.CanvasTexture | null {
       ];
     };
 
-    const chipX = (i: number) => 0.45 + (i - 6.5) * 0.14;
-    const topDigital = [
-      'D0',
-      'D1',
-      'D2',
-      'D3',
-      'D4',
-      'D5',
-      'D6',
-      'D7',
-      'D8',
-      'D9',
-      'D10',
-      'D11',
-      'D12',
-      'D13',
-    ];
-    topDigital.forEach((name, i) => {
-      const pin = UNO_PIN_MAP[name];
-      if (!pin) return;
-      const pts = route(pin.x, -2.05, chipX(i), 0.47, i % 3);
+    const chipX = (column: number) => UNO_CHIP.x + (column - 6.5) * UNO_CHIP.pitch;
+    const chipTop = UNO_CHIP.z - UNO_CHIP.rowSpacing / 2;
+    const chipBottom = UNO_CHIP.z + UNO_CHIP.rowSpacing / 2;
+    const topZ = UNO_PIN_MAP.D0.z + 0.16;
+    const bottomZ = UNO_PIN_MAP.A0.z - 0.16;
+
+    // Pins run left to right from D13 to D0, in the same order as the chip side.
+    for (let n = 13; n >= 0; n -= 1) {
+      const pin = UNO_PIN_MAP[`D${n}`];
+      const column = 13 - n;
+      const pts = route(pin.x, topZ, chipX(column), chipTop, column % 3);
       trace(pts, 5);
-      if (i % 3 === 1) vias.push(pts[1]);
-    });
-
-    const analog = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5'];
-    analog.forEach((name, i) => {
-      const pin = UNO_PIN_MAP[name];
-      if (!pin) return;
-      const pts = route(pin.x, 2.05, chipX(11 - i), 0.97, i);
-      trace(pts, 5);
-      if (i % 2 === 0) vias.push(pts[pts.length - 2]);
-    });
-
-    (['SDA', 'SCL', 'AREF', 'GND3'] as const).forEach((name, i) => {
-      const pin = UNO_PIN_MAP[name];
-      if (!pin) return;
-      const stubX = pin.x - 0.18;
-      const stubZ = -1.44 - i * 0.07;
-      trace([[pin.x, -2.05], [pin.x, stubZ - 0.18], [stubX, stubZ]], 4.5);
-      vias.push([stubX, stubZ]);
-    });
-
-    trace([[1.36, 0.97], [1.62, 0.97], [1.92, 0.78]], 4.5);
-    trace([[1.22, 0.97], [1.48, 0.97], [1.78, 0.78]], 4.5);
-    vias.push([1.62, 0.97], [1.48, 0.97]);
-
-    for (let i = 0; i < 4; i += 1) {
-      const z = -1.71 + i * 0.11;
-      trace([[-2.05, z], [-1.78, z]], 4);
+      if (n % 4 === 1) vias.push(pts[1]);
     }
-    trace([[-1.16, -1.55], [-0.82, -1.55], [-0.6, -1.33], [-0.6, -0.35], [-0.46, -0.21], [-0.46, 0.47]], 4.5);
-    trace([[-1.16, -1.42], [-0.74, -1.42], [-0.52, -1.2], [-0.52, -0.22], [-0.38, -0.08], [-0.38, 0.47]], 4.5);
-    vias.push([-0.6, -1.33], [-0.52, -1.2]);
+    for (let n = 0; n < 6; n += 1) {
+      const pin = UNO_PIN_MAP[`A${n}`];
+      const pts = route(pin.x, bottomZ, chipX(8 + n), chipBottom, n);
+      trace(pts, 5);
+      if (n % 2 === 0) vias.push(pts[pts.length - 2]);
+    }
 
-    trace([[-1.33, 0.28], [-1.14, 0.28], [-1.02, 0.16]], 9);
-    trace([[-1.02, 0.16], [-1.02, 0.95]], 9);
-    trace([[-1.33, 0.48], [-1.1, 0.48], [-1.02, 0.6]], 9);
-    trace([[-1.02, 0.15], [-0.86, -0.01], [-0.45, -0.42], [-0.32, -0.42]], 8);
-    trace([[-0.85, -0.42], [-0.85, 1.45], [-0.54, 1.76], [-0.54, 2.02]], 8);
-    trace([[-0.95, -0.35], [-0.95, 1.5], [-0.28, 1.85], [-0.28, 2.02]], 7);
-    vias.push([-0.45, -0.42], [-0.54, 1.76]);
+    (['GND3', 'AREF', 'SDA', 'SCL'] as const).forEach((name, i) => {
+      const pin = UNO_PIN_MAP[name];
+      const z = -1.42 + i * 0.09;
+      trace([[pin.x, topZ], [pin.x, z - 0.1], [pin.x + 0.1, z], [-0.62 - i * 0.03, z]], 4.5);
+      vias.push([-0.62 - i * 0.03, z]);
+    });
+
+    // USB data pair to the interface chip, then serial to the main chip.
+    for (const dz of [-0.08, 0.08]) {
+      trace([[-2.48, -1.143 + dz], [-1.98, -1.143 + dz]], 5);
+    }
+    trace([[-1.42, -1.0], [-1.1, -1.0], [-0.86, -0.76], [-0.86, 0.3], [-0.6, 0.56], [-0.3, 0.56], [-0.3, chipTop]], 4.5);
+    trace([[-1.42, -0.9], [-1.16, -0.9], [-0.96, -0.7], [-0.96, 0.34], [-0.66, 0.64], [-0.1, 0.64], [-0.05, chipTop]], 4.5);
+
+    // Jack, regulator, capacitors and the supply pins.
+    trace([[-2.28, 1.75], [-2.05, 1.75], [-1.85, 1.55], [-1.85, 1.15]], 12);
+    trace([[-2.45, 0.62], [-2.1, 0.62], [-1.85, 0.87], [-1.85, 1.15]], 12);
+    trace([[-1.85, 1.15], [-1.1, 1.15]], 12);
+    for (const name of ['5V', 'GND1', 'VIN'] as const) {
+      const pin = UNO_PIN_MAP[name];
+      const lane = name === '5V' ? 1.62 : name === 'GND1' ? 1.72 : 1.82;
+      trace([[pin.x, bottomZ], [pin.x, lane + 0.1], [pin.x - 0.1, lane], [-0.9, lane], [-1.05, lane - 0.15], [-1.05, 1.3]], 9);
+    }
+    trace([[UNO_PIN_MAP['3V3'].x, bottomZ], [UNO_PIN_MAP['3V3'].x, 2.02], [-1.3, 2.02]], 7);
+    vias.push([-1.3, 2.02], [-0.86, -0.3], [-0.96, -0.3]);
 
     for (const [x, z] of vias) {
       ctx.beginPath();
@@ -411,45 +425,38 @@ export function makeUnoTexture(): THREE.CanvasTexture | null {
       ctx.fillText(text, px(x), pz(z));
     };
 
-    silk('DIGITAL', 0.88, -1.38, 31, 600, 0.72);
-    silk('POWER', -0.42, 1.38, 31, 600, 0.72);
-    silk('ANALOG', 2.42, 1.38, 31, 600, 0.72);
-    silk('UNO R3', 0.9, -1.0, 52, 700, 0.6);
-    silk('PADSTACK', 0.9, -0.87, 19, 500, 0.44);
+    silk('DIGITAL (PWM ~)', 1.45, -1.78, 32, 600, 0.78);
+    silk('POWER', 0.26, 1.72, 30, 600, 0.78);
+    silk('ANALOG IN', 2.29, 1.72, 30, 600, 0.78);
+    silk('UNO R3', 1.35, -0.72, 104, 700, 0.88);
+    silk('PADSTACK BENCH MODEL', 1.35, -0.4, 23, 500, 0.62);
 
-    ctx.font = `600 29px ${MONO}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.strokeStyle = 'rgba(230,238,231,0.55)';
+    ctx.strokeStyle = 'rgba(230,238,231,0.6)';
     ctx.lineWidth = 3;
-    UNO_PINS.forEach((pin, index) => {
-      let inside = pin.side === 'top' ? pin.z + 0.37 : pin.z - 0.37;
-      if (pin.side === 'bottom' && (index - 18) % 2 === 1) inside -= 0.13;
-      ctx.fillStyle = 'rgba(236,243,237,0.92)';
-      ctx.fillText(pin.label, px(pin.x), pz(inside));
-      const tickStart = pin.side === 'top' ? pin.z + 0.17 : pin.z - 0.17;
-      const tickEnd = pin.side === 'top' ? pin.z + 0.07 : pin.z - 0.07;
-      ctx.beginPath();
-      ctx.moveTo(px(pin.x), pz(tickStart));
-      ctx.lineTo(px(pin.x), pz(tickEnd));
-      ctx.stroke();
-    });
+    for (const pin of UNO_PINS) {
+      const inward = pin.side === 'top' ? 1 : -1;
+      const text = `${UNO_PWM_PINS.has(pin.name) ? '~' : ''}${pin.name}`;
+      ctx.save();
+      ctx.translate(px(pin.x), pz(pin.z + inward * 0.2));
+      // Turned labels leave room for every name at the true 2.54 mm pitch.
+      ctx.rotate(pin.side === 'top' ? Math.PI / 2 : -Math.PI / 2);
+      ctx.textAlign = 'left';
+      ctx.font = `600 36px ${MONO}`;
+      ctx.fillStyle = 'rgba(240,246,241,0.96)';
+      ctx.fillText(text, 0, 2);
+      ctx.restore();
+    }
 
-    silk('16.000', 2.15, 1.0, 22, 600, 0.7);
-    silk('U1', -0.6, 0.28, 22, 600, 0.65);
-    silk('U2', -1.45, -1.05, 22, 600, 0.65);
-    silk('RESET', -1.9, -2.39, 20, 600, 0.72);
-    silk('7-12V DC', -1.86, 1.12, 22, 600, 0.65);
-    silk('ICSP', 3.08, -0.38, 19, 600, 0.65);
-    silk('ON', 2.08, -1.48, 17, 600, 0.72);
-    silk('L', 2.4, -1.48, 17, 600, 0.72);
-    silk('TX', 2.72, -1.48, 17, 600, 0.72);
-    silk('RX', 3.04, -1.48, 17, 600, 0.72);
-
-    ctx.fillStyle = 'rgba(230,239,232,0.55)';
-    ctx.beginPath();
-    ctx.arc(px(-0.6), pz(0.42), 4.5, 0, Math.PI * 2);
-    ctx.fill();
+    silk('USB', -2.15, -0.4, 24, 600, 0.6);
+    silk('RESET', -2.86, -1.84, 20, 600, 0.8);
+    silk('7-12V DC', -2.8, 1.24, 22, 600, 0.72);
+    silk('ICSP', 3.05, 0.42, 21, 600, 0.72);
+    silk('ON', 2.72, -1.08, 20, 600, 0.8);
+    silk('L', -0.02, -1.34, 20, 600, 0.8);
+    silk('TX', -0.02, -1.0, 20, 600, 0.8);
+    silk('RX', -0.02, -0.78, 20, 600, 0.8);
 
     const edge = ctx.createLinearGradient(0, 0, 0, h);
     edge.addColorStop(0, 'rgba(0,0,0,0.12)');

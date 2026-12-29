@@ -15,7 +15,7 @@ The spec is version 1 with:
 - `project`: saved project id and name.
 - `template`: `uno-r3-shield`.
 - `width_mm` 68.58, `height_mm` 53.34, `thickness_mm` 1.6.
-- `mounting_holes`: H1 to H4 at (`+/-30.5`, `+/-19.5`) mm, diameter 3.2 mm.
+- `mounting_holes`: H1 (-19.05, 24.13), H2 (31.75, 8.89), H3 (-20.32, -24.13) and H4 (31.75, -19.05) mm, diameter 3.2 mm.
 - `headers`: J1 to J4 with `pin_count`, center `x_mm`/`y_mm`, pitch 2.54 mm and per-pin `name`, `x_mm`, `y_mm`, `anchor`.
 - `parts`: parsed parts with `id`, `ref`, safe tscircuit `name`, `kind`, `value`, `color`, `pins` (logical pin to net id), `pin_anchors`, `pcb_pins`, `footprint`, `height_mm`, `x_mm`, `y_mm`, `rotation_deg`.
 - `nets`: from `analyze_project` on the saved project, with `anchors`, `label`, `board_pins`, `board_pin_labels`, `nodes` (header or part pins with PCB selectors) and `traceable`.
@@ -26,16 +26,28 @@ The spec is version 1 with:
 
 ## Uno R3 shield scope
 
-The first carrier template is an Arduino Uno R3 shield. Header positions come from `web/src/scene/layout.ts` pin `x`/`z` values scaled by 10 mm per unit, with `y = -z * 10`:
+The first carrier template is an Arduino Uno R3 shield. Every position comes from `server/padstack_server/uno_r3.json`, which also drives the 3D bench and the casing. The numbers are the pads and holes of KiCad's `Module:Arduino_UNO_R3_WithMountingHoles`, moved so that 0, 0 is the board centre. Seen from above with USB on the left:
 
-| Header | Pins | Pin count | Center (mm) |
+| Header | Pins from pin 1 | Pin count | Center (mm) |
 | --- | --- | --- | --- |
-| J1 | D0 to D7 | 8 | (-4.11, 22.2) |
-| J2 | D8 to D13, GND3, AREF, SDA, SCL | 10 | (20.03, 22.2) |
-| J3 | NC, IOREF, RESET, 3V3, 5V, GND1, GND2, VIN | 8 | (-4.11, -22.2) |
-| J4 | A0 to A5 | 6 | (24.15, -22.2) |
+| J1 | D0 to D7, right to left | 8 | (20.32, 24.13) |
+| J2 | D8 to D13, GND3, AREF, SDA, SCL, right to left | 10 | (-4.06, 24.13) |
+| J3 | NC, IOREF, RESET, 3V3, 5V, GND1, GND2, VIN | 8 | (2.54, -24.13) |
+| J4 | A0 to A5 | 6 | (22.86, -24.13) |
 
-Parts use deterministic slots in a 7 by 4 grid inside the header rows and mounting holes. The suggested through-hole footprints and heights are:
+D7 and D8 are 4.06 mm apart, not 2.54 mm. That is the real Uno spacing.
+
+`server/tests/test_geometry.py` holds its own copy of the KiCad numbers. It checks the pin map, the PCB spec, the casing and, when `tsci` is installed, the pads and holes in the exported Circuit JSON.
+
+Before 2026-12-29 the model was wrong: the header rows were 44.4 mm apart instead of 48.26 mm, the digital pins ran in the wrong direction and the holes formed a rectangle. Do not use boards or cases exported before that date.
+
+## Fit check
+
+`GET /api/projects/{id}/pcb/fit-check.svg` draws the shield at true scale without `tsci`. `view=letter` (default) and `view=a4` return a page to print at 100%, with a 50 mm bar to check the printer. `view=board` returns the drawing shown in the PCB panel. Print the page, lay it on the real board and push a pin through the corner pads. It checks positions only, not the circuit or part heights.
+
+## Parts
+
+Parts use deterministic slots in a 6 by 4 grid inside the header rows and mounting holes. No slot sits over the USB shell or the DC jack, where soldered leads could touch metal. The suggested through-hole footprints and heights are:
 
 | Kind | Footprint | Height (mm) |
 | --- | --- | --- |
@@ -47,14 +59,14 @@ The TSX file has no imports. It declares the board outline, four holes, four pin
 
 Nets with fewer than two physical pins are not traced. Unsupported parts, unconnected parts, unknown anchors and unrouted nets appear as warnings in the JSON spec and as comment lines in the TSX so nothing is dropped silently.
 
-The TSX sets `placementDrcChecksDisabled` on the board. This is deliberate: the fixed header centers place the J2 and J4 courtyards within 0.15 mm of the right-side mounting-hole courtyard, although copper clearance is about 0.35 mm. Disabling placement DRC checks lets the tscircuit autorouter route traces at the required coordinates. Treat the routed layout as a starting point, not a verified fabrication layout.
+The TSX sets `placementDrcChecksDisabled` on the board. The real Uno positions put header and mounting-hole courtyards close together (SCL is 3.56 mm from a hole centre), and tscircuit rejects that. Disabling placement DRC checks lets the tscircuit autorouter route traces at the required coordinates. Treat the routed layout as a starting point, not a verified fabrication layout.
 
 Current limits:
 
-- Header, hole and connector positions are modeled. The USB-B and DC barrel jack entries are marked `modeled: true` and are not footprints on the shield. Measure the physical board before ordering an enclosure.
+- Header, hole and connector positions come from the KiCad footprint and have not been checked against a physical board here. Clone boards can differ, so print the fit check. The USB-B and DC barrel jack entries are marked `modeled: true` and are not footprints on the shield. Measure the physical board before ordering an enclosure.
 - Pushbuttons map to tscircuit's `pushbutton` footprint. The component model uses `pin1` and `pin2` as the two switch contacts; footprint holes 3 and 4 stay unconnected in the TSX.
 - Only one Arduino Uno R3 board instance is modeled. Extra boards produce a warning.
-- Placement supports 28 slots. More parts reuse slots and produce a `placement_overflow` warning.
+- Placement supports 24 slots. More parts reuse slots and produce a `placement_overflow` warning.
 - The generated layout uses tscircuit's autorouter. Padstack does not run ERC, DRC or electrical sign-off.
 - tscircuit CLI output may change between releases. Verify footprints, drill files, silkscreen and copper before ordering.
 

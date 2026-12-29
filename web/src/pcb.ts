@@ -168,6 +168,29 @@ export function pcbExportUrl(projectId: string, format: PcbExportKey): string {
   return `/api/projects/${encodeURIComponent(projectId)}/pcb/export/${format}`;
 }
 
+export type FitCheckView = 'board' | 'letter' | 'a4';
+
+/** True-scale drawing. The revision keeps the browser from showing an old one. */
+export function pcbFitCheckUrl(projectId: string, view: FitCheckView, revision?: number | null): string {
+  const query = new URLSearchParams({ view });
+  if (revision !== undefined && revision !== null) query.set('rev', String(revision));
+  return `/api/projects/${encodeURIComponent(projectId)}/pcb/fit-check.svg?${query}`;
+}
+
+export async function downloadFitCheck(projectId: string, view: FitCheckView): Promise<PcbDownload> {
+  const response = await fetch(pcbFitCheckUrl(projectId, view), {
+    headers: { Accept: 'image/svg+xml' },
+  });
+  if (!response.ok) throw await parseError(response);
+  return {
+    blob: await response.blob(),
+    filename: filenameFromDisposition(
+      response.headers.get('content-disposition'),
+      `${projectId}-fit-check-${view}.svg`,
+    ),
+  };
+}
+
 export async function fetchPcbSpec(
   projectId: string,
   signal?: AbortSignal,

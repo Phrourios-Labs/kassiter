@@ -11,6 +11,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 
 from .api_projects import _error, _get_store
+from .fit_template import VIEWS, render_fit_template
 from .pcb import build_board_spec
 from .pcb_tscircuit import (
     EXPORT_FORMATS,
@@ -112,6 +113,27 @@ def get_pcb_tscircuit(project_id: str, request: Request):
         content=generate_tsx(project),
         media_type="text/plain",
         headers=_attachment_headers(filename),
+    )
+
+
+@router.get("/projects/{project_id:path}/pcb/fit-check.svg")
+def get_pcb_fit_check(project_id: str, request: Request, view: str = "letter"):
+    """True-scale drawing: view=letter or a4 prints, view=board is a preview."""
+    if view not in VIEWS:
+        return _error(
+            400, "invalid_view", f"Unknown view. Use one of: {', '.join(VIEWS)}."
+        )
+    store = _get_store(request)
+    if isinstance(store, JSONResponse):
+        return store
+    project, error = _load_project(store, project_id)
+    if error is not None:
+        return error
+    filename = _download_filename(project_id, f"fit-check-{view}.svg")
+    return Response(
+        content=render_fit_template(build_board_spec(project), view),
+        media_type="image/svg+xml",
+        headers=None if view == "board" else _attachment_headers(filename),
     )
 
 

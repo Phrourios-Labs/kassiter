@@ -303,7 +303,7 @@ function BenchStage() {
   return (
     <>
       <RoundedBox
-        args={[80, 0.4, 60]}
+        args={[110, 0.4, 84]}
         radius={0.16}
         smoothness={2}
         position={[0, -0.28, 0]}
@@ -313,7 +313,7 @@ function BenchStage() {
       </RoundedBox>
 
       <RoundedBox
-        args={[76, 0.08, 55]}
+        args={[106, 0.08, 79]}
         radius={0.035}
         smoothness={2}
         position={MAT_POSITION}

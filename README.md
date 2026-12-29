@@ -16,7 +16,7 @@ Status: December 2026, v0.2.0. A [Phrourios Labs](https://labs.phrourios.com/) p
 - **Guided lessons.** Five solver-graded lessons: Blink on Uno, Ohm's law, series resistors, parallel resistors and LED current. Each step checks the real circuit and offers a hint.
 - **Live schematic.** Generates an SVG schematic from the solved netlist with ANSI resistor, LED, pushbutton, supply and ground symbols, current labels and SVG download.
 - **Firmware.** Edit `main.ino`, compile on the server with `arduino-cli` for `arduino:avr:uno`, and run the returned Intel HEX in `avr8js` with Timer0/1/2. PB5 drives D13 on the bench; compiler errors show in the panel. A built-in Blink image works without the toolchain.
-- **Carrier PCB.** Builds an Uno R3 shield spec from the project parts, headers and nets. Exports a tscircuit TSX project, Gerbers, KiCad project, PCB and schematic SVG, Circuit JSON and readable netlist through a local `tsci` CLI.
+- **Carrier PCB.** Builds an Uno R3 shield spec from the project parts, headers and nets. Exports a tscircuit TSX project, Gerbers, KiCad project, PCB and schematic SVG, Circuit JSON and readable netlist through a local `tsci` CLI. A true-scale fit check prints on Letter or A4 paper to compare with your real board.
 - **Casing and build review.** Generates a two-part Replicator BuildProgram with standoffs, M3 screw holes and port openings. Import a `padstack-casing/v1` package from Replicator to check fit, alignment, openings, component clearance and print report. Build review combines circuit, firmware compile, casing, print and export checks into one Ready, Review warnings or Not ready result.
 - **Hardware probe.** Scans serial ports and compares live bench-probe readings with the saved project's expected voltages through a read-only JSON-lines protocol. The ESP32 sketch documents 3.3 V limits and divider requirements.
 - **Local agent, camera, voice and photos.** A bounded local tool loop reads the project, checks the circuit, highlights parts, proposes patches for Apply, requests camera frames and annotates photos. Push-to-talk uses `whisper-cli`; responses can speak through local Kokoro.
@@ -26,7 +26,7 @@ Status: December 2026, v0.2.0. A [Phrourios Labs](https://labs.phrourios.com/) p
 
 | Build review and imported casing | Carrier PCB and exports |
 | --- | --- |
-| ![Imported Replicator casing with 11 passing fit checks and a Ready build review](docs/images/casing.webp) | ![Uno R3 shield spec, tscircuit export controls and generated PCB preview](docs/images/pcb.webp) |
+| ![Imported casing that passes 11 fit checks, next to a Ready build review](docs/images/casing.webp) | ![Uno R3 shield layout at true scale with the printable fit check](docs/images/pcb.webp) |
 
 <p align="center"><img src="docs/images/mobile.webp" width="300" alt="Padstack phone layout with a fixed bench, tabbed dock sheet and lesson selector"></p>
 
@@ -104,7 +104,7 @@ Licences and prior art are in [docs/REFERENCES.md](docs/REFERENCES.md).
 ## Scope and limits
 
 - The DC solver covers 5 V, 3V3, D13, resistors, LEDs and buttons. It is not a transient or AC SPICE engine.
-- PCB export targets the Uno R3 shield layout. Connector positions are modeled; verify footprints and fabrication files before ordering. Padstack does not claim electrical sign-off.
+- PCB export targets the Uno R3 shield layout, with positions from KiCad's Uno footprint. No board has been made from it yet: print the fit check, lay it on your Uno and verify the fabrication files before ordering. Padstack does not claim electrical sign-off.
 - Casing checks use modeled geometry and a print report. Test print and physical fit checks remain necessary.
 - ESP32 emulation is not built. The ESP32 bench-probe sketch is provided for live measurements and has not been compiled or tested on hardware here.
 - Live browser checks used software WebGL in headless Chromium. Physical touch, camera, microphone and live model turns need verification on the target device.
