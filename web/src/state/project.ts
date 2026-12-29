@@ -23,6 +23,7 @@ import type {
   HighlightAction,
   LedColor,
   Mode,
+  OutputState,
   Part,
   PatchAction,
   PlaceDraft,
@@ -76,6 +77,7 @@ type ProjectState = {
   conflictProject: ProjectDoc | null;
   circuit: CircuitResult | null;
   circuitError: string | null;
+  runtimeOutputs: Record<string, OutputState>;
   past: ProjectDoc[];
   future: ProjectDoc[];
   editSeq: number;
@@ -132,6 +134,7 @@ type ProjectState = {
   setWireColorById: (id: string, color: string) => void;
   setBenchPower: (on: boolean) => void;
   setOutput: (pin: string, state: 'high' | 'low' | 'off') => void;
+  setRuntimeOutput: (pin: string, state: OutputState) => void;
   updateFirmwareFile: (path: string, content: string) => void;
 
   sendAgentMessage: (
@@ -216,10 +219,18 @@ export const useProject = create<ProjectState>((set, get) => {
   async function runCircuit() {
     const project = get().project;
     if (!project) return;
+    const runtime = get().runtimeOutputs;
+    const checked =
+      Object.keys(runtime).length > 0
+        ? {
+            ...project,
+            bench: { ...project.bench, outputs: { ...project.bench.outputs, ...runtime } },
+          }
+        : project;
     const run = ++circuitRun;
     const projectId = project.id;
     try {
-      const result = await checkCircuit(project);
+      const result = await checkCircuit(checked);
       if (run !== circuitRun) return;
       if (get().project?.id !== projectId) return;
       set({ circuit: result, circuitError: null });
@@ -456,6 +467,7 @@ export const useProject = create<ProjectState>((set, get) => {
       notice: null,
       circuit: null,
       circuitError: null,
+      runtimeOutputs: {},
       tool: 'select',
       placeDraft: null,
       movePartId: null,
@@ -488,6 +500,7 @@ export const useProject = create<ProjectState>((set, get) => {
     conflictProject: null,
     circuit: null,
     circuitError: null,
+    runtimeOutputs: {},
     past: [],
     future: [],
     editSeq: 0,
@@ -957,6 +970,21 @@ export const useProject = create<ProjectState>((set, get) => {
         if (state === 'off') delete doc.bench.outputs[pin];
         else doc.bench.outputs[pin] = state;
       });
+    },
+
+    setRuntimeOutput(pin: string, state: OutputState) {
+      if (!/^D([2-9]|1[0-3])$/.test(pin)) return;
+      const current = get().runtimeOutputs;
+      if (state === 'off') {
+        if (!(pin in current)) return;
+        const runtimeOutputs = { ...current };
+        delete runtimeOutputs[pin];
+        set({ runtimeOutputs });
+      } else {
+        if (current[pin] === state) return;
+        set({ runtimeOutputs: { ...current, [pin]: state } });
+      }
+      scheduleCircuit(30);
     },
 
     updateFirmwareFile(path: string, content: string) {

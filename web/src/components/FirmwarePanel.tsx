@@ -40,6 +40,7 @@ export function FirmwarePanel() {
       const simulation = simRef.current;
       simRef.current = null;
       simulation?.stop();
+      useProject.getState().setRuntimeOutput('D13', 'off');
     };
   }, [projectId]);
 
@@ -56,17 +57,17 @@ export function FirmwarePanel() {
   const running = simState.running;
 
   const syncPin13 = (high: boolean) => {
-    const store = useProject.getState();
-    const desired: 'high' | 'low' = high ? 'high' : 'low';
-    if ((store.project?.bench.outputs.D13 ?? 'off') !== desired) {
-      store.setOutput('D13', desired);
-    }
+    useProject.getState().setRuntimeOutput('D13', high ? 'high' : 'low');
   };
 
   const handleRun = () => {
     simRef.current?.stop();
+    useProject.getState().setRuntimeOutput('D13', 'off');
     const simulation = new FirmwareSimulation({
-      onState: setSimState,
+      onState: (next) => {
+        setSimState(next);
+        if (!next.running) useProject.getState().setRuntimeOutput('D13', 'off');
+      },
       onPin13: syncPin13,
     });
     simRef.current = simulation;
@@ -77,6 +78,7 @@ export function FirmwarePanel() {
     const simulation = simRef.current;
     if (!simulation) {
       setSimState(IDLE_SIM);
+      useProject.getState().setRuntimeOutput('D13', 'off');
       return;
     }
     setSimState(simulation.stop());
@@ -182,8 +184,8 @@ export function FirmwarePanel() {
       )}
 
       <p className="small-note" id={noteId}>
-        Run executes the built-in compiled Blink image (ATmega328P, PB5/D13). Sketch edits save
-        to the project, but source compilation is not built yet.
+        Run executes the built-in compiled Blink image (ATmega328P, PB5/D13) and overrides D13
+        while it runs. Sketch edits save to the project, but source compilation is not built yet.
       </p>
     </section>
   );
