@@ -24,28 +24,38 @@ On the server copy `deploy/padstack.env.example` to `deploy/padstack.env` and in
 |---|---|
 | `server/padstack_server/main.py` | FastAPI app, security headers, health, circuit check route, static PWA mount |
 | `server/padstack_server/config.py` | loopback defaults, paths and local service settings (`PADSTACK_*` env) |
-| `server/padstack_server/store.py` | project folders, atomic JSON saves, revisions, firmware files, assets, annotations, chat |
-| `server/padstack_server/api_projects.py` | project, asset, annotation and chat routes |
+| `server/padstack_server/store.py` | project folders, atomic JSON saves, revisions, firmware files, assets, annotations, chat, optional casing record |
+| `server/padstack_server/archive.py` | validated project archive export and import |
+| `server/padstack_server/api_projects.py` | project, asset, annotation, chat and archive routes |
 | `server/padstack_server/boards.py` | board pin data (`arduino-uno-r3`) |
-| `server/padstack_server/circuit.py` | net extraction, DC solver, warnings, blink lesson progress |
-| `server/padstack_server/fabrication.py` | deterministic netlist, BOM CSV and build-sheet Markdown from solver nets |
-| `server/padstack_server/api_fabrication.py` | export download routes |
+| `server/padstack_server/circuit.py` | net extraction, DC solver, diagnostics, probes, lesson dispatch |
+| `server/padstack_server/lessons.py` | five solver-graded DC lessons |
+| `server/padstack_server/instruments.py`, `api_instruments.py` | voltage, current, power, resistance, continuity API |
+| `server/padstack_server/fabrication.py`, `api_fabrication.py` | deterministic netlist, BOM CSV and build-sheet Markdown |
+| `server/padstack_server/firmware_compile.py`, `api_firmware.py` | arduino-cli compile endpoint |
+| `server/padstack_server/pcb.py`, `pcb_tscircuit.py`, `api_pcb.py` | Uno shield spec, tscircuit TSX and cached tsci exports |
+| `server/padstack_server/mechanical.py`, `api_mechanical.py` | Replicator BuildProgram, casing package validation, fit review |
+| `server/padstack_server/readiness.py`, `api_readiness.py` | combined build review |
+| `server/padstack_server/hardware.py`, `api_hardware.py` | serial port scan and read-only bench-probe compare |
 | `server/padstack_server/agent.py` | bounded local model tool loop and frame-request sessions |
 | `server/padstack_server/voice.py` | whisper-cli transcription and Kokoro speech client |
 | `server/padstack_server/api_agent.py` | agent chat and voice HTTP routes |
 | `web/src/App.tsx` | application shell, project name, mode switch, stage controls, undo keys |
 | `web/src/scene/` | procedural Three.js bench: textured Uno, breadboard, parts, wires, lighting, highlights, focus, camera fit |
+| `web/src/schematic.ts` | deterministic SVG schematic layout and symbols |
 | `web/src/state/` | Zustand project state, autosave, undo/redo, runtime outputs, agent actions, patch ops |
 | `web/src/firmware.ts` | Blink Intel HEX, avr8js simulation, D13 runtime override support |
 | `web/src/firmware/` | bare-metal Blink source, deterministic HEX generator and README |
-| `web/src/components/` | project list, exports, lesson, parts tray, inspector, diagnostics, firmware sketchbook, agent panel, photo panel |
+| `web/src/components/` | project list, exports, build review, lesson, parts, inspector, diagnostics, meter, schematic, hardware, PCB, casing, firmware, agent, photo panels |
 | `web/src/media.ts` | image resize, camera frame capture, 16 kHz mono WAV encoding |
 | `web/public/` | PWA manifest, service worker, icons |
+| `firmware/esp32-bench-probe/` | ESP32 serial bench-probe sketch (not compiled in this repo) |
 | `deploy/` | systemd user unit and environment template for workstation |
 | `docs/ARCHITECTURE.md` | system boundaries and decisions |
 | `docs/PLAN.md` | phases and proof checks |
 | `docs/PHASE1_SPEC.md` | Phase 1 contract: document shape, anchors, store API, solver output, agent API |
-| `docs/REFERENCES.md` | prior art and licence notes |
+| `docs/PCB.md`, `docs/CASING.md`, `docs/HARDWARE.md` | board export, casing package, bench-probe protocol and limits |
+| `docs/REFERENCES.md`, `docs/RESEARCH.md` | prior art, licences, annotated research and design implications |
 | `docs/BRAND.md` | name, tokens, visual rules |
 
 ## Invariants
@@ -59,6 +69,6 @@ On the server copy `deploy/padstack.env.example` to `deploy/padstack.env` and in
 7. **Procedural geometry first.** Parts and boards are built in code. No downloaded model files, textures or remote assets.
 8. **Check every claim.** Run `./scripts/check.sh` and report the real output. If a feature is not wired, the UI says so.
 
-## Current state (Phase 2 in progress, 2026-12-29)
+## Current state (working build, 2026-12-29)
 
-The interactive bench, project store with undo and autosave, DC circuit check, Blink lesson, local agent tool loop, camera frame request, push-to-talk STT, Kokoro TTS endpoint, photo upload with annotations, PWA and tailnet deployment exist. On 2026-12-29 the UI and 3D bench were redesigned, projects gained firmware sketch files with a real ATmega328P Blink simulation in `avr8js`, and the server gained netlist, BOM and build-sheet exports. Automated tests pass and the server runs as `padstack.service` on workstation behind `tailscale serve` on port 8768. Source compilation, more boards, USB hardware tools, KiCad and Replicator bridges are not built yet; the UI does not claim they are. The browser visual check and live model inference were not run in the build session because the Browser switch was off and the GPU was left idle; verify those in the next session.
+The interactive bench, project store with undo and autosave, structured DC diagnostics, virtual meter, five solver-graded lessons, live schematic, firmware source compile with `arduino-cli` and Blink simulation in `avr8js`, local agent tool loop, camera frame request, push-to-talk STT, Kokoro TTS endpoint, photo upload with annotations, project archives, Uno shield PCB exports through `tscircuit`, Replicator casing generation and import review, build readiness, serial bench probe, PWA and tailnet deployment exist. Automated tests and headless browser checks cover desktop and phone layouts. Physical touch, camera and microphone hardware, live model turns, ESP32 bench-probe hardware and test prints remain unverified. KiCad ERC/DRC, live Replicator MCP editing, RP2040 and ESP32 emulation are not built, and the UI does not claim they are.

@@ -44,12 +44,13 @@ These are lab services on the workstation, not third-party cloud endpoints:
 
 All of these stay loopback or tailnet. No app traffic goes to an outside host.
 
-Padstack server dependencies are permissive: FastAPI (MIT), Uvicorn (BSD-3-Clause), pydantic (MIT), httpx (BSD-3-Clause), python-multipart (Apache-2.0), pyserial (BSD-3-Clause), pytest (MIT, development only). Frontend dependencies remain MIT/Apache-2.0 as listed above; the 2026-12-29 firmware slice added `avr8js` 0.21.2 (MIT). Fabrication exports use only the Python standard library and existing solver modules.
+Padstack server dependencies are permissive: FastAPI (MIT), Uvicorn (BSD-3-Clause), pydantic (MIT), httpx (BSD-3-Clause), python-multipart (Apache-2.0), pyserial (BSD-3-Clause), pytest (MIT, development only). Frontend dependencies remain MIT/Apache-2.0 as listed above; the 2026-12-29 firmware slice added `avr8js` 0.21.2 (MIT). Fabrication, diagnostics, meter, archive, PCB spec, casing and readiness modules use only the Python standard library and existing solver modules. `tscircuit` is not bundled; the local `tscircuit` CLI (version 0.0.3393 installed outside the repo) runs as a separate process for PCB exports. `arduino-cli` 1.6.1 with `arduino:avr` 1.8.8 runs as a separate local process for firmware compile. Replicator 0.4.0 (MIT) runs as an optional local Python process for `tools.check` and `tools.printcheck` validation; casing generation and review run without it.
 
 Deployment note (2026-12-28): on workstation the whisper model is `/home/user/kaiwa/models/ggml-small.bin`; `whisper-cli` runs with `-ng` on CPU. Kokoro TTS is configured at `https://gpu-host.example.ts.net:8880` but was unreachable while gpu-host was offline; the API reports 503 until the service is up.
 
 ## Hardware tools to grow into
 
+- Built 2026-12-29: read-only serial bench probe (`GET /api/hardware/ports`, `POST /api/hardware/probe`) and `firmware/esp32-bench-probe/bench_probe.ino`; details in `docs/HARDWARE.md`. No flashing or supply writes exist yet.
 - `hardware-lab/software/lab-mcp`: read-only tools first; gated writes with audit; plain refusal for dangerous calls.
 - `hardware-lab/docs/ai-integration.md`: policy and agent roles.
 - `hardware-lab/docs/software-stack.md`: workstation packages, including KiCad, PlatformIO, OpenOCD and esptool.

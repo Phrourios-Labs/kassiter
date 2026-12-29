@@ -101,12 +101,12 @@ Sources:
 
 Product decisions:
 
-1. Add a canonical netlist model with board, part, pin, net, value and footprint fields. Make exports read this model.
+1. Add a canonical netlist model with board, part, pin, net, value and footprint fields. Make exports read this model. The Uno shield implementation is in `docs/PCB.md`.
 2. Generate a human-readable schematic from the same model. Keep schematic and breadboard in sync through the project document.
-3. Add KiCad schematic export, netlist export and `kicad-cli` ERC and DRC runs as separate checks. Never claim electrical sign-off from Padstack's own check.
+3. Add KiCad schematic export, netlist export and `kicad-cli` ERC and DRC runs as separate checks. Never claim electrical sign-off from Padstack's own check. `tscircuit` exports a KiCad project today; direct `kicad-cli` ERC and DRC runs remain open.
 4. Use constraint checks and deterministic verifiers before any generative schematic or layout suggestion.
 5. Keep BOM fields useful for real purchasing: reference, kind, value, package, notes and optional manufacturer part number.
-6. Add layout assistance later: stripboard and PCB placement with explicit geometric and electrical constraints.
+6. Add layout assistance later: stripboard and PCB placement with explicit geometric and electrical constraints. The casing exchange and fit review are documented in `docs/CASING.md`.
 
 ## Firmware, emulation and hardware probes
 
@@ -131,7 +131,7 @@ Limits and next steps:
 2. Move long simulations to a Web Worker before adding RP2040 or ESP32 targets.
 3. Add a serial monitor and simulated GPIO inputs before calling the firmware workflow complete.
 4. Treat a physical ESP32 as a measurement device, not a trusted source. Use a defined serial JSON protocol, 3.3 V-safe inputs, resistor dividers for higher voltages and clear channel labels.
-5. Compare live readings with solver expectations and label differences as findings, not automatic proof of a wiring fault.
+5. Compare live readings with solver expectations and label differences as findings, not automatic proof of a wiring fault. Protocol 1 and the ESP32 hardware limits are in `docs/HARDWARE.md`.
 
 ## Accessibility and delivery
 

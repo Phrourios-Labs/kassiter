@@ -56,17 +56,18 @@ Proof (2026-12-29):
 Built 2026-12-29:
 
 - Firmware sketchbook in `ProjectDoc.firmware` with default Blink `main.ino`, optional for old projects; `FirmwarePanel` textarea with undo and autosave; reset to built-in Blink source.
-- Real bare-metal ATmega328P Blink Intel HEX generated deterministically by `web/src/firmware/build_blink.py`; avr8js `CPU` and `AVRIOPort` run at 16 MHz in 16 ms batches, watch PB5 (D13) and drive D13 through a runtime output override on the bench. `npm --prefix web run check:blink` proves PB5 toggles at one-second intervals. Source compilation from the editor is not built; the simulation runs the built-in image and says so in the UI.
-- Server tests for firmware defaults, validation and old projects without firmware (16 tests).
+- Real bare-metal ATmega328P Blink Intel HEX generated deterministically by `web/src/firmware/build_blink.py`; avr8js `CPU`, `AVRIOPort` and Timer0/1/2 run at 16 MHz in 16 ms batches, watch PB5 (D13) and drive D13 through a runtime output override on the bench. `npm --prefix web run check:blink` proves PB5 toggles at one-second intervals.
+- Source compilation built 2026-12-29: `POST /api/projects/{id}/firmware/compile` runs `arduino-cli` 1.6.1 with `arduino:avr` 1.8.8 for `arduino:avr:uno`, returns Intel HEX and diagnostics, and the Firmware panel compiles the saved sketch then runs the returned bytes. The default Blink sketch compiles to 924 bytes of program storage and 9 bytes of globals. The built-in Blink image remains as a no-toolchain fallback.
+- Server tests for firmware defaults, validation, compilation and old projects without firmware.
 
 Still open:
 
-- Firmware editor and file tree are minimal (entry file plus source editor); compile with arduino-cli or PlatformIO on the server from edited source.
-- AVR emulation beyond the built-in Blink image; RP2040 emulation with `rp2040js` in a Web Worker; multi-board projects; serial monitor.
+- Firmware editor and file tree are minimal (entry file plus source editor); add sketch files and PlatformIO support.
+- AVR emulation beyond compiled Blink sketches; RP2040 emulation with `rp2040js` in a Web Worker; multi-board projects; serial monitor.
 - Circuit coupling beyond D13 output override; GPIO inputs and virtual parts.
 - ESP32 first pass on local QEMU, GPIO and serial bridged to the bench.
 - Board templates: Uno R3 exists; Pico, ESP32 DevKit, Nano, Mega, C3/S3 and Pi 4/5 pinouts come next.
-- Real hardware: serial scan and read from `lab-mcp`; build and flash through esptool, avrdude, OpenOCD, picotool behind explicit approval; audit entries.
+- Real hardware: flash through esptool, avrdude, OpenOCD or picotool behind explicit approval; audit entries. The read-only serial bench probe exists now.
 - Lab mode diagnostics: serial console, logic/serial capture import, scope snapshot read.
 
 Exit check: blink on the Uno simulator, then the same project flashes a real board over USB after one approval; the serial monitor confirms the run; the audit log holds the flash command and result.
@@ -76,21 +77,38 @@ Exit check: blink on the Uno simulator, then the same project flashes a real boa
 Built 2026-12-29:
 
 - Backend fabrication exports: deterministic netlist JSON, BOM CSV and build-sheet Markdown from the project and solver nets, with tests. Routes live under `/api/projects/{id}/export/`; the Exports panel flushes pending saves and downloads them.
+- Project archives: `GET /api/projects/{id}/archive.zip` and `POST /api/projects/import` with path, size, hash and shape checks; import creates a new project id at revision 1.
+- Carrier PCB export built 2026-12-29: Uno R3 shield spec, deterministic tscircuit TSX, Gerbers ZIP, KiCad ZIP, PCB and schematic SVG, Circuit JSON and readable netlist. Real `tsci` 0.0.3393 export verified on Blink; exports cache per saved revision. Connector positions are modeled.
+- Casing loop built 2026-12-29: Replicator BuildProgram with base, lid, standoffs, holes and port openings; real Replicator `tools.check` reported 18 ops, 2 parts, 151 x 24 x 60 mm, 0.04 kg and zero issues; `printcheck` reported zero issues, 1.144 mm minimum wall. `padstack-casing/v1` import package passes 11 fit, alignment, fingerprint and print checks.
+- Build review built 2026-12-29: combines circuit, on-demand firmware compile, bench, casing, print, hardware note and fabrication inputs. Blink with the imported casing reports Ready: 5 pass, 2 notes.
 
 Still open:
 
-- KiCad handoff and `kicad-cli` ERC, DRC, Gerber, Excellon, BOM and CPL through gated tools; no KiCad integration yet.
-- Replicator MCP bridge: board dimensions and holes to enclosure solids, printability report, STL/3MF, Cycles render shown inside the project view.
+- Direct `kicad-cli` ERC, DRC and Gerber runs; current KiCad files come from tscircuit.
+- Replicator MCP bridge for live solid editing, STL/3MF export from Padstack and Cycles renders inside the project view. The BuildProgram export and casing import review exist now.
 - Repair workflow: photo or microscope capture, crop and zoom, model marks parts and test points, checklist with meter or scope steps; originals kept, findings labelled.
 - Part inventory linked to `hardware-lab/docs/bom.csv` and `lab-inventory.md`; project log entries with photos, measurements and settings.
+- More carrier templates and connector footprints: Raspberry Pi HAT, ESP32 DevKit carrier, HDMI, USB, FPC and ribbon connectors.
 
 Exit check: one project produces a fab-ready Gerber set and BOM, a printable enclosure checked by Replicator, and a render; a board photo yields an annotated repair sheet with at least one verified identification.
 
-## Phase 4: depth and curriculum
+## Phase 4: depth and curriculum (built 2026-12-29)
 
-- Full Learn curriculum across boards with progression, quizzes and Socratic hints.
-- More circuit simulation: `eecircuit-engine` analog layer, mixed signal checks, virtual scope and logic analyzer.
-- More boards, sensors and modules from a verified data library.
+Built 2026-12-29:
+
+- Structured circuit diagnostics with labeled nets, node voltages, probes and part voltage drops; new checks for 3V3 short, supply collision, output short or conflict, reversed LED, missing current limiting, floating pins, orphan wires, open circuit and missing power. Clickable Diagnostics and richer Inspector.
+- Virtual meter API and panel: voltage, current, power, resistance and continuity. Blink reads 4.676 V D13 to GND and 12.955 mA; series 220+220 reads 440 ohm, parallel reads 110 ohm, open paths read O.L.
+- Five solver-graded lessons with selector: Blink on Uno, Ohm's law, series resistors, parallel resistors and LED current.
+- Live schematic SVG panel from the solved netlist with ANSI symbols, current labels and download.
+- Tidy 3D bench: camera fit from real bounds, buried-board geometry fix, deterministic low wire arcs with Dupont plugs, larger parts, designator sprites and clearer lighting.
+- University-style shell polish and phone layout fix: fixed stage above a tabbed dock sheet, build-review and new panels, 320px overflow check, short landscape side-by-side, WebGL fallback.
+- Hardware probe UI and legacy-port filtering; serial protocol, ESP32 sketch and read-only compare with solver expectations.
+- Cited research notes in `docs/RESEARCH.md` (36 sources) and project docs for PCB, casing and hardware.
+
+Still open:
+
+- More circuit simulation: SPICE cross-check, transient and AC layers, virtual scope and logic analyzer.
+- More boards and connectors; live Replicator solid/print output; classroom evaluation with pre/post concept checks.
 - Continuous voice session with barge-in once local latency supports it.
 - Multi-board projects and taught examples for the lab's own hardware (handheld, A12 board study).
 
@@ -104,4 +122,4 @@ Exit check: one project produces a fab-ready Gerber set and BOM, a printable enc
 
 ## Immediate next step
 
-Field-check the redesigned UI, 3D bench and FirmwarePanel in a real browser on desktop and phone with the Browser switch on; place and wire parts, run the Blink simulation, check the exports and mobile layout. Run one live `agent` and `vision` turn with llama-swap. Then add source compilation for the firmware editor and more board templates for Phase 2.
+Field-check the app on a phone and desktop with the Browser switch on: touch gestures, safe areas, camera and microphone permissions, and a live `agent` or `vision` turn through llama-swap. Test the ESP32 bench-probe sketch and divider on real hardware. Run a test print of the generated case and measure fit. Then add transient/SPICE checks and the next carrier board template.
