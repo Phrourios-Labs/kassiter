@@ -52,6 +52,10 @@
   flex: 1 1 auto;
 }
 
+.firmware-actions .btn-primary {
+  flex-basis: 100%;
+}
+
 .firmware-status {
   display: flex;
   flex-wrap: wrap;
@@ -89,7 +93,80 @@
   background: var(--good);
 }
 
+.firmware-state.is-compiling {
+  color: var(--flux);
+}
+
+.firmware-state.is-compiling .firmware-dot {
+  background: var(--flux);
+}
+
+.firmware-state.is-error {
+  color: var(--bad-ink);
+}
+
+.firmware-state.is-error .firmware-dot {
+  background: var(--bad);
+}
+
 .firmware-readout {
+  color: var(--muted);
+}
+
+.firmware-compiled-meta {
+  overflow-wrap: anywhere;
+}
+
+.firmware-error {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.firmware-error-title {
+  margin: 0;
+  color: var(--bad-ink);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.firmware-diagnostics {
+  margin: 0;
+  max-height: 180px;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid rgba(223, 107, 95, 0.35);
+  border-radius: 8px;
+  background: var(--bg-2);
+  color: var(--bad-ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-overflow-scrolling: touch;
+}
+
+.firmware-details {
+  min-width: 0;
+}
+
+.firmware-details summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.firmware-details summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.firmware-details .firmware-diagnostics {
+  margin-top: 6px;
+  border-color: var(--line);
   color: var(--muted);
 }
 

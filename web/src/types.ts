@@ -82,6 +82,15 @@ export type Firmware = {
   files: FirmwareFile[];
 };
 
+export type FirmwareCompileResult = {
+  ok: boolean;
+  hex: string;
+  bytes: number;
+  compiler: string;
+  warnings: string[];
+  output: string;
+};
+
 export type Attachment = {
   id: string;
   file: string;

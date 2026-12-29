@@ -1,4 +1,14 @@
-import { AVRIOPort, CPU, PinState, avrInstruction, portBConfig } from 'avr8js';
+import {
+  AVRIOPort,
+  AVRTimer,
+  CPU,
+  PinState,
+  avrInstruction,
+  portBConfig,
+  timer0Config,
+  timer1Config,
+  timer2Config,
+} from 'avr8js';
 import type { Firmware, FirmwareFile } from './types';
 
 export const DEFAULT_FIRMWARE_ENTRY = 'main.ino';
@@ -138,10 +148,17 @@ export const CPU_CLOCK_HZ = 16_000_000;
 export class AvrBlinkMachine {
   readonly cpu: CPU;
   readonly portB: AVRIOPort;
+  readonly timers: AVRTimer[];
 
   constructor(hex: string = BLINK_HEX) {
     this.cpu = new CPU(parseIntelHex(hex));
     this.portB = new AVRIOPort(this.cpu, portBConfig);
+    // Arduino core timing uses Timer0; Timer1 and Timer2 cover sketches that use them.
+    this.timers = [
+      new AVRTimer(this.cpu, timer0Config),
+      new AVRTimer(this.cpu, timer1Config),
+      new AVRTimer(this.cpu, timer2Config),
+    ];
   }
 
   get pin13(): boolean {

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { ApiError, compileFirmware } from '../api';
 import {
   DEFAULT_BLINK_SKETCH,
   FirmwareSimulation,
@@ -15,18 +16,37 @@ const IDLE_SIM: FirmwareSimState = {
   error: null,
 };
 
+type CompileFailure = {
+  message: string;
+  diagnostics: string;
+  output: string;
+};
+
 function formatCycles(cycles: number): string {
   return Math.floor(cycles)
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
+function errorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message) return error.message;
+  return fallback;
+}
+
 export function FirmwarePanel() {
   const project = useProject((state) => state.project);
+  const serverOnline = useProject((state) => state.serverOnline);
+  const saveState = useProject((state) => state.saveState);
+  const flushSave = useProject((state) => state.flushSave);
   const updateFirmwareFile = useProject((state) => state.updateFirmwareFile);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [simState, setSimState] = useState<FirmwareSimState>(IDLE_SIM);
+  const [compiling, setCompiling] = useState(false);
+  const [compileFailure, setCompileFailure] = useState<CompileFailure | null>(null);
+  const [simSource, setSimSource] = useState<'compiled' | 'builtin' | null>(null);
+  const [compiledInfo, setCompiledInfo] = useState<string | null>(null);
   const simRef = useRef<FirmwareSimulation | null>(null);
+  const compileToken = useRef(0);
   const headingId = useId();
   const fileSelectId = useId();
   const editorId = useId();
@@ -34,12 +54,22 @@ export function FirmwarePanel() {
   const projectId = project?.id ?? null;
 
   useEffect(() => {
+    compileToken.current += 1;
     setSelectedPath(null);
     setSimState(IDLE_SIM);
+    setCompiling(false);
+    setCompileFailure(null);
+    setSimSource(null);
+    setCompiledInfo(null);
+    const simulation = simRef.current;
+    simRef.current = null;
+    simulation?.stop();
+    useProject.getState().setRuntimeOutput('D13', 'off');
     return () => {
-      const simulation = simRef.current;
+      compileToken.current += 1;
+      const current = simRef.current;
       simRef.current = null;
-      simulation?.stop();
+      current?.stop();
       useProject.getState().setRuntimeOutput('D13', 'off');
     };
   }, [projectId]);
@@ -55,15 +85,25 @@ export function FirmwarePanel() {
   const entryFile = files.find((file) => file.path === firmware.entry) ?? files[0];
   const canReset = entryFile.content !== DEFAULT_BLINK_SKETCH;
   const running = simState.running;
+  const blockedReason =
+    project.id === 'preview-blink'
+      ? 'Compile needs a saved project'
+      : !serverOnline
+        ? 'Compile needs the local server'
+        : saveState === 'conflict'
+          ? 'Reload the server copy before compiling'
+          : null;
+  const compileDisabled = compiling || blockedReason !== null;
 
   const syncPin13 = (high: boolean) => {
     useProject.getState().setRuntimeOutput('D13', high ? 'high' : 'low');
   };
 
-  const handleRun = () => {
+  const startSimulation = (hex: string | undefined, source: 'compiled' | 'builtin') => {
     simRef.current?.stop();
     useProject.getState().setRuntimeOutput('D13', 'off');
     const simulation = new FirmwareSimulation({
+      hex,
       onState: (next) => {
         setSimState(next);
         if (!next.running) useProject.getState().setRuntimeOutput('D13', 'off');
@@ -71,7 +111,77 @@ export function FirmwarePanel() {
       onPin13: syncPin13,
     });
     simRef.current = simulation;
+    setSimSource(source);
     setSimState(simulation.start());
+  };
+
+  const handleCompileAndRun = async () => {
+    if (compiling) return;
+    const token = ++compileToken.current;
+    setCompiling(true);
+    setCompileFailure(null);
+    setCompiledInfo(null);
+    simRef.current?.stop();
+    simRef.current = null;
+    setSimState(IDLE_SIM);
+    setSimSource(null);
+    useProject.getState().setRuntimeOutput('D13', 'off');
+    try {
+      const saved = await flushSave();
+      if (compileToken.current !== token) return;
+      const current = useProject.getState().project;
+      if (!saved || !current) {
+        setCompileFailure({
+          message: 'Compile needs a saved project and the local server.',
+          diagnostics: '',
+          output: '',
+        });
+        return;
+      }
+      const result = await compileFirmware(current.id);
+      if (compileToken.current !== token) return;
+      if (useProject.getState().project?.id !== current.id) return;
+      const warningCount = result.warnings.length;
+      setCompiledInfo(
+        `${result.bytes} bytes compiled with ${result.compiler}${
+          warningCount > 0 ? `, ${warningCount} warning${warningCount === 1 ? '' : 's'}` : ''
+        }`,
+      );
+      setCompileFailure(null);
+      startSimulation(result.hex, 'compiled');
+    } catch (error) {
+      if (compileToken.current !== token) return;
+      if (error instanceof ApiError) {
+        const payload = (error.payload ?? {}) as {
+          diagnostics?: unknown;
+          output?: unknown;
+        };
+        const diagnostics =
+          typeof payload.diagnostics === 'string' && payload.diagnostics
+            ? payload.diagnostics
+            : '';
+        const output = typeof payload.output === 'string' ? payload.output : '';
+        const message = error.message || 'Compilation failed.';
+        setCompileFailure({
+          message,
+          diagnostics: diagnostics || message,
+          output: output && output !== diagnostics ? output : '',
+        });
+      } else {
+        const message = errorMessage(error, 'Compile request failed.');
+        setCompileFailure({ message, diagnostics: message, output: '' });
+      }
+      setSimState(IDLE_SIM);
+      setSimSource(null);
+    } finally {
+      if (compileToken.current === token) setCompiling(false);
+    }
+  };
+
+  const handleRunBuiltIn = () => {
+    setCompileFailure(null);
+    setCompiledInfo(null);
+    startSimulation(undefined, 'builtin');
   };
 
   const handleStop = () => {
@@ -89,6 +199,25 @@ export function FirmwarePanel() {
     updateFirmwareFile(entryFile.path, DEFAULT_BLINK_SKETCH);
     setSelectedPath(null);
   };
+
+  const stateLabel = compiling
+    ? 'Compiling sketch'
+    : simState.error
+      ? 'Simulation error'
+      : running
+        ? simSource === 'compiled'
+          ? 'Simulation running the compiled sketch'
+          : 'Simulation running built-in Blink'
+        : simState.cycles > 0
+          ? 'Simulation stopped'
+          : 'Simulation idle';
+  const stateClass = compiling
+    ? 'firmware-state is-compiling'
+    : simState.error
+      ? 'firmware-state is-error'
+      : running
+        ? 'firmware-state is-running'
+        : 'firmware-state';
 
   return (
     <section className="dock-section firmware-panel" aria-labelledby={headingId}>
@@ -141,10 +270,24 @@ export function FirmwarePanel() {
       <div className="firmware-actions">
         <button
           type="button"
-          className={running ? 'btn' : 'btn btn-primary'}
-          onClick={running ? handleStop : handleRun}
+          className="btn btn-primary"
+          onClick={() => void handleCompileAndRun()}
+          disabled={compileDisabled}
+          title={blockedReason ?? 'Compile the saved sketch for the Uno and run it'}
         >
-          {running ? 'Stop simulation' : 'Run simulation'}
+          {compiling ? 'Compiling…' : 'Compile and run'}
+        </button>
+        <button type="button" className="btn" onClick={handleStop} disabled={!running}>
+          Stop
+        </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={handleRunBuiltIn}
+          disabled={compiling}
+          title="Run the bundled Blink image without compiling"
+        >
+          Run built-in Blink
         </button>
         <button
           type="button"
@@ -157,25 +300,41 @@ export function FirmwarePanel() {
         </button>
       </div>
 
-      <div className="firmware-status">
-        <span
-          className={running ? 'firmware-state is-running' : 'firmware-state'}
-          role="status"
-          aria-live="polite"
-        >
+      <div className="firmware-status" aria-busy={compiling}>
+        <span className={stateClass} role="status" aria-live="polite">
           <span className="firmware-dot" aria-hidden="true" />
-          {simState.error
-            ? 'Simulation error'
-            : running
-              ? 'Simulation running'
-              : simState.cycles > 0
-                ? 'Simulation stopped'
-                : 'Simulation idle'}
+          {stateLabel}
         </span>
         <span className="mono firmware-readout">
           D13 {simState.pin13 ? 'high' : 'low'}, {formatCycles(simState.cycles)} cycles
         </span>
       </div>
+
+      {compiledInfo && !compiling && (
+        <p className="small-note firmware-compiled-meta">{compiledInfo}</p>
+      )}
+
+      {compileFailure && (
+        <div className="firmware-error" role="alert">
+          <p className="firmware-error-title">{compileFailure.message}</p>
+          {compileFailure.diagnostics &&
+            compileFailure.diagnostics !== compileFailure.message && (
+              <pre className="firmware-diagnostics mono" tabIndex={0}>
+                {compileFailure.diagnostics}
+              </pre>
+            )}
+          {compileFailure.output &&
+            compileFailure.output !== compileFailure.diagnostics &&
+            compileFailure.output !== compileFailure.message && (
+              <details className="firmware-details">
+                <summary>Full compiler output</summary>
+                <pre className="firmware-diagnostics mono" tabIndex={0}>
+                  {compileFailure.output}
+                </pre>
+              </details>
+            )}
+        </div>
+      )}
 
       {simState.error && (
         <p className="inline-error" role="alert">
@@ -184,8 +343,10 @@ export function FirmwarePanel() {
       )}
 
       <p className="small-note" id={noteId}>
-        Run executes the built-in compiled Blink image (ATmega328P, PB5/D13) and overrides D13
-        while it runs. Sketch edits save to the project, but source compilation is not built yet.
+        Compile and run saves the sketch, compiles it on the server with arduino-cli for the Uno
+        (arduino:avr:uno), and runs the returned Intel HEX in the browser simulator. Run built-in
+        Blink skips compilation and runs the bundled image. While a simulation runs it overrides
+        D13 on the bench.
       </p>
     </section>
   );

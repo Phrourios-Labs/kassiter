@@ -5,6 +5,7 @@ import type {
   Attachment,
   ChatMessage,
   CircuitResult,
+  FirmwareCompileResult,
   ProjectDoc,
   ProjectSummary,
 } from './types';
@@ -164,6 +165,13 @@ export async function agentChat(payload: AgentChatRequest): Promise<AgentChatRes
     method: 'POST',
     body: JSON.stringify(payload),
   });
+}
+
+export async function compileFirmware(projectId: string): Promise<FirmwareCompileResult> {
+  return jsonRequest<FirmwareCompileResult>(
+    `/api/projects/${encodeURIComponent(projectId)}/firmware/compile`,
+    { method: 'POST' },
+  );
 }
 
 export async function transcribeAudio(wav: Blob): Promise<string> {
