@@ -451,7 +451,7 @@ export function makeUnoTexture(): THREE.CanvasTexture | null {
 
     silk('USB', -2.15, -0.4, 24, 600, 0.6);
     silk('RESET', -2.86, -1.84, 20, 600, 0.8);
-    silk('7-12V', -2.02, 2.16, 22, 600, 0.72);
+    silk('7-12V DC', -2.8, 1.24, 22, 600, 0.72);
     silk('ICSP', 3.05, 0.42, 21, 600, 0.72);
     silk('ON', 2.72, -1.08, 20, 600, 0.8);
     silk('L', -0.02, -1.34, 20, 600, 0.8);

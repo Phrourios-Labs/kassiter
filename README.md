@@ -26,7 +26,7 @@ Status: December 2026, v0.2.0. A [Phrourios Labs](https://labs.phrourios.com/) p
 
 | Build review and imported casing | Carrier PCB and exports |
 | --- | --- |
-| ![Imported Replicator casing with 11 passing fit checks and a Ready build review](docs/images/casing.webp) | ![Uno R3 shield spec, tscircuit export controls and generated PCB preview](docs/images/pcb.webp) |
+| ![Imported casing that passes 11 fit checks, next to a Ready build review](docs/images/casing.webp) | ![Uno R3 shield layout at true scale with the printable fit check](docs/images/pcb.webp) |
 
 <p align="center"><img src="docs/images/mobile.webp" width="300" alt="Padstack phone layout with a fixed bench, tabbed dock sheet and lesson selector"></p>
 

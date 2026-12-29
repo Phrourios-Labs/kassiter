@@ -23,7 +23,7 @@ export const UNO_BOARD = {
 };
 
 export const UNO = {
-  position: [-7.2, 0, 1.8] as Vec3,
+  position: [-8.6, 0, 1.3] as Vec3,
   rotationY: 0.28,
 };
 
