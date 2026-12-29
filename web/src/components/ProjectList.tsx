@@ -85,7 +85,7 @@ export function ProjectList() {
             >
               <span className="project-item-name">{item.name}</span>
               <span className="project-item-meta">
-                {item.lesson === 'blink-uno' ? 'Lesson' : 'Lab'}, rev {item.revision}
+                {item.lesson ? 'Lesson' : 'Lab'}, rev {item.revision}
               </span>
             </button>
           </li>

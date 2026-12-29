@@ -18,6 +18,7 @@ from .api_instruments import router as instruments_router
 from .api_mechanical import router as mechanical_router
 from .api_pcb import router as pcb_router
 from .api_projects import router as projects_router
+from .api_readiness import router as readiness_router
 from .circuit import analyze_project
 from .config import Settings
 from .store import ProjectStore
@@ -87,6 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(hardware_router)
     app.include_router(instruments_router)
     app.include_router(pcb_router)
+    app.include_router(readiness_router)
     app.include_router(mechanical_router)
     app.include_router(projects_router)
     app.include_router(agent_router)

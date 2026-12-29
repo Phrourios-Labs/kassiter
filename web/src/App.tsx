@@ -12,8 +12,10 @@ import { MechanicalPanel } from './components/MechanicalPanel';
 import { MeterPanel } from './components/MeterPanel';
 import { MobileDockTabs, type MobileDockTab } from './components/MobileDockTabs';
 import { PartsTray } from './components/PartsTray';
+import { PcbPanel } from './components/PcbPanel';
 import { PhotoPanel } from './components/PhotoPanel';
 import { ProjectList } from './components/ProjectList';
+import { ReadinessPanel } from './components/ReadinessPanel';
 import { SchematicPanel } from './components/SchematicPanel';
 import { CloseIcon } from './components/Icons';
 import { initInstallPrompt, promptInstall, subscribeInstallState } from './pwa';
@@ -340,6 +342,7 @@ export default function App() {
           <div className="dock-group" data-group="project">
             <ProjectList />
             <ExportsPanel />
+            <ReadinessPanel />
           </div>
           <div className="dock-group" data-group="guide">
             {mode === 'learn' && <LearnPanel />}
@@ -375,6 +378,7 @@ export default function App() {
             <HardwarePanel />
           </div>
           <div className="dock-group" data-group="project">
+            <PcbPanel />
             <MechanicalPanel />
           </div>
           <div className="dock-group" data-group="agent">
