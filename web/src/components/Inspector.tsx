@@ -35,9 +35,9 @@ function BenchControls() {
             setOutput('D13', event.target.value as 'high' | 'low' | 'off')
           }
         >
-          <option value="high">HIGH (5 V)</option>
-          <option value="low">LOW (0 V)</option>
-          <option value="off">High-Z</option>
+          <option value="high">High (5 V)</option>
+          <option value="low">Low (0 V)</option>
+          <option value="off">Off (high-Z)</option>
         </select>
       </div>
     </div>
@@ -100,7 +100,7 @@ function ResistorEditor({ part }: { part: ResistorPart }) {
     <div className="inspector-editor">
       <div className="inspector-title">
         <span className="mono">{part.name}</span>
-        <span className="kind-tag">resistor</span>
+        <span className="kind-tag">Resistor</span>
       </div>
       <label className="field-label" htmlFor={`value-${part.id}`}>
         Resistance (Ω)
@@ -125,8 +125,8 @@ function ResistorEditor({ part }: { part: ResistorPart }) {
       )}
       <PinRows
         rows={[
-          ['pin a', anchorLabel(part.pins.a)],
-          ['pin b', anchorLabel(part.pins.b)],
+          ['Pin a', anchorLabel(part.pins.a)],
+          ['Pin b', anchorLabel(part.pins.b)],
         ]}
       />
       <PartActions part={part} />
@@ -156,19 +156,19 @@ function LedEditor({ part }: { part: LedPart }) {
       >
         {LED_COLORS.map((color) => (
           <option key={color} value={color}>
-            {color}
+            {color.charAt(0).toUpperCase() + color.slice(1)}
           </option>
         ))}
       </select>
       <p className="reading-line">
         {reading
-          ? `${reading.on ? 'Lit' : 'Off'} · ${reading.current_ma.toFixed(1)} mA (Vf ${reading.vf.toFixed(1)} V)`
-          : 'No reading yet.'}
+          ? `${reading.on ? 'Lit' : 'Off'}, ${reading.current_ma.toFixed(1)} mA (Vf ${reading.vf.toFixed(1)} V)`
+          : 'No reading yet'}
       </p>
       <PinRows
         rows={[
-          ['anode +', anchorLabel(part.pins.anode)],
-          ['cathode −', anchorLabel(part.pins.cathode)],
+          ['Anode +', anchorLabel(part.pins.anode)],
+          ['Cathode −', anchorLabel(part.pins.cathode)],
         ]}
       />
       <p className="small-note">The flat side of the lens marks the cathode.</p>
@@ -186,7 +186,7 @@ function ButtonEditor({ part }: { part: ButtonPart }) {
     <div className="inspector-editor">
       <div className="inspector-title">
         <span className="mono">{part.name}</span>
-        <span className="kind-tag">pushbutton</span>
+        <span className="kind-tag">Pushbutton</span>
       </div>
       <label className="check-row">
         <input
@@ -197,12 +197,12 @@ function ButtonEditor({ part }: { part: ButtonPart }) {
         <span>Pressed (simulated)</span>
       </label>
       <p className="reading-line">
-        {reading ? (reading.pressed ? 'Closed' : 'Open') : 'No reading yet.'}
+        {reading ? (reading.pressed ? 'Closed' : 'Open') : 'No reading yet'}
       </p>
       <PinRows
         rows={[
-          ['pin a', anchorLabel(part.pins.a)],
-          ['pin b', anchorLabel(part.pins.b)],
+          ['Pin a', anchorLabel(part.pins.a)],
+          ['Pin b', anchorLabel(part.pins.b)],
         ]}
       />
       <PartActions part={part} />
@@ -217,15 +217,15 @@ function WireEditor({ wire }: { wire: Wire }) {
     <div className="inspector-editor">
       <div className="inspector-title">
         <span className="mono">{wire.id}</span>
-        <span className="kind-tag">wire</span>
+        <span className="kind-tag">Wire</span>
       </div>
       <PinRows
         rows={[
-          ['from', anchorLabel(wire.from)],
-          ['to', anchorLabel(wire.to)],
+          ['From', anchorLabel(wire.from)],
+          ['To', anchorLabel(wire.to)],
         ]}
       />
-      <span className="field-label">Color</span>
+      <span className="field-label">Wire color</span>
       <div className="wire-swatches">
         {WIRE_COLORS.map((color) => (
           <button
@@ -235,6 +235,7 @@ function WireEditor({ wire }: { wire: Wire }) {
             style={{ background: color.value }}
             title={color.name}
             aria-label={`${color.name} wire`}
+            aria-pressed={wire.color === color.name}
             onClick={() => setWireColorById(wire.id, color.name)}
           />
         ))}

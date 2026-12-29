@@ -7,6 +7,7 @@ import { Mark } from './components/Mark';
 import { PartsTray } from './components/PartsTray';
 import { PhotoPanel } from './components/PhotoPanel';
 import { ProjectList } from './components/ProjectList';
+import { CloseIcon } from './components/Icons';
 import { Bench } from './scene/Bench';
 import { anchorLabel } from './scene/layout';
 import { useProject, type SaveState } from './state/project';
@@ -14,19 +15,19 @@ import { useProject, type SaveState } from './state/project';
 function saveLabel(state: SaveState): string {
   switch (state) {
     case 'saved':
-      return 'saved';
+      return 'Saved';
     case 'dirty':
-      return 'unsaved';
+      return 'Unsaved';
     case 'saving':
-      return 'saving';
+      return 'Saving';
     case 'offline':
-      return 'offline';
+      return 'Offline';
     case 'conflict':
-      return 'conflict';
+      return 'Conflict';
     case 'error':
-      return 'save error';
+      return 'Save error';
     default:
-      return 'loading';
+      return 'Loading';
   }
 }
 
@@ -44,7 +45,7 @@ function ProjectNameField() {
   if (!project) {
     return (
       <div className="project-head">
-        <span className="project-name-placeholder">Loading project…</span>
+        <span className="project-name-placeholder">Loading project</span>
       </div>
     );
   }
@@ -65,6 +66,7 @@ function ProjectNameField() {
         aria-label="Project name"
         value={name}
         disabled={project.id === 'preview-blink'}
+        title={project.id === 'preview-blink' ? 'Preview project names cannot be edited' : undefined}
         onChange={(event) => setName(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => {
@@ -76,8 +78,8 @@ function ProjectNameField() {
         }}
       />
       <span
-        className={`save-pill save-${saveState}`}
-        title={saveError ?? `Project ${saveLabel(saveState)}`}
+        className={`save-state save-${saveState}`}
+        title={saveError ?? `Project ${saveLabel(saveState).toLowerCase()}`}
       >
         {saveLabel(saveState)}
       </span>
@@ -100,7 +102,7 @@ function NoticeBar() {
         </button>
       )}
       <button type="button" className="notice-close" aria-label="Dismiss notice" onClick={clearNotice}>
-        ×
+        <CloseIcon />
       </button>
     </div>
   );
@@ -142,7 +144,7 @@ function StageOverlay() {
       : circuit.status === 'off'
         ? 'DC: power off'
         : onLed
-          ? `DC ${circuit.status} · ${onLed.name} ${onLed.current_ma.toFixed(1)} mA`
+          ? `DC ${circuit.status}, ${onLed.name} ${onLed.current_ma.toFixed(1)} mA`
           : `DC ${circuit.status}`;
 
   return (
@@ -160,7 +162,7 @@ function StageOverlay() {
         </button>
         {tool !== 'select' && (
           <button type="button" className="stage-cancel" onClick={cancelTool}>
-            Cancel (Esc)
+            Cancel <kbd className="keycap">Esc</kbd>
           </button>
         )}
       </div>
@@ -224,9 +226,9 @@ export default function App() {
 
   const serverLabel = serverOnline
     ? serverVersion
-      ? `server ok · v${serverVersion}`
-      : 'server ok'
-    : 'server offline';
+      ? `Server online, version ${serverVersion}`
+      : 'Server online'
+    : 'Server offline';
 
   return (
     <div className="app" data-mode={mode}>
@@ -255,12 +257,16 @@ export default function App() {
         </div>
 
         <div
-          className={serverOnline ? 'server-pill is-live' : 'server-pill'}
+          className={serverOnline ? 'server-status is-live' : 'server-status'}
           title="Local server status"
           aria-live="polite"
+          aria-label={serverLabel}
         >
           <span className="dot" aria-hidden="true" />
-          <span className="pill-label">{serverLabel}</span>
+          <span className="server-label">{serverOnline ? 'Server ok' : 'Server offline'}</span>
+          {serverOnline && serverVersion ? (
+            <span className="server-version">v{serverVersion}</span>
+          ) : null}
         </div>
       </header>
 
@@ -285,7 +291,10 @@ export default function App() {
           {project ? (
             <Bench />
           ) : (
-            <div className="stage-empty">{loading ? 'Loading the bench…' : 'No project open.'}</div>
+            <div className="stage-empty">
+              <Mark size={28} />
+              <span>{loading ? 'Loading the bench' : 'No project open. Start or open one in Projects.'}</span>
+            </div>
           )}
         </div>
         <NoticeBar />
@@ -300,14 +309,14 @@ export default function App() {
       </aside>
 
       <footer className="statusbar">
-        <span>Phase 1 · bench and agent</span>
+        <span className="status-left">Phase 1 bench and agent</span>
         <span className="status-mid">
           {mode === 'learn' ? 'Learn mode' : 'Lab mode'}
           {project
-            ? ` · ${project.name} · ${project.parts.length} part${project.parts.length === 1 ? '' : 's'}, ${project.wires.length} wire${project.wires.length === 1 ? '' : 's'}`
+            ? `, ${project.name}, ${project.parts.length} part${project.parts.length === 1 ? '' : 's'}, ${project.wires.length} wire${project.wires.length === 1 ? '' : 's'}`
             : ''}
         </span>
-        <span className="mono">127.0.0.1:8768</span>
+        <span className="status-host">127.0.0.1:8768</span>
       </footer>
     </div>
   );

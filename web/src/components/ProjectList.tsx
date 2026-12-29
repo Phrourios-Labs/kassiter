@@ -1,4 +1,5 @@
 import { useProject } from '../state/project';
+import { PlusIcon } from './Icons';
 
 export function ProjectList() {
   const projects = useProject((state) => state.projects);
@@ -11,6 +12,7 @@ export function ProjectList() {
   const redo = useProject((state) => state.redo);
   const canUndo = useProject((state) => state.past.length > 0);
   const canRedo = useProject((state) => state.future.length > 0);
+  const projectDisabledTitle = !serverOnline ? 'Server offline' : loading ? 'Loading projects' : undefined;
 
   return (
     <section className="dock-section project-section">
@@ -20,32 +22,42 @@ export function ProjectList() {
           type="button"
           className="btn"
           disabled={loading || !serverOnline}
+          title={projectDisabledTitle ?? 'New Blink lesson project'}
+          aria-label="New Blink lesson project"
           onClick={() => void newProject('blink-uno')}
         >
-          + Blink lesson
+          <PlusIcon />
+          <span>Blink lesson</span>
         </button>
         <button
           type="button"
           className="btn"
           disabled={loading || !serverOnline}
+          title={projectDisabledTitle ?? 'New lab bench project'}
+          aria-label="New lab bench project"
           onClick={() => void newProject('blank')}
         >
-          + Lab bench
+          <PlusIcon />
+          <span>Lab bench</span>
         </button>
       </div>
 
       <ul className="project-list">
+        {projects.length === 0 && (
+          <li className="project-empty">{loading ? 'Loading projects' : 'No projects yet'}</li>
+        )}
         {projects.map((item) => (
           <li key={item.id}>
             <button
               type="button"
               className={project?.id === item.id ? 'project-item active' : 'project-item'}
               disabled={loading || !serverOnline}
+              title={projectDisabledTitle}
               onClick={() => void openProject(item.id)}
             >
               <span className="project-item-name">{item.name}</span>
               <span className="project-item-meta">
-                {item.lesson === 'blink-uno' ? 'lesson' : 'lab'} · r{item.revision}
+                {item.lesson === 'blink-uno' ? 'Lesson' : 'Lab'}, rev {item.revision}
               </span>
             </button>
           </li>

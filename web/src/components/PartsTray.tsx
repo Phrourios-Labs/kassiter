@@ -16,12 +16,13 @@ export function PartsTray() {
     tool === 'place' && placeDraft?.kind === 'led' && placeDraft.color === color;
 
   return (
-    <section className="dock-section">
+    <section className="dock-section parts-tray">
       <h3>Parts and wire</h3>
       <div className="tool-row">
         <button
           type="button"
           className={tool === 'select' ? 'tool-btn active' : 'tool-btn'}
+          aria-pressed={tool === 'select'}
           onClick={() => cancelTool()}
         >
           Select
@@ -29,12 +30,16 @@ export function PartsTray() {
         <button
           type="button"
           className={tool === 'wire' ? 'tool-btn active' : 'tool-btn'}
+          aria-pressed={tool === 'wire'}
           onClick={() => (tool === 'wire' ? cancelTool() : beginWire())}
           title="Click any breadboard hole or board pin to start a wire"
         >
           Wire
         </button>
-        <div className="wire-swatches" aria-label="Wire color">
+        <div className="wire-swatches" role="group" aria-labelledby="tray-wire-color-label">
+          <span id="tray-wire-color-label" className="swatch-label">
+            Wire color
+          </span>
           {WIRE_COLORS.map((color) => (
             <button
               key={color.name}
@@ -57,6 +62,7 @@ export function PartsTray() {
         <button
           type="button"
           className={isResistor(220) ? 'part-btn active' : 'part-btn'}
+          aria-pressed={isResistor(220)}
           onClick={() =>
             isResistor(220) ? cancelTool() : beginPlace({ kind: 'resistor', value: 220 })
           }
@@ -67,6 +73,7 @@ export function PartsTray() {
         <button
           type="button"
           className={isResistor(1000) ? 'part-btn active' : 'part-btn'}
+          aria-pressed={isResistor(1000)}
           onClick={() =>
             isResistor(1000) ? cancelTool() : beginPlace({ kind: 'resistor', value: 1000 })
           }
@@ -77,6 +84,7 @@ export function PartsTray() {
         <button
           type="button"
           className={isLed('red') ? 'part-btn active' : 'part-btn'}
+          aria-pressed={isLed('red')}
           onClick={() => (isLed('red') ? cancelTool() : beginPlace({ kind: 'led', color: 'red' }))}
         >
           <span className="part-glyph led-glyph led-red" aria-hidden="true" />
@@ -85,6 +93,7 @@ export function PartsTray() {
         <button
           type="button"
           className={isLed('green') ? 'part-btn active' : 'part-btn'}
+          aria-pressed={isLed('green')}
           onClick={() =>
             isLed('green') ? cancelTool() : beginPlace({ kind: 'led', color: 'green' })
           }
@@ -95,6 +104,7 @@ export function PartsTray() {
         <button
           type="button"
           className={tool === 'place' && placeDraft?.kind === 'button' ? 'part-btn active' : 'part-btn'}
+          aria-pressed={tool === 'place' && placeDraft?.kind === 'button'}
           onClick={() =>
             tool === 'place' && placeDraft?.kind === 'button'
               ? cancelTool()
@@ -107,8 +117,8 @@ export function PartsTray() {
       </div>
 
       <p className="small-note">
-        Pick a part, then click a breadboard hole. Esc cancels. Parts use terminal strips a–j; wires
-        also connect the rails TR/TB/BR/BN and board pins.
+        Pick a part, then click a breadboard hole. Esc cancels. Parts sit on terminal rows a to j.
+        Wires also reach the rails TR, TB, BR and BN and the board pins.
       </p>
     </section>
   );

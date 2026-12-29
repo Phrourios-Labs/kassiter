@@ -592,7 +592,7 @@ export function AgentPanel() {
           </label>
           {speaking ? (
             <span className="agent-speaking" role="status">
-              Speaking…
+              Speaking
             </span>
           ) : null}
         </div>
@@ -613,7 +613,7 @@ export function AgentPanel() {
         ))}
         {agentPending ? (
           <div className="agent-thinking" role="status">
-            Thinking locally…
+            Thinking locally
           </div>
         ) : null}
       </div>
@@ -653,7 +653,7 @@ export function AgentPanel() {
             </button>
             {cameraBusy ? (
               <span className="agent-status" role="status">
-                Capturing frame…
+                Capturing frame
               </span>
             ) : null}
           </div>
@@ -732,18 +732,18 @@ export function AgentPanel() {
             disabled={agentPending || transcribing}
             aria-pressed={listening}
           >
-            <MicIcon size={15} />
+            <MicIcon />
             <span>Hold to talk</span>
           </button>
           {listening ? (
             <span className="agent-live" role="status">
               <span className="agent-live-dot" aria-hidden="true" />
-              <span>LIVE mic · listening</span>
+              <span>Listening</span>
             </span>
           ) : null}
           {transcribing ? (
             <span className="agent-status" role="status">
-              Transcribing…
+              Transcribing
             </span>
           ) : null}
         </div>
@@ -785,7 +785,7 @@ export function AgentPanel() {
             }}
             disabled={agentPending || cameraBusy}
           >
-            <CameraIcon size={15} />
+            <CameraIcon />
             <span>See bench</span>
           </button>
         </div>
@@ -793,7 +793,7 @@ export function AgentPanel() {
           <div className="agent-live-row">
             <span className="agent-live" role="status">
               <span className="agent-live-dot" aria-hidden="true" />
-              <span>LIVE camera</span>
+              <span>Camera live</span>
             </span>
           </div>
         ) : null}

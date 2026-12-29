@@ -26,7 +26,7 @@ export function Diagnostics() {
           {circuitError}
         </p>
       )}
-      {!circuit && !circuitError && <p className="small-note">Checking the bench…</p>}
+      {!circuit && !circuitError && <p className="small-note">Checking the bench</p>}
       {circuit && (
         <>
           <div className="diag-head">
@@ -52,7 +52,7 @@ export function Diagnostics() {
               <div key={led.part_id} className="readout-row">
                 <span className="mono">{led.name}</span>
                 <span className={led.on ? 'readout-good' : 'muted'}>
-                  {led.on ? 'lit' : 'off'} · {ma(led.current_ma)}
+                  {led.on ? 'Lit' : 'Off'}, {ma(led.current_ma)}
                 </span>
               </div>
             ))}
@@ -65,7 +65,7 @@ export function Diagnostics() {
             {circuit.buttons.map((button) => (
               <div key={button.part_id} className="readout-row">
                 <span className="mono">{button.name}</span>
-                <span className="muted">{button.pressed ? 'closed' : 'open'}</span>
+                <span className="muted">{button.pressed ? 'Closed' : 'Open'}</span>
               </div>
             ))}
             <div className="readout-row readout-supply">
@@ -79,7 +79,7 @@ export function Diagnostics() {
           </div>
 
           {circuit.leds.length === 0 && circuit.resistors.length === 0 && (
-            <p className="small-note">No parts on the breadboard yet.</p>
+            <p className="small-note">No parts on the breadboard yet. Pick one from the parts tray.</p>
           )}
         </>
       )}

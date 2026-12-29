@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useProject } from '../state/project';
+import { CheckIcon } from './Icons';
 
 export function LearnPanel() {
   const project = useProject((state) => state.project);
@@ -12,7 +13,7 @@ export function LearnPanel() {
 
   if (project.lesson !== 'blink-uno') {
     return (
-      <section className="dock-section">
+      <section className="dock-section learn-panel">
         <p className="eyebrow">Guided lesson</p>
         <h2>No lesson in this project</h2>
         <p className="lede">
@@ -45,7 +46,7 @@ export function LearnPanel() {
   };
 
   return (
-    <section className="dock-section lesson-panel">
+    <section className="dock-section lesson-panel learn-panel">
       <p className="eyebrow">Guided lesson</p>
       <h2>Blink on Uno</h2>
       <p className="lede">Wire one LED to D13 through a resistor, then power the bench.</p>
@@ -56,15 +57,22 @@ export function LearnPanel() {
         </p>
       )}
 
-      {!circuit && !circuitError && <p className="small-note">Checking the bench…</p>}
+      {!circuit && !circuitError && <p className="small-note">Checking the bench</p>}
 
       {steps.length > 0 && (
         <>
-          <div className="lesson-progress" aria-label={`${doneCount} of ${steps.length} steps done`}>
-            <div className="lesson-progress-track">
+          <div className="lesson-progress">
+            <div
+              className="lesson-progress-track"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={steps.length}
+              aria-valuenow={doneCount}
+              aria-label={`${doneCount} of ${steps.length} steps done`}
+            >
               <div
                 className="lesson-progress-fill"
-                style={{ width: `${(doneCount / steps.length) * 100}%` }}
+                style={{ transform: `scaleX(${doneCount / steps.length})` }}
               />
             </div>
             <span className="mono">
@@ -89,7 +97,7 @@ export function LearnPanel() {
                 >
                   <div className="lesson-step-row">
                     <span className="step-dot" aria-hidden="true">
-                      {step.done ? '✓' : index + 1}
+                      {step.done ? <CheckIcon /> : index + 1}
                     </span>
                     <span className="step-title">{step.title}</span>
                   </div>

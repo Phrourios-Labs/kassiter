@@ -189,6 +189,17 @@ export function PhotoPanel() {
     );
   }
 
+  const askDisabled = !selected || agentPending || !serverOnline || asking;
+  const askTitle = !selected
+    ? 'Select a photo first'
+    : agentPending
+      ? 'The agent is busy'
+      : !serverOnline
+        ? 'Server offline'
+        : asking
+          ? 'Asking the agent'
+          : undefined;
+
   return (
     <section className="photo-panel">
       <div className="photo-title">Photos</div>
@@ -213,7 +224,7 @@ export function PhotoPanel() {
         </label>
         {uploading ? (
           <span className="photo-status" role="status">
-            Uploading…
+            Uploading
           </span>
         ) : null}
       </div>
@@ -284,7 +295,7 @@ export function PhotoPanel() {
                     <span className="photo-annot-kind">{mark.kind}</span>
                     <span className="photo-annot-label">{mark.label || mark.id}</span>
                     <span className="photo-annot-meta">
-                      {mark.certainty} · {mark.source}
+                      {mark.certainty}, {mark.source}
                     </span>
                   </div>
                   <button
@@ -307,9 +318,10 @@ export function PhotoPanel() {
         onClick={() => {
           void handleAsk();
         }}
-        disabled={!selected || agentPending || !serverOnline || asking}
+        disabled={askDisabled}
+        title={askTitle}
       >
-        {asking ? 'Asking agent…' : 'Ask agent about this photo'}
+        {asking ? 'Asking the agent' : 'Ask agent about this photo'}
       </button>
       {askError ? (
         <div className="photo-error" role="alert">
