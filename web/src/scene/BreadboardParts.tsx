@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { LedColor, Part, ResistorPart, LedPart, ButtonPart } from '../types';
 import { useProject } from '../state/project';
 import { BB, anchorWorld, type Vec3 } from './layout';
+import { useSceneProfile } from './device';
 
 const LEAD_COLOR = '#b9bdb8';
 const BODY_COLOR = '#d9c397';
@@ -276,15 +277,25 @@ function ButtonPartMesh({ part, span }: { part: ButtonPart; span: number }) {
   );
 }
 
+function partHitSize(part: Part, span: number): [number, number, number] {
+  if (part.kind === 'button') return [Math.max(span + 0.18, 0.82), 0.42, 0.5];
+  if (part.kind === 'led') return [Math.max(span + 0.18, 0.62), 0.49, 0.36];
+  return [Math.max(span + 0.18, 0.96), 0.34, 0.28];
+}
+
 function PartMesh({
   part,
   selected,
   highlighted,
+  coarse,
+  tapSlop,
   onSelect,
 }: {
   part: Part;
   selected: boolean;
   highlighted: boolean;
+  coarse: boolean;
+  tapSlop: number;
   onSelect: (id: string) => void;
 }) {
   const tool = useProject((state) => state.tool);
@@ -304,8 +315,10 @@ function PartMesh({
   const mid: Vec3 = [(pA[0] + pB[0]) / 2, BB.height, (pA[2] + pB[2]) / 2];
   const ledRead = part.kind === 'led' ? circuit?.leds.find((item) => item.part_id === part.id) : undefined;
 
+  const hit = partHitSize(part, span);
+
   const click = (event: ThreeEvent<MouseEvent>) => {
-    if (tool !== 'select' || event.delta > 4) return;
+    if (tool !== 'select' || event.delta > tapSlop) return;
     event.stopPropagation();
     onSelect(part.id);
   };
@@ -324,6 +337,13 @@ function PartMesh({
         <Led part={part} span={span} lit={Boolean(ledRead?.on)} currentMa={ledRead?.current_ma ?? 0} />
       )}
       {part.kind === 'button' && <ButtonPartMesh part={part} span={span} />}
+
+      {coarse && (
+        <mesh position={[0, hit[1] / 2, 0]}>
+          <boxGeometry args={hit} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
 
       {(selected || highlighted) && (
         <mesh position={[0, 0.018, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -346,6 +366,7 @@ export function BreadboardParts() {
   const highlight = useProject((state) => state.highlight);
   const circuit = useProject((state) => state.circuit);
   const selectPart = useProject((state) => state.selectPart);
+  const profile = useSceneProfile();
 
   const netSet = useMemo(() => {
     if (highlight?.kind !== 'net' || !circuit) return null;
@@ -367,6 +388,8 @@ export function BreadboardParts() {
             part={part}
             selected={selection.kind === 'part' && selection.id === part.id}
             highlighted={highlighted}
+            coarse={profile.coarse}
+            tapSlop={profile.tapSlop}
             onSelect={selectPart}
           />
         );

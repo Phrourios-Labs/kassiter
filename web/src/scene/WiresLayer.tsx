@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { useProject } from '../state/project';
 import { wireColorValue } from '../state/docOps';
 import { anchorWorld, type Vec3 } from './layout';
+import { useSceneProfile } from './device';
 
 type EndKind = 'hole' | 'pin';
 
@@ -17,16 +18,15 @@ type TubeProps = {
   selected?: boolean;
   onClick?: (event: ThreeEvent<MouseEvent>) => void;
   preview?: boolean;
+  hitRadius?: number;
   startKind?: EndKind;
   endKind?: EndKind;
 };
 
 const END_LIFT = 0.16;
 
-function bowValue(start: Vec3, end: Vec3): number {
-  const raw = Math.sin(
-    start[0] * 12.9898 + start[2] * 78.233 + end[0] * 37.719 + end[2] * 43.123,
-  ) * 43758.5453;
+function bowValue(sx: number, sz: number, ex: number, ez: number): number {
+  const raw = Math.sin(sx * 12.9898 + sz * 78.233 + ex * 37.719 + ez * 43.123) * 43758.5453;
   return (raw - Math.floor(raw)) * 2 - 1;
 }
 
@@ -84,34 +84,72 @@ function WireTube({
   selected,
   onClick,
   preview,
+  hitRadius = 0,
   startKind,
   endKind,
 }: TubeProps) {
-  const geometry = useMemo(() => {
-    const dx = end[0] - start[0];
-    const dy = end[1] - start[1];
-    const dz = end[2] - start[2];
-    const dist = Math.hypot(dx, dy, dz);
-    const arch = Math.min(2.2, Math.max(0.26, 0.18 + dist * 0.16));
-    const s = new THREE.Vector3(start[0], start[1] + END_LIFT, start[2]);
-    const e = new THREE.Vector3(end[0], end[1] + END_LIFT, end[2]);
+  const sx = start[0];
+  const sy = start[1];
+  const sz = start[2];
+  const ex = end[0];
+  const ey = end[1];
+  const ez = end[2];
+  const span = Math.hypot(ex - sx, ey - sy, ez - sz);
+
+  const curve = useMemo(() => {
+    const dx = ex - sx;
+    const dz = ez - sz;
+    const arch = Math.min(2.2, Math.max(0.26, 0.18 + span * 0.16));
+    const s = new THREE.Vector3(sx, sy + END_LIFT, sz);
+    const e = new THREE.Vector3(ex, ey + END_LIFT, ez);
     const up = new THREE.Vector3(0, 1, 0);
     const side = new THREE.Vector3(-dz, 0, dx);
     if (side.lengthSq() > 1e-6) side.normalize();
-    const bow = dist > 1.4 ? bowValue(start, end) * Math.min(0.42, dist * 0.04) : 0;
-    const mid = s.clone().add(e).multiplyScalar(0.5).add(up.clone().multiplyScalar(arch)).add(side.clone().multiplyScalar(bow));
-    const p1 = s.clone().add(up.clone().multiplyScalar(arch * 0.62)).add(side.clone().multiplyScalar(bow * 0.25));
-    const p2 = e.clone().add(up.clone().multiplyScalar(arch * 0.62)).add(side.clone().multiplyScalar(bow * 0.25));
-    const curve = new THREE.CatmullRomCurve3([s, p1, mid, p2, e], false, 'centripetal');
-    const segments = preview ? 24 : dist > 6 ? 44 : dist > 1.6 ? 32 : 22;
+    const bow = span > 1.4 ? bowValue(sx, sz, ex, ez) * Math.min(0.42, span * 0.04) : 0;
+    const mid = s
+      .clone()
+      .add(e)
+      .multiplyScalar(0.5)
+      .add(up.clone().multiplyScalar(arch))
+      .add(side.clone().multiplyScalar(bow));
+    const p1 = s
+      .clone()
+      .add(up.clone().multiplyScalar(arch * 0.62))
+      .add(side.clone().multiplyScalar(bow * 0.25));
+    const p2 = e
+      .clone()
+      .add(up.clone().multiplyScalar(arch * 0.62))
+      .add(side.clone().multiplyScalar(bow * 0.25));
+    return new THREE.CatmullRomCurve3([s, p1, mid, p2, e], false, 'centripetal');
+  }, [sx, sy, sz, ex, ey, ez, span]);
+
+  const geometry = useMemo(() => {
+    const segments = preview ? 24 : span > 6 ? 44 : span > 1.6 ? 32 : 22;
     const radial = preview ? 5 : 6;
     return new THREE.TubeGeometry(curve, segments, radius, radial, false);
-  }, [start, end, radius, preview]);
+  }, [curve, span, radius, preview]);
+
+  const hitGeometry = useMemo(() => {
+    if (hitRadius <= 0) return null;
+    const segments = span > 6 ? 28 : span > 1.6 ? 22 : 16;
+    return new THREE.TubeGeometry(curve, segments, hitRadius, 4, false);
+  }, [curve, span, hitRadius]);
 
   useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(
+    () => () => {
+      hitGeometry?.dispose();
+    },
+    [hitGeometry],
+  );
 
   return (
     <group onClick={onClick} onPointerOver={(event) => { if (onClick) event.stopPropagation(); }}>
+      {hitGeometry && (
+        <mesh geometry={hitGeometry}>
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
       <mesh geometry={geometry} castShadow={!preview} receiveShadow={!preview}>
         <meshStandardMaterial
           color={color}
@@ -144,6 +182,8 @@ export function WiresLayer() {
   const hoverAnchor = useProject((state) => state.hoverAnchor);
   const wireColor = useProject((state) => state.wireColor);
   const selectWire = useProject((state) => state.selectWire);
+  const profile = useSceneProfile();
+  const wireHitRadius = profile.coarse ? 0.12 : 0;
 
   const netAnchors = useMemo(() => {
     if (highlight?.kind !== 'net' || !circuit) return null;
@@ -171,7 +211,7 @@ export function WiresLayer() {
         );
         const directHighlighted = highlight?.kind === 'wire' && highlight.id === wire.id;
         const click = (event: ThreeEvent<MouseEvent>) => {
-          if (tool !== 'select' || event.delta > 4) return;
+          if (tool !== 'select' || event.delta > profile.tapSlop) return;
           event.stopPropagation();
           selectWire(wire.id);
         };
@@ -185,6 +225,7 @@ export function WiresLayer() {
             highlighted={directHighlighted || netHighlighted}
             selected={selected}
             onClick={click}
+            hitRadius={wireHitRadius}
             startKind={endKind(wire.from)}
             endKind={endKind(wire.to)}
           />

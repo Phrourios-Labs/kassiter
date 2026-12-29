@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { UNO_PIN_WIRE_Y, UNO_PINS, type UnoPinDef } from './layout';
 import { makeChipTexture, makeUnoTexture, topPlateGeometry } from './textures';
+import { isTouchPointer, useSceneProfile } from './device';
 import { useProject } from '../state/project';
 
 type Props = {
@@ -32,6 +33,12 @@ const ALL_PINS: Array<[number, number]> = [
   ...ICSP_POS,
 ];
 
+const TOP_PINS = UNO_PINS.filter((pin) => pin.side === 'top');
+const BOTTOM_PINS = UNO_PINS.filter((pin) => pin.side === 'bottom');
+const PIN_ROW_HIT_DEPTH = 0.7;
+const PIN_HIT_PADDING = 0.26;
+const PIN_SNAP_X = 0.2;
+
 const CHIP_X = 0.45;
 const CHIP_Z = 0.72;
 const CHIP_XS = Array.from({ length: 14 }, (_, index) => CHIP_X + (index - 6.5) * 0.14);
@@ -48,15 +55,84 @@ const SMD_LIST: Array<{ x: number; z: number; size: [number, number, number]; co
   { x: -0.55, z: -0.85, size: [0.24, 0.06, 0.13], color: '#161a19' },
 ];
 
+function PinRowTarget({
+  pins,
+  z,
+  onHover,
+  onPick,
+  tapSlop,
+}: {
+  pins: UnoPinDef[];
+  z: number;
+  onHover: (pin: UnoPinDef | null) => void;
+  onPick: (pin: UnoPinDef) => void;
+  tapSlop: number;
+}) {
+  const groupRef = useRef<THREE.Group>(null);
+  const scratch = useRef(new THREE.Vector3()).current;
+  const minX = Math.min(...pins.map((pin) => pin.x));
+  const maxX = Math.max(...pins.map((pin) => pin.x));
+  const width = maxX - minX + PIN_HIT_PADDING * 2;
+  const centerX = (minX + maxX) / 2;
+
+  const nearestAt = (point: THREE.Vector3): UnoPinDef | null => {
+    if (!groupRef.current) return null;
+    const local = groupRef.current.worldToLocal(scratch.copy(point));
+    let best: UnoPinDef | null = null;
+    let bestDx = PIN_SNAP_X;
+    for (const pin of pins) {
+      const dx = Math.abs(local.x - pin.x);
+      if (dx <= bestDx) {
+        bestDx = dx;
+        best = pin;
+      }
+    }
+    return best;
+  };
+
+  return (
+    <group ref={groupRef}>
+      <mesh
+        position={[centerX, UNO_PIN_WIRE_Y, z]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        onPointerMove={(event) => {
+          if (isTouchPointer(event)) return;
+          onHover(nearestAt(event.point));
+        }}
+        onPointerOut={() => onHover(null)}
+        onClick={(event) => {
+          if (event.delta > tapSlop) return;
+          const pin = nearestAt(event.point);
+          if (!pin) return;
+          event.stopPropagation();
+          onPick(pin);
+        }}
+      >
+        <planeGeometry args={[width, PIN_ROW_HIT_DEPTH]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
 function PinTargets({ highlighted }: { highlighted: Set<string> }) {
   const hoverAnchor = useProject((state) => state.hoverAnchor);
   const handleAnchorClick = useProject((state) => state.handleAnchorClick);
   const setHoverAnchor = useProject((state) => state.setHoverAnchor);
+  const profile = useSceneProfile();
 
   const click = (pin: UnoPinDef, event: ThreeEvent<MouseEvent>) => {
-    if (event.delta > 4) return;
+    if (event.delta > profile.tapSlop) return;
     event.stopPropagation();
     handleAnchorClick(`uno-1:${pin.name}`);
+  };
+  const pickPin = (pin: UnoPinDef) => handleAnchorClick(`uno-1:${pin.name}`);
+  const hoverPin = (pin: UnoPinDef | null) => {
+    if (pin) {
+      setHoverAnchor({ id: `uno-1:${pin.name}`, label: pin.label });
+    } else if (hoverAnchor?.id.startsWith('uno-1:')) {
+      setHoverAnchor(null);
+    }
   };
 
   return (
@@ -67,18 +143,23 @@ function PinTargets({ highlighted }: { highlighted: Set<string> }) {
         const marked = highlighted.has(pin.name);
         return (
           <group key={anchor}>
-            <mesh
-              position={[pin.x, UNO_PIN_WIRE_Y, pin.z]}
-              onPointerOver={(event) => {
-                event.stopPropagation();
-                setHoverAnchor({ id: anchor, label: pin.label });
-              }}
-              onPointerOut={() => setHoverAnchor(null)}
-              onClick={(event) => click(pin, event)}
-            >
-              <sphereGeometry args={[0.15, 12, 8]} />
-              <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-            </mesh>
+            {!profile.coarse && (
+              <mesh
+                position={[pin.x, UNO_PIN_WIRE_Y, pin.z]}
+                onPointerOver={(event) => {
+                  if (isTouchPointer(event)) return;
+                  event.stopPropagation();
+                  setHoverAnchor({ id: anchor, label: pin.label });
+                }}
+                onPointerOut={() => {
+                  if (hoverAnchor?.id === anchor) setHoverAnchor(null);
+                }}
+                onClick={(event) => click(pin, event)}
+              >
+                <sphereGeometry args={[0.15, 12, 8]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              </mesh>
+            )}
             {(hovered || marked) && (
               <mesh position={[pin.x, 0.82, pin.z]} rotation={[-Math.PI / 2, 0, 0]}>
                 <ringGeometry args={[0.13, 0.2, 18]} />
@@ -93,6 +174,24 @@ function PinTargets({ highlighted }: { highlighted: Set<string> }) {
           </group>
         );
       })}
+      {profile.coarse && (
+        <>
+          <PinRowTarget
+            pins={TOP_PINS}
+            z={TOP_PINS[0].z}
+            onHover={hoverPin}
+            onPick={pickPin}
+            tapSlop={profile.tapSlop}
+          />
+          <PinRowTarget
+            pins={BOTTOM_PINS}
+            z={BOTTOM_PINS[0].z}
+            onHover={hoverPin}
+            onPick={pickPin}
+            tapSlop={profile.tapSlop}
+          />
+        </>
+      )}
     </>
   );
 }

@@ -17,6 +17,7 @@ import {
 } from './layout';
 import { makeBenchTexture, makeContactShadowTexture } from './textures';
 import { UnoBoard } from './UnoBoard';
+import { useSceneProfile } from './device';
 import { useProject } from '../state/project';
 import type { ProjectDoc } from '../types';
 
@@ -27,10 +28,17 @@ type LabelItem = {
   tone: 'hover' | 'agent';
 };
 
+const CAMERA_FOV = 33;
 const FRAME_TARGET = new THREE.Vector3(0.6, -0.15, -0.3);
 const ORBIT_TARGET: [number, number, number] = [FRAME_TARGET.x, FRAME_TARGET.y, FRAME_TARGET.z];
 const FRAME_DIR = new THREE.Vector3(19, 20, 23).normalize();
 const FRAME_MARGIN = 0.86;
+const FRAME_FOG_NEAR = 60;
+const FRAME_FOG_FAR = 120;
+const FIT_MIN_DISTANCE = 16;
+const FIT_MAX_DISTANCE = 132;
+const ORBIT_MAX_DISTANCE_MIN = 62;
+const TOUCH_MAP = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
 const FIT_POINTS: THREE.Vector3[] = (() => {
   const points: THREE.Vector3[] = [];
@@ -52,6 +60,41 @@ const FIT_POINTS: THREE.Vector3[] = (() => {
   }
   return points;
 })();
+
+const fitProbe = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 0.1, 220);
+const fitCandidate = new THREE.Vector3();
+const fitProjected = new THREE.Vector3();
+
+function fitDistanceForAspect(aspect: number, fov: number): number {
+  if (!Number.isFinite(aspect) || aspect <= 0) return 41;
+  fitProbe.fov = fov;
+  fitProbe.aspect = aspect;
+  fitProbe.near = 0.1;
+  fitProbe.far = 220;
+  fitProbe.updateProjectionMatrix();
+  const fits = (dist: number): boolean => {
+    fitCandidate.copy(FRAME_DIR).multiplyScalar(dist).add(FRAME_TARGET);
+    fitProbe.position.copy(fitCandidate);
+    fitProbe.lookAt(FRAME_TARGET);
+    fitProbe.updateMatrixWorld(true);
+    for (const point of FIT_POINTS) {
+      fitProjected.copy(point).project(fitProbe);
+      if (Math.abs(fitProjected.x) > FRAME_MARGIN || Math.abs(fitProjected.y) > FRAME_MARGIN) {
+        return false;
+      }
+    }
+    return true;
+  };
+  let lo = 12;
+  let hi = FIT_MAX_DISTANCE;
+  if (!fits(hi)) return hi;
+  for (let i = 0; i < 22; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (fits(mid)) hi = mid;
+    else lo = mid;
+  }
+  return Math.max(FIT_MIN_DISTANCE, hi);
+}
 
 function midpoint(a: Vec3, b: Vec3): Vec3 {
   return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
@@ -161,9 +204,14 @@ type OrbitLike = {
 function FitCamera() {
   const camera = useThree((state) => state.camera);
   const size = useThree((state) => state.size);
+  const scene = useThree((state) => state.scene);
   const controls = useThree((state) => state.controls) as unknown as OrbitLike | null;
+  const focus = useProject((state) => state.focus);
   const movedRef = useRef(false);
-  const bucketRef = useRef('');
+  const lastRef = useRef<{ bucket: string; aspect: number } | null>(null);
+  const aspect = size.width / Math.max(1, size.height);
+  const fov = (camera as THREE.PerspectiveCamera).fov ?? CAMERA_FOV;
+  const fitDistance = useMemo(() => fitDistanceForAspect(aspect, fov), [aspect, fov]);
 
   useEffect(() => {
     if (!controls) return;
@@ -174,42 +222,85 @@ function FitCamera() {
     return () => controls.removeEventListener('start', onStart);
   }, [controls]);
 
+  useEffect(() => {
+    if (focus) movedRef.current = true;
+  }, [focus]);
+
   useLayoutEffect(() => {
-    if (!controls) return;
-    const aspect = size.width / Math.max(1, size.height);
-    const bucket = aspect > 1.55 ? 'wide' : aspect > 1.1 ? 'mid' : 'narrow';
-    if (movedRef.current || bucketRef.current === bucket) return;
-    bucketRef.current = bucket;
-    const perspective = camera as THREE.PerspectiveCamera;
-    const probe = new THREE.PerspectiveCamera(perspective.fov, aspect, perspective.near, perspective.far);
-    probe.updateProjectionMatrix();
-    const projected = new THREE.Vector3();
-    const candidate = new THREE.Vector3();
-    let dist = 14;
-    for (; dist < 70; dist += 0.5) {
-      candidate.copy(FRAME_DIR).multiplyScalar(dist).add(FRAME_TARGET);
-      probe.position.copy(candidate);
-      probe.lookAt(FRAME_TARGET);
-      probe.updateMatrixWorld(true);
-      let fits = true;
-      for (const point of FIT_POINTS) {
-        projected.copy(point).project(probe);
-        if (Math.abs(projected.x) > FRAME_MARGIN || Math.abs(projected.y) > FRAME_MARGIN) {
-          fits = false;
-          break;
-        }
-      }
-      if (fits) break;
+    const fog = scene.fog;
+    if (fog instanceof THREE.Fog) {
+      const near = fitDistance > 48 ? fitDistance + 24 : FRAME_FOG_NEAR;
+      fog.near = near;
+      fog.far = near > FRAME_FOG_NEAR ? near + 55 : FRAME_FOG_FAR;
     }
-    const finalDist = Math.min(58, Math.max(16, dist));
-    candidate.copy(FRAME_DIR).multiplyScalar(finalDist).add(FRAME_TARGET);
-    camera.position.copy(candidate);
+    if (!controls) return;
+    const bucket = aspect > 1.55 ? 'wide' : aspect > 1.1 ? 'mid' : 'narrow';
+    const last = lastRef.current;
+    if (last && last.bucket === bucket && Math.abs(last.aspect - aspect) <= 0.001) return;
+    lastRef.current = { bucket, aspect };
+    if (movedRef.current) return;
+    fitCandidate.copy(FRAME_DIR).multiplyScalar(fitDistance).add(FRAME_TARGET);
+    camera.position.copy(fitCandidate);
     controls.target.copy(FRAME_TARGET);
     camera.lookAt(FRAME_TARGET);
     controls.update();
-  }, [camera, controls, size]);
+  }, [aspect, camera, controls, fitDistance, scene]);
 
   return null;
+}
+
+function PointerHoverGuard() {
+  const gl = useThree((state) => state.gl);
+
+  useEffect(() => {
+    const element = gl.domElement;
+    const clearTouchHover = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') return;
+      const state = useProject.getState();
+      if (state.hoverAnchor) state.setHoverAnchor(null);
+    };
+    const clearHover = () => {
+      const state = useProject.getState();
+      if (state.hoverAnchor) state.setHoverAnchor(null);
+    };
+    element.addEventListener('pointerdown', clearTouchHover);
+    element.addEventListener('pointerup', clearTouchHover);
+    element.addEventListener('pointercancel', clearHover);
+    element.addEventListener('pointerleave', clearHover);
+    return () => {
+      element.removeEventListener('pointerdown', clearTouchHover);
+      element.removeEventListener('pointerup', clearTouchHover);
+      element.removeEventListener('pointercancel', clearHover);
+      element.removeEventListener('pointerleave', clearHover);
+    };
+  }, [gl]);
+
+  return null;
+}
+
+function BenchOrbitControls() {
+  const profile = useSceneProfile();
+  const size = useThree((state) => state.size);
+  const aspect = size.width / Math.max(1, size.height);
+  const fitDistance = useMemo(() => fitDistanceForAspect(aspect, CAMERA_FOV), [aspect]);
+  const maxDistance = Math.max(ORBIT_MAX_DISTANCE_MIN, Math.ceil(fitDistance * 1.25));
+  return (
+    <OrbitControls
+      makeDefault
+      enableDamping
+      dampingFactor={profile.coarse ? 0.11 : 0.08}
+      rotateSpeed={profile.coarse ? 0.72 : 1}
+      zoomSpeed={profile.coarse ? 0.84 : 1}
+      panSpeed={profile.coarse ? 0.7 : 1}
+      touches={TOUCH_MAP}
+      screenSpacePanning
+      target={ORBIT_TARGET}
+      minDistance={profile.coarse ? 9 : 8}
+      maxDistance={maxDistance}
+      minPolarAngle={0.35}
+      maxPolarAngle={Math.PI / 2 - 0.04}
+    />
+  );
 }
 
 function FocusController() {
@@ -337,19 +428,29 @@ function LocalEnvironment() {
 }
 
 export function Bench() {
+  const profile = useSceneProfile();
+  const dpr = useMemo<[number, number]>(
+    () => (profile.lowPower ? [1, 1.2] : [1, 1.5]),
+    [profile.lowPower],
+  );
+  const gl = useMemo(
+    () => ({ antialias: true, alpha: false, powerPreference: 'high-performance' as const }),
+    [],
+  );
+  const shadowMap = profile.lowPower ? 512 : 1024;
   return (
     <Canvas
-      shadows
-      dpr={[1, 1.5]}
-      camera={{ position: [17, 17, 21], fov: 33, near: 0.1, far: 160 }}
-      gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
+      shadows={profile.lowPower ? 'percentage' : 'soft'}
+      dpr={dpr}
+      camera={{ position: [17, 17, 21], fov: CAMERA_FOV, near: 0.1, far: 220 }}
+      gl={gl}
       onPointerMissed={() => {
         const state = useProject.getState();
         if (state.tool === 'select') state.clearSelection();
       }}
     >
       <color attach="background" args={['#0b0f0e']} />
-      <fog attach="fog" args={['#0b0f0e', 60, 120]} />
+      <fog attach="fog" args={['#0b0f0e', FRAME_FOG_NEAR, FRAME_FOG_FAR]} />
 
       <ambientLight intensity={0.14} />
       <hemisphereLight args={['#dfe9e2', '#0f1513', 0.5]} />
@@ -358,7 +459,7 @@ export function Bench() {
         intensity={2.4}
         color="#ffdfb8"
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[shadowMap, shadowMap]}
         shadow-camera-left={-20}
         shadow-camera-right={20}
         shadow-camera-top={18}
@@ -382,16 +483,8 @@ export function Bench() {
 
       <FitCamera />
       <FocusController />
-      <OrbitControls
-        makeDefault
-        enableDamping
-        dampingFactor={0.08}
-        target={ORBIT_TARGET}
-        minDistance={8}
-        maxDistance={62}
-        minPolarAngle={0.35}
-        maxPolarAngle={Math.PI / 2 - 0.04}
-      />
+      <BenchOrbitControls />
+      <PointerHoverGuard />
     </Canvas>
   );
 }

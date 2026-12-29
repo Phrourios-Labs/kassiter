@@ -10,6 +10,7 @@ import {
   type Vec3,
 } from './layout';
 import { makeBreadboardTexture, topPlateGeometry } from './textures';
+import { isTouchPointer, useSceneProfile } from './device';
 import { useProject } from '../state/project';
 
 type Props = {
@@ -40,6 +41,8 @@ export function Breadboard({ position, rotation }: Props) {
   const topGeometry = useMemo(() => topPlateGeometry(BOARD_WIDTH, BOARD_DEPTH, BEVEL, 0.03), []);
   const holeRef = useRef<THREE.InstancedMesh>(null);
   const groupRef = useRef<THREE.Group>(null);
+  const localPoint = useRef(new THREE.Vector3()).current;
+  const profile = useSceneProfile();
   const hoverAnchor = useProject((state) => state.hoverAnchor);
   const highlight = useProject((state) => state.highlight);
   const circuit = useProject((state) => state.circuit);
@@ -89,8 +92,8 @@ export function Breadboard({ position, rotation }: Props) {
   const highlightPinHover = hoverAnchor?.id.startsWith('uno-1:');
 
   const onPointerMove = (event: ThreeEvent<PointerEvent>) => {
-    if (!groupRef.current) return;
-    const local = groupRef.current.worldToLocal(event.point.clone());
+    if (!groupRef.current || isTouchPointer(event)) return;
+    const local = groupRef.current.worldToLocal(localPoint.copy(event.point));
     const snap = snapHoleFromLocal(local.x, local.z);
     if (snap) {
       setHoverAnchor({ id: snap.id, label: snap.id });
@@ -104,9 +107,9 @@ export function Breadboard({ position, rotation }: Props) {
   };
 
   const onClick = (event: ThreeEvent<MouseEvent>) => {
-    if (event.delta > 4 || !groupRef.current) return;
+    if (event.delta > profile.tapSlop || !groupRef.current) return;
     event.stopPropagation();
-    const local = groupRef.current.worldToLocal(event.point.clone());
+    const local = groupRef.current.worldToLocal(localPoint.copy(event.point));
     const snap = snapHoleFromLocal(local.x, local.z);
     if (snap) {
       handleAnchorClick(snap.id);
