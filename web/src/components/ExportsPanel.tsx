@@ -81,7 +81,7 @@ export function ExportsPanel() {
       </div>
       <p className="small-note">
         Downloads read the saved project. The archive holds the project, chat, firmware and assets.
-        Padstack did not run electrical sign-off.
+        Kassiter did not run electrical sign-off.
       </p>
     </section>
   );

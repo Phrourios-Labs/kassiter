@@ -1,0 +1,17 @@
+[Unit]
+Description=Kassiter local engineering lab
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/projects/kassiter
+EnvironmentFile=%h/projects/kassiter/deploy/kassiter.env
+Environment=PYTHONPATH=%h/projects/kassiter/server
+ExecStart=%h/projects/kassiter/.venv/bin/python -m kassiter_server
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

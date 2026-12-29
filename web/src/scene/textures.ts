@@ -168,7 +168,7 @@ export function makeChipTexture(): THREE.CanvasTexture | null {
     ctx.fillText('ATMEGA328P-PU', w * 0.53, h * 0.35);
     ctx.fillStyle = 'rgba(158,168,164,0.64)';
     ctx.font = `500 24px ${MONO}`;
-    ctx.fillText('PADSTACK · 2643', w * 0.53, h * 0.69);
+    ctx.fillText('KASSITER · 2643', w * 0.53, h * 0.69);
   });
 }
 
@@ -209,7 +209,7 @@ export function makeBreadboardTexture(): THREE.CanvasTexture | null {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = 'rgba(84,78,65,0.72)';
-    ctx.fillText('PADSTACK · BB-830', px(5.05), pz(0));
+    ctx.fillText('KASSITER · BB-830', px(5.05), pz(0));
 
     // Red and blue rail lines beside the power rails.
     const rails: Array<[number, string]> = [
@@ -429,7 +429,7 @@ export function makeUnoTexture(): THREE.CanvasTexture | null {
     silk('POWER', 0.26, 1.72, 30, 600, 0.78);
     silk('ANALOG IN', 2.29, 1.72, 30, 600, 0.78);
     silk('UNO R3', 1.35, -0.72, 104, 700, 0.88);
-    silk('PADSTACK BENCH MODEL', 1.35, -0.4, 23, 500, 0.62);
+    silk('KASSITER BENCH MODEL', 1.35, -0.4, 23, 500, 0.62);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

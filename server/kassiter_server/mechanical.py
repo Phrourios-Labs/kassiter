@@ -2,7 +2,7 @@
 
 Pure-Python helpers derive a board model from the saved project, generate a
 Replicator BuildProgram for a two-part printable enclosure, validate the
-``padstack-casing/v1`` import package and review a casing against the current
+``kassiter-casing/v1`` import package and review a casing against the current
 board. The generator and review need no Replicator install; an optional helper
 runs the real Replicator ``tools.check`` and ``tools.printcheck`` through
 subprocess when a local checkout is configured.
@@ -25,7 +25,7 @@ from typing import Any
 from . import __version__
 from .geometry import UNO_R3, connector_overhang_mm
 
-CASING_FORMAT = "padstack-casing"
+CASING_FORMAT = "kassiter-casing"
 CASING_VERSION = 1
 CASING_UNITS = "mm"
 MAX_CASING_BYTES = 1024 * 1024
@@ -157,7 +157,7 @@ REPLICATOR_MAX_OUTPUT = 64 * 1024
 
 REVIEW_NOTES = [
     "These checks compare the casing package with the saved board model. They cannot replace a test print or a physical fit check.",
-    "Padstack did not slice or print the enclosure and did not verify printer calibration, material shrinkage or screw length.",
+    "Kassiter did not slice or print the enclosure and did not verify printer calibration, material shrinkage or screw length.",
 ]
 
 _CHECK_ISSUE_RE = re.compile(r"^\s*(FIX|WARN)\s+(\S+)\s+(.*?):\s?(.*)$")
@@ -806,11 +806,11 @@ def build_casing_package(
     print_report: dict[str, Any] | None = None,
     *,
     captured_at: str | None = None,
-    source_tool: str = "padstack",
+    source_tool: str = "kassiter",
     source_version: str = __version__,
     notes: str | None = None,
 ) -> dict[str, Any]:
-    """Build a padstack-casing/v1 package matching build_enclosure(project, options)."""
+    """Build a kassiter-casing/v1 package matching build_enclosure(project, options)."""
     board = derive_board(project)
     spec = enclosure_spec(board, options)
     package: dict[str, Any] = {
@@ -843,7 +843,7 @@ def _replicator_paths(home: str | Path | None = None) -> tuple[Path, Path | None
     root = Path(
         home
         if home is not None
-        else os.environ.get("PADSTACK_REPLICATOR_HOME", DEFAULT_REPLICATOR_HOME)
+        else os.environ.get("KASSITER_REPLICATOR_HOME", DEFAULT_REPLICATOR_HOME)
     )
     if not root.is_dir():
         return root, None, f"Replicator checkout not found at {root}."
@@ -851,16 +851,16 @@ def _replicator_paths(home: str | Path | None = None) -> tuple[Path, Path | None
         root / "tools" / "printcheck.py"
     ).is_file():
         return root, None, f"Replicator tools are missing under {root / 'tools'}."
-    override = os.environ.get("PADSTACK_REPLICATOR_PYTHON")
+    override = os.environ.get("KASSITER_REPLICATOR_PYTHON")
     if override:
         python = Path(override)
         if not python.is_file() or not os.access(python, os.X_OK):
-            return root, None, f"PADSTACK_REPLICATOR_PYTHON is not executable: {python}."
+            return root, None, f"KASSITER_REPLICATOR_PYTHON is not executable: {python}."
         return root, python, None
     python = root / ".venv" / "bin" / "python"
     if python.is_file() and os.access(python, os.X_OK):
         return root, python, None
-    return root, None, f"Replicator Python not found at {python}; set PADSTACK_REPLICATOR_PYTHON."
+    return root, None, f"Replicator Python not found at {python}; set KASSITER_REPLICATOR_PYTHON."
 
 
 def _run_bounded(
@@ -1015,7 +1015,7 @@ def check_program_with_replicator(
             "check": None,
             "print_report": None,
         }
-    with tempfile.TemporaryDirectory(prefix="padstack-enclosure-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="kassiter-enclosure-") as tmp:
         program_path = Path(tmp) / "enclosure.replicator.json"
         program_path.write_text(json.dumps(program, indent=2) + "\n", encoding="utf-8")
         code, stdout, stderr, truncated, error = _run_bounded(
@@ -1380,7 +1380,7 @@ def _validate_print_report(value: Any) -> None:
 
 
 def validate_casing_package(package: Any) -> dict[str, Any]:
-    """Validate a padstack-casing/v1 package in memory and return it."""
+    """Validate a kassiter-casing/v1 package in memory and return it."""
     if not isinstance(package, dict):
         _fail("Casing package must be an object.")
     data = _expect_keys(
@@ -1627,7 +1627,7 @@ def review_casing(project: dict[str, Any], package: dict[str, Any]) -> dict[str,
                     f"{board['width_mm']:g} x {board['depth_mm']:g} mm board; clearance is "
                     f"{clear_x:.2f} mm on X and {clear_z:.2f} mm on Z per side."
                 ),
-                "Regenerate the enclosure from Padstack with at least 1.0 mm clearance around the board.",
+                "Regenerate the enclosure from Kassiter with at least 1.0 mm clearance around the board.",
                 "enclosure.inner",
             )
         )

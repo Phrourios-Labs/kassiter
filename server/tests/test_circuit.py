@@ -3,8 +3,8 @@ import json
 
 import pytest
 
-from padstack_server.boards import ARDUINO_UNO_R3, pin_anchors
-from padstack_server.circuit import analyze_project
+from kassiter_server.boards import ARDUINO_UNO_R3, pin_anchors
+from kassiter_server.circuit import analyze_project
 
 
 def make_project(parts=None, wires=None, power=False, outputs=None, lesson="blink-uno"):

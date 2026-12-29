@@ -461,7 +461,7 @@ export function PcbPanel() {
       )}
       <p className="small-note">
         TSX download works without the tscircuit CLI. Other exports need tsci
-        on the server. Downloads read the saved project. Padstack did not run
+        on the server. Downloads read the saved project. Kassiter did not run
         electrical sign-off.
       </p>
 

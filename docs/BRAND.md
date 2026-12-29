@@ -1,8 +1,8 @@
-# Padstack brand and visual direction
+# Kassiter brand and visual direction
 
 ## Name
 
-**Padstack**, pronounced PAD-stak. In PCB design a padstack is the stack of copper pads, drill and via layers that make one plated hole. Read as two words it also means the pad you prototype on and the full stack from breadboard to print. Short, technical and not borrowed from the reference apps.
+**Kassiter**, pronounced KASS-ih-ter. From the Greek *kassiteros*, tin: the metal in solder, and what turns loose parts into a circuit. Greek names run through Phrourios Labs. Write it with a capital K in text and `kassiter` in code.
 
 ## Voice
 
@@ -33,6 +33,7 @@ Avoid: purple-to-pink gradients, glassmorphism cards, floating blobs, glow on ev
 | `--faint` | `#66746e` | disabled text and hints |
 | `--copper` | `#d98a54` | primary action, copper traces |
 | `--copper-soft` | `#e8aa6f` | hover and highlight |
+| `--tin` | `#cfd6d3` | the pad in the mark, nothing else |
 | `--fr4` | `#1f6b4a` | board green |
 | `--flux` | `#e0a33a` | warnings, flux amber |
 | `--good` | `#6fc49a` | healthy state |
@@ -64,7 +65,7 @@ Mode accents shift the focus ring and the small mode mark: Learn uses copper, La
 
 ## Mark
 
-Three stacked copper pads with drill holes, forming a vertical "stack". The PWA icons use the same mark on a graphite rounded square. Source: `web/src/components/Mark.tsx` logic and `web/public/icons/icon.svg`.
+A letter K made of copper traces that meet at one tinned pad. The pad is the only silver in the palette, because tin is the name. The traces keep one width with round ends, like routed copper. Source: `web/src/components/Mark.tsx`, `web/public/icons/icon.svg` and `tools/make_icons.py`; change all three together.
 
 ## Honesty rules in the interface
 

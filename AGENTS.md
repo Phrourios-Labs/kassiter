@@ -1,13 +1,13 @@
-# Padstack: rules for agents and contributors
+# Kassiter: rules for agents and contributors
 
-Padstack is a local-first engineering lab in the browser: one project document from breadboard to firmware, emulation, real hardware, PCB, enclosure, print and render. A local agent sees the bench through a camera and talks with the user. Read `docs/ARCHITECTURE.md` and `docs/PLAN.md` before changing direction.
+Kassiter is a local-first engineering lab in the browser: one project document from breadboard to firmware, emulation, real hardware, PCB, enclosure, print and render. A local agent sees the bench through a camera and talks with the user. Read `docs/ARCHITECTURE.md` and `docs/PLAN.md` before changing direction.
 
 ## Commands
 
 ```sh
 ./scripts/check.sh                                # server tests + web typecheck, build and local-only check
 PYTHONPATH=server python3 -m pytest -q server/tests
-PYTHONPATH=server python3 -m uvicorn padstack_server.main:app --host 127.0.0.1 --port 8768
+PYTHONPATH=server python3 -m uvicorn kassiter_server.main:app --host 127.0.0.1 --port 8768
 npm --prefix web run dev                          # http://127.0.0.1:5173, proxies /api to 8768
 npm --prefix web run build
 npm --prefix web run check:blink                  # run avr8js Blink image, assert PB5 toggles
@@ -16,32 +16,32 @@ python3 tools/make_icons.py                       # regenerate PWA icons
 python3 scripts/check_local_only.py               # fail on external URL literals in web/dist
 ```
 
-On the server copy `deploy/padstack.env.example` to `deploy/padstack.env` and install `deploy/padstack.service` as a user unit.
+On the server copy `deploy/kassiter.env.example` to `deploy/kassiter.env` and install `deploy/kassiter.service` as a user unit.
 
 ## Map
 
 | Path | Owns |
 |---|---|
-| `server/padstack_server/uno_r3.json` | the only source of Uno R3 positions, in mm; used by the bench, PCB and casing. Never copy its numbers into code |
-| `server/padstack_server/main.py` | FastAPI app, security headers, health, circuit check route, static PWA mount |
-| `server/padstack_server/config.py` | loopback defaults, paths and local service settings (`PADSTACK_*` env) |
-| `server/padstack_server/origin_guard.py` | refuses unknown host names and other websites |
-| `server/padstack_server/store.py` | project folders, atomic JSON saves, revisions, firmware files, assets, annotations, chat, optional casing record |
-| `server/padstack_server/archive.py` | validated project archive export and import |
-| `server/padstack_server/api_projects.py` | project, asset, annotation, chat and archive routes |
-| `server/padstack_server/boards.py` | board pin data (`arduino-uno-r3`) |
-| `server/padstack_server/circuit.py` | net extraction, DC solver, diagnostics, probes, lesson dispatch |
-| `server/padstack_server/lessons.py` | five solver-graded DC lessons |
-| `server/padstack_server/instruments.py`, `api_instruments.py` | voltage, current, power, resistance, continuity API |
-| `server/padstack_server/fabrication.py`, `api_fabrication.py` | deterministic netlist, BOM CSV and build-sheet Markdown |
-| `server/padstack_server/firmware_compile.py`, `api_firmware.py` | arduino-cli compile endpoint |
-| `server/padstack_server/pcb.py`, `pcb_tscircuit.py`, `api_pcb.py` | Uno shield spec, tscircuit TSX and cached tsci exports |
-| `server/padstack_server/mechanical.py`, `api_mechanical.py` | Replicator BuildProgram, casing package validation, fit review |
-| `server/padstack_server/readiness.py`, `api_readiness.py` | combined build review |
-| `server/padstack_server/hardware.py`, `api_hardware.py` | serial port scan and read-only bench-probe compare |
-| `server/padstack_server/agent.py` | bounded local model tool loop and frame-request sessions |
-| `server/padstack_server/voice.py` | whisper-cli transcription and Kokoro speech client |
-| `server/padstack_server/api_agent.py` | agent chat and voice HTTP routes |
+| `server/kassiter_server/uno_r3.json` | the only source of Uno R3 positions, in mm; used by the bench, PCB and casing. Never copy its numbers into code |
+| `server/kassiter_server/main.py` | FastAPI app, security headers, health, circuit check route, static PWA mount |
+| `server/kassiter_server/config.py` | loopback defaults, paths and local service settings (`KASSITER_*` env) |
+| `server/kassiter_server/origin_guard.py` | refuses unknown host names and other websites |
+| `server/kassiter_server/store.py` | project folders, atomic JSON saves, revisions, firmware files, assets, annotations, chat, optional casing record |
+| `server/kassiter_server/archive.py` | validated project archive export and import |
+| `server/kassiter_server/api_projects.py` | project, asset, annotation, chat and archive routes |
+| `server/kassiter_server/boards.py` | board pin data (`arduino-uno-r3`) |
+| `server/kassiter_server/circuit.py` | net extraction, DC solver, diagnostics, probes, lesson dispatch |
+| `server/kassiter_server/lessons.py` | five solver-graded DC lessons |
+| `server/kassiter_server/instruments.py`, `api_instruments.py` | voltage, current, power, resistance, continuity API |
+| `server/kassiter_server/fabrication.py`, `api_fabrication.py` | deterministic netlist, BOM CSV and build-sheet Markdown |
+| `server/kassiter_server/firmware_compile.py`, `api_firmware.py` | arduino-cli compile endpoint |
+| `server/kassiter_server/pcb.py`, `pcb_tscircuit.py`, `api_pcb.py` | Uno shield spec, tscircuit TSX and cached tsci exports |
+| `server/kassiter_server/mechanical.py`, `api_mechanical.py` | Replicator BuildProgram, casing package validation, fit review |
+| `server/kassiter_server/readiness.py`, `api_readiness.py` | combined build review |
+| `server/kassiter_server/hardware.py`, `api_hardware.py` | serial port scan and read-only bench-probe compare |
+| `server/kassiter_server/agent.py` | bounded local model tool loop and frame-request sessions |
+| `server/kassiter_server/voice.py` | whisper-cli transcription and Kokoro speech client |
+| `server/kassiter_server/api_agent.py` | agent chat and voice HTTP routes |
 | `web/src/App.tsx` | application shell, project name, mode switch, stage controls, undo keys |
 | `web/src/scene/` | procedural Three.js bench: textured Uno, breadboard, parts, wires, lighting, highlights, focus, camera fit |
 | `web/src/schematic.ts` | deterministic SVG schematic layout and symbols |
@@ -71,7 +71,7 @@ The project is Apache-2.0. Work on a feature branch and open a pull request; do 
 3. **No copied code from restricted projects.** `DhananiParita/Robotics-Lab` has no licence and `davidmonterocrespo24/velxio` is AGPLv3. Use them for behaviour and architecture lessons only. Every dependency must be MIT, BSD or Apache-2.0, or run as a separate external process (QEMU, KiCad).
 4. **The model proposes, code checks.** Numbers and checks come from solvers, measurements and local datasheets. Findings are marked observed, inferred or unknown.
 5. **Physical actions are gated.** Flashing, erasing, supply changes and anything that moves or heats need explicit human approval and an audit entry. Read-only tools come first. Do not add a tool that bypasses the gate.
-6. **The agent never touches the GPU directly.** It calls llama-swap or Berth over their local endpoints. One model job at a time.
+6. **The agent never touches the GPU directly.** It calls a local model server over its endpoint. One model job at a time.
 7. **Procedural geometry first.** Parts and boards are built in code. No downloaded model files, textures or remote assets.
 8. **Check every claim.** Run `./scripts/check.sh` and report the real output. If a feature is not wired, the UI says so.
 

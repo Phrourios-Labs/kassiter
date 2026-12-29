@@ -5,8 +5,8 @@ from typing import Any
 
 import pytest
 
-from padstack_server.boards import pin_anchors
-from padstack_server.circuit import analyze_project
+from kassiter_server.boards import pin_anchors
+from kassiter_server.circuit import analyze_project
 
 
 def make_project(

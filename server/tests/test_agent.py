@@ -7,11 +7,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from padstack_server import agent as agent_module
-from padstack_server.agent import AgentBadRequest, AgentRuntime, AgentUnavailable
-from padstack_server.config import Settings
-from padstack_server.main import create_app
-from padstack_server.store import ProjectStore
+from kassiter_server import agent as agent_module
+from kassiter_server.agent import AgentBadRequest, AgentRuntime, AgentUnavailable
+from kassiter_server.config import Settings
+from kassiter_server.main import create_app
+from kassiter_server.store import ProjectStore
 
 
 def _settings(tmp_path: Path, **overrides: Any) -> Settings:

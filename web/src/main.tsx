@@ -5,7 +5,7 @@ import { registerServiceWorker } from './pwa';
 import './styles.css';
 
 const root = document.getElementById('root');
-if (!root) throw new Error('Padstack root element is missing');
+if (!root) throw new Error('Kassiter root element is missing');
 
 createRoot(root).render(
   <StrictMode>

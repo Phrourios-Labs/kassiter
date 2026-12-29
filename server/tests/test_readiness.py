@@ -9,18 +9,18 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from padstack_server import mechanical
-from padstack_server.api_projects import router as projects_router
-from padstack_server.api_readiness import router as readiness_router
-from padstack_server.config import Settings
-from padstack_server.firmware_compile import (
+from kassiter_server import mechanical
+from kassiter_server.api_projects import router as projects_router
+from kassiter_server.api_readiness import router as readiness_router
+from kassiter_server.config import Settings
+from kassiter_server.firmware_compile import (
     ARDUINO_CLI_ENV,
     CompileFailed,
     CompileTimeout,
     ToolchainUnavailable,
 )
-from padstack_server.readiness import NOTES, assess_project
-from padstack_server.store import ProjectStore
+from kassiter_server.readiness import NOTES, assess_project
+from kassiter_server.store import ProjectStore
 
 FIXED_TIME = "2026-12-29T12:00:00Z"
 FAKE_HEX = ":040000000C94340028\n:00000001FF\n"

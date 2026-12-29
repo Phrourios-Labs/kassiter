@@ -1,4 +1,4 @@
-"""FastAPI app for Padstack: API, security headers and the built PWA."""
+"""FastAPI app for Kassiter: API, security headers and the built PWA."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ class CheckBody(BaseModel):
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(
-        title="Padstack",
+        title="Kassiter",
         version=__version__,
         docs_url=None,
         redoc_url=None,
@@ -75,7 +75,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/health")
     def health() -> dict[str, object]:
         return {
-            "name": "padstack",
+            "name": "kassiter",
             "version": __version__,
             "status": "ok",
             "phase": 1,
@@ -103,7 +103,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         @app.get("/")
         def web_missing() -> dict[str, str]:
             return {
-                "name": "padstack",
+                "name": "kassiter",
                 "message": "Web build missing. Run: npm --prefix web run build",
             }
 

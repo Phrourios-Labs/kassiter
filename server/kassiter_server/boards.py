@@ -1,4 +1,4 @@
-"""Board template data for Padstack Phase 1."""
+"""Board template data for Kassiter Phase 1."""
 
 from __future__ import annotations
 

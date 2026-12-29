@@ -1,4 +1,4 @@
-"""Run the Padstack server: python -m padstack_server."""
+"""Run the Kassiter server: python -m kassiter_server."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ def main() -> int:
     try:
         require_loopback(
             settings.host,
-            allow_non_loopback=os.environ.get("PADSTACK_ALLOW_NON_LOOPBACK") == "1",
+            allow_non_loopback=os.environ.get("KASSITER_ALLOW_NON_LOOPBACK") == "1",
         )
     except BindRefused as exc:
         print(str(exc), file=sys.stderr)

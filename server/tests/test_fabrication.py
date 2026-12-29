@@ -9,14 +9,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from padstack_server.config import Settings
-from padstack_server.fabrication import (
+from kassiter_server.config import Settings
+from kassiter_server.fabrication import (
     build_bom_rows,
     build_netlist,
     render_bom_csv,
     render_build_sheet,
 )
-from padstack_server.main import create_app
+from kassiter_server.main import create_app
 
 
 def _blink_parts() -> list[dict[str, Any]]:
@@ -253,7 +253,7 @@ def test_build_sheet_includes_parts_warnings_and_signoff(
     assert "Status: error" in sheet
     assert "[error] short_5v_gnd: The 5V pin is shorted to ground." in sheet
     assert "- n" in sheet
-    assert "Padstack did not run electrical sign-off." in sheet
+    assert "Kassiter did not run electrical sign-off." in sheet
     assert sheet.endswith("\n")
 
 

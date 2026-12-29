@@ -288,7 +288,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <Mark size={24} />
-          <span className="brand-name">Padstack</span>
+          <span className="brand-name">Kassiter</span>
           <span className="brand-tag">engineering lab</span>
         </div>
 
@@ -314,7 +314,7 @@ export default function App() {
             <button
               type="button"
               className="install-btn"
-              title="Install Padstack as an app"
+              title="Install Kassiter as an app"
               onClick={() => void promptInstall()}
             >
               Install

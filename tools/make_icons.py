@@ -1,4 +1,4 @@
-"""Generate the Padstack PWA icons.
+"""Generate the Kassiter PWA icons.
 
 Run from anywhere: python3 tools/make_icons.py
 Keeps one vector-ish source of truth in code; no external assets.
@@ -8,17 +8,18 @@ with the mark scaled inside the maskable safe zone (a circle of radius 40%).
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "web" / "public" / "icons"
-MASTER = 1024
+MASTER = 2048
 SIZES = (512, 192, 180)
 MASKABLE_SIZES = (512, 192)
 
-# Mark bounds in the 512 grid reach 188 px from center; the maskable safe circle
+# Mark corners in the 512 grid reach 214 px from center; the maskable safe circle
 # is 205 px in that grid. Regular icons keep the mark at 0.86, maskable at 0.72.
 REGULAR_SCALE = 0.86
 MASKABLE_SCALE = 0.72
@@ -47,26 +48,25 @@ def draw_mark(draw: ImageDraw.ImageDraw, size: int, scale: float) -> None:
     def y(value: float) -> float:
         return center + (value - 256) * unit
 
-    draw.rounded_rectangle(
-        [x(244), y(140), x(268), y(372)],
-        radius=max(1, round(8 * unit)),
-        fill=(184, 116, 63, 255),
-    )
-    pads = [
-        (115, (232, 170, 111)),
-        (221, (217, 138, 84)),
-        (327, (196, 123, 71)),
-    ]
-    for top, color in pads:
-        draw.rounded_rectangle(
-            [x(131), y(top), x(381), y(top + 70)],
-            radius=round(35 * unit),
-            fill=color + (255,),
-        )
-        cy = y(top + 35)
-        r = 18 * unit
-        cx = x(256)
-        draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(11, 15, 14, 255))
+    def trace(a: tuple[float, float], b: tuple[float, float], color: tuple[int, int, int]) -> None:
+        fill = color + (255,)
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        length = math.hypot(dx, dy)
+        nx, ny = -dy / length * 28, dx / length * 28
+        corners = [(a[0] + nx, a[1] + ny), (b[0] + nx, b[1] + ny), (b[0] - nx, b[1] - ny), (a[0] - nx, a[1] - ny)]
+        draw.polygon([(x(px), y(py)) for px, py in corners], fill=fill)
+        for px, py in (a, b):
+            disc(px, py, 28, fill)
+
+    def disc(cx: float, cy: float, r: float, fill: tuple[int, int, int, int]) -> None:
+        draw.ellipse([x(cx - r), y(cy - r), x(cx + r), y(cy + r)], fill=fill)
+
+    left, right, mid = 184, 372, 256
+    trace((left, 110), (left, 402), (217, 138, 84))
+    trace((left, mid), (right, 110), (232, 170, 111))
+    trace((left, mid), (right, 402), (196, 123, 71))
+    disc(left, mid, 72, (207, 214, 211, 255))
+    disc(left, mid, 25, (11, 15, 14, 255))
 
 
 def make_master(scale: float) -> Image.Image:

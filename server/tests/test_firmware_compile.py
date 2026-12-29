@@ -9,15 +9,15 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from padstack_server.config import Settings
-from padstack_server.firmware_compile import (
+from kassiter_server.config import Settings
+from kassiter_server.firmware_compile import (
     ARDUINO_CLI_ENV,
     MAX_SOURCE_FILE_BYTES,
     ToolchainUnavailable,
     compile_firmware,
     resolve_arduino_cli,
 )
-from padstack_server.main import create_app
+from kassiter_server.main import create_app
 
 FAKE_HEX = ":040000000C94340028\n:00000001FF\n"
 
@@ -148,7 +148,7 @@ def test_compile_endpoint_returns_failure_diagnostics(
     assert "error: 'nope' was not declared in this scope" in body["diagnostics"]
     assert "Error during build" in body["diagnostics"]
     assert "main.ino:2:3" in body["diagnostics"]
-    assert "padstack-compile-" not in body["diagnostics"]
+    assert "kassiter-compile-" not in body["diagnostics"]
     assert "Compilation error" in body["output"]
 
 

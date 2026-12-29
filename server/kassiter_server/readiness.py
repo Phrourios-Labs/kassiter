@@ -1,4 +1,4 @@
-"""Build readiness review for a Padstack project.
+"""Build readiness review for a Kassiter project.
 
 The review is pure: it reads the saved project, runs the existing circuit,
 mechanical and fabrication helpers, and optionally compiles the sketch in the

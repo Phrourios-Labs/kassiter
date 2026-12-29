@@ -1,4 +1,4 @@
-"""Fabrication handoff exports for Padstack projects.
+"""Fabrication handoff exports for Kassiter projects.
 
 The exports reuse the circuit solver for nets, net ids and analysis so a
 download always matches what the bench view shows.
@@ -360,7 +360,7 @@ def render_build_sheet(project: dict[str, Any]) -> str:
     lines.append("## Sign-off")
     lines.append("")
     lines.append(
-        "Padstack did not run electrical sign-off. This build sheet is a "
+        "Kassiter did not run electrical sign-off. This build sheet is a "
         "planning aid only. Check the wiring and the board before applying "
         "power."
     )

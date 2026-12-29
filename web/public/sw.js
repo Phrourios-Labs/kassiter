@@ -1,4 +1,4 @@
-const CACHE = 'padstack-shell-v4';
+const CACHE = 'kassiter-shell-v4';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

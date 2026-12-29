@@ -1,10 +1,10 @@
 # Casing package and enclosure mechanics
 
 This page defines the board model, the generated Replicator program, the
-`padstack-casing/v1` import package, the fit review and the mechanical API.
+`kassiter-casing/v1` import package, the fit review and the mechanical API.
 The loop is: save a project, download a Replicator BuildProgram, build and
 print the enclosure in Replicator, then import the casing package back into
-Padstack for a fit review against the saved board.
+Kassiter for a fit review against the saved board.
 
 The generator and the review are pure Python and need no Replicator install.
 An optional server helper runs the real Replicator `tools.check` and
@@ -15,7 +15,7 @@ An optional server helper runs the real Replicator `tools.check` and
 `mechanical.derive_board(project)` returns the board spec for the first board
 in the project whose template is in `BOARD_TEMPLATES`. Only
 `arduino-uno-r3` exists now. The register is `BOARD_TEMPLATES` in
-`server/padstack_server/mechanical.py`; add a template there with the same
+`server/kassiter_server/mechanical.py`; add a template there with the same
 fields to support another board.
 
 Arduino Uno R3 defaults:
@@ -45,7 +45,7 @@ Their openings therefore run up to the tray rim, so the board drops straight
 in and the lid closes the slots. The R3 reset button is pressed from above and
 has no opening; lift the lid to use it.
 
-All positions come from `server/padstack_server/uno_r3.json`. Casings made
+All positions come from `server/kassiter_server/uno_r3.json`. Casings made
 before 2026-12-29 used wrong hole positions and fail the review.
 
 Part height allowance:
@@ -126,7 +126,7 @@ issues, base wall minimum 1.144 mm with 132.1 mm2 overhang (0.61 percent,
 under the 2 percent flag), lid wall minimum 1.6 mm and smallest feature
 3.9 mm.
 
-## Casing package schema `padstack-casing/v1`
+## Casing package schema `kassiter-casing/v1`
 
 The package is one JSON object. Requests and packages are capped at
 1 MiB (1048576 bytes). Unknown fields are rejected at every level. No path
@@ -134,11 +134,11 @@ in a package is opened or read.
 
 ```json
 {
-  "format": "padstack-casing",
+  "format": "kassiter-casing",
   "version": 1,
   "captured_at": "2026-12-29T12:00:00Z",
   "units": "mm",
-  "source": {"tool": "padstack", "version": "0.2.0", "program_revision": "optional"},
+  "source": {"tool": "kassiter", "version": "0.2.0", "program_revision": "optional"},
   "board": {
     "width_mm": 68.58,
     "depth_mm": 53.34,
@@ -191,7 +191,7 @@ in a package is opened or read.
 
 Field rules:
 
-- `format` must be `padstack-casing`, `version` must be integer 1, `units`
+- `format` must be `kassiter-casing`, `version` must be integer 1, `units`
   must be `mm`, `captured_at` must be an ISO 8601 timestamp, `imported_at`
   in the stored record is an ISO 8601 timestamp.
 - `source.tool` and `source.version` are non-empty strings.
@@ -236,7 +236,7 @@ The stored project field is:
 ```json
 {
   "mechanical": {
-    "format": "padstack-casing",
+    "format": "kassiter-casing",
     "version": 1,
     "imported_at": "2026-12-29T12:00:00Z",
     "package": {},
@@ -270,7 +270,7 @@ returns:
   ],
   "notes": [
     "These checks compare the casing package with the saved board model. They cannot replace a test print or a physical fit check.",
-    "Padstack did not slice or print the enclosure and did not verify printer calibration, material shrinkage or screw length."
+    "Kassiter did not slice or print the enclosure and did not verify printer calibration, material shrinkage or screw length."
   ]
 }
 ```
@@ -296,7 +296,7 @@ fit check.
 
 ## HTTP routes
 
-Routes live in `server/padstack_server/api_mechanical.py`. The lead includes
+Routes live in `server/kassiter_server/api_mechanical.py`. The lead includes
 the router in `main.py` before the projects router so the catch-all project
 path does not swallow these paths.
 
@@ -308,8 +308,8 @@ path does not swallow these paths.
 | `POST /api/projects/{id}/mechanical/import` | Accepts multipart `file` plus `expected_revision` field, or JSON `{"package": ..., "expected_revision": n}`, or a raw package with `?expected_revision=n`. Validates, reviews and stores `project["mechanical"]` with revision + 1. Returns `{project, review}`. Stale revision returns the 409 conflict envelope with the current `project`; malformed JSON is 400 `invalid_json`; oversized upload is 413 `casing_too_large` |
 | `POST /api/projects/{id}/mechanical/review` | Recomputes review from the stored casing and current board. Optional JSON body `{"expected_revision": n}`. Updates the stored review and bumps revision when the review changed. Returns `{project, review}` |
 
-The optional Replicator helper uses `PADSTACK_REPLICATOR_HOME` (default
-`~/projects/replicator`) and `PADSTACK_REPLICATOR_PYTHON`. It runs
+The optional Replicator helper uses `KASSITER_REPLICATOR_HOME` (default
+`~/projects/replicator`) and `KASSITER_REPLICATOR_PYTHON`. It runs
 `python -m tools.check` and `python -m tools.printcheck --json` with no shell,
 a 60 second timeout, and output capped at 64 KiB per stream. Without a
 checkout or Python it returns the generated program and a warning.

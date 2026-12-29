@@ -8,8 +8,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from padstack_server.api_instruments import MAX_MEASURE_BODY_BYTES, router
-from padstack_server.instruments import (
+from kassiter_server.api_instruments import MAX_MEASURE_BODY_BYTES, router
+from kassiter_server.instruments import (
     POWERED_REFUSAL,
     MeasureError,
     format_resistance,

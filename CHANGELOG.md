@@ -2,11 +2,17 @@
 
 ## Unreleased
 
+### Changed
+
+- The project is now called Kassiter; it was Padstack. Environment variables start with `KASSITER_`,
+  data lives in `~/.local/share/kassiter`, and casing packages use `kassiter-casing/v1`. Move your
+  data folder and export old casings again.
+
 ### Security
 
 - The server refuses unknown host names and requests from other websites. Before this, a page open
-  in the same browser could reach a running Padstack. If you publish Padstack through a proxy or
-  `tailscale serve`, add its name to `PADSTACK_ALLOWED_HOSTS` or it will answer 400.
+  in the same browser could reach a running Kassiter. If you publish Kassiter through a proxy or
+  `tailscale serve`, add its name to `KASSITER_ALLOWED_HOSTS` or it will answer 400.
 
 ### Fixed
 

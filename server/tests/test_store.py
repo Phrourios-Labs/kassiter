@@ -12,9 +12,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from padstack_server import store as store_module
-from padstack_server.api_projects import router
-from padstack_server.store import (
+from kassiter_server import store as store_module
+from kassiter_server.api_projects import router
+from kassiter_server.store import (
     ProjectConflict,
     ProjectNotFound,
     ProjectStore,
@@ -92,7 +92,7 @@ def test_create_blink_and_blank_templates(client: TestClient) -> None:
         {
             "id": "uno-1",
             "template": "arduino-uno-r3",
-            "position": [-7.2, 0, 1.8],
+            "position": [-8.6, 0, 1.3],
             "rotation": [0, 0.28, 0],
         }
     ]

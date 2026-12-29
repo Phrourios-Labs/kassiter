@@ -1,4 +1,4 @@
-"""HTTP API for Padstack projects.
+"""HTTP API for Kassiter projects.
 
 Every error response uses ``{"error": "<code>", "message": "<text>"}``.
 """
@@ -311,7 +311,7 @@ def export_archive(project_id: str, request: Request):
         return _error(404, "not_found", str(exc))
     except (ProjectValidationError, archive.ArchiveError) as exc:
         return _error(400, "validation_error", str(exc))
-    filename = f"{project_id}-padstack.zip"
+    filename = f"{project_id}-kassiter.zip"
     return Response(
         content=data,
         media_type="application/zip",

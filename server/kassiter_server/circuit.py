@@ -1,4 +1,4 @@
-"""Pure-Python Phase 1 circuit analysis for Padstack."""
+"""Pure-Python Phase 1 circuit analysis for Kassiter."""
 
 from __future__ import annotations
 
@@ -744,7 +744,7 @@ def _edge_add(
 
 
 def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
-    """Analyze a Padstack project without mutating it."""
+    """Analyze a Kassiter project without mutating it."""
     (
         raw_nets,
         net_of,

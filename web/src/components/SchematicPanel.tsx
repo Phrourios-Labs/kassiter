@@ -65,7 +65,7 @@ function fileSlug(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return slug || 'padstack';
+  return slug || 'kassiter';
 }
 
 function ledStyle(color: string): SvgStyle {
@@ -465,7 +465,7 @@ export function SchematicPanel() {
       </figure>
 
       <p className="sch-note">
-        Reads the solved DC nets from the circuit check. Padstack did not run electrical
+        Reads the solved DC nets from the circuit check. Kassiter did not run electrical
         sign-off.
       </p>
     </section>

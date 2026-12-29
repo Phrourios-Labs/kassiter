@@ -1,14 +1,14 @@
 # PCB generation and tscircuit export
 
-Status: Phase 6 PCB work, 2026-12-29. Padstack turns a saved project into a project-specific Uno R3 shield/carrier board spec and a self-contained tscircuit TSX file. It can also run the tscircuit CLI (`tsci`) to export Gerbers, KiCad, SVG, circuit JSON and a readable netlist. This is not a KiCad replacement and it does not run electrical sign-off.
+Status: Phase 6 PCB work, 2026-12-29. Kassiter turns a saved project into a project-specific Uno R3 shield/carrier board spec and a self-contained tscircuit TSX file. It can also run the tscircuit CLI (`tsci`) to export Gerbers, KiCad, SVG, circuit JSON and a readable netlist. This is not a KiCad replacement and it does not run electrical sign-off.
 
 ## What the generator produces
 
 - `GET /api/projects/{id}/pcb` returns the board spec JSON. The spec carries the board size, mounting holes, four header definitions with pin positions, parsed project parts with placement and footprints, solver nets with physical pin nodes, connectors and warnings.
 - `GET /api/projects/{id}/pcb/tscircuit.tsx` returns the generated TSX as `text/plain` with an attachment filename. It needs only the Python server and works when the tscircuit CLI is missing.
-- `GET /api/projects/{id}/pcb/export/{format}` runs `tsci export` in a temporary directory and returns the file bytes. The whitelist is in `server/padstack_server/pcb_tscircuit.py`.
+- `GET /api/projects/{id}/pcb/export/{format}` runs `tsci export` in a temporary directory and returns the file bytes. The whitelist is in `server/kassiter_server/pcb_tscircuit.py`.
 
-The board spec is built in `server/padstack_server/pcb.py`. The TSX generator and CLI runner live in `server/padstack_server/pcb_tscircuit.py`. Routes live in `server/padstack_server/api_pcb.py` and are included in `main.py` before the projects catch-all.
+The board spec is built in `server/kassiter_server/pcb.py`. The TSX generator and CLI runner live in `server/kassiter_server/pcb_tscircuit.py`. Routes live in `server/kassiter_server/api_pcb.py` and are included in `main.py` before the projects catch-all.
 
 The spec is version 1 with:
 
@@ -26,7 +26,7 @@ The spec is version 1 with:
 
 ## Uno R3 shield scope
 
-The first carrier template is an Arduino Uno R3 shield. Every position comes from `server/padstack_server/uno_r3.json`, which also drives the 3D bench and the casing. The numbers are the pads and holes of KiCad's `Module:Arduino_UNO_R3_WithMountingHoles`, moved so that 0, 0 is the board centre. Seen from above with USB on the left:
+The first carrier template is an Arduino Uno R3 shield. Every position comes from `server/kassiter_server/uno_r3.json`, which also drives the 3D bench and the casing. The numbers are the pads and holes of KiCad's `Module:Arduino_UNO_R3_WithMountingHoles`, moved so that 0, 0 is the board centre. Seen from above with USB on the left:
 
 | Header | Pins from pin 1 | Pin count | Center (mm) |
 | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ Current limits:
 - Pushbuttons map to tscircuit's `pushbutton` footprint. The component model uses `pin1` and `pin2` as the two switch contacts; footprint holes 3 and 4 stay unconnected in the TSX.
 - Only one Arduino Uno R3 board instance is modeled. Extra boards produce a warning.
 - Placement supports 24 slots. More parts reuse slots and produce a `placement_overflow` warning.
-- The generated layout uses tscircuit's autorouter. Padstack does not run ERC, DRC or electrical sign-off.
+- The generated layout uses tscircuit's autorouter. Kassiter does not run ERC, DRC or electrical sign-off.
 - tscircuit CLI output may change between releases. Verify footprints, drill files, silkscreen and copper before ordering.
 
 ## Install the tscircuit CLI
@@ -81,20 +81,20 @@ npm install -g tscircuit
 tsci --version
 ```
 
-Local install used for the checks below, under `/home/user/.local/share/padstack-tools`:
+Local install used for the checks below, under `/home/user/.local/share/kassiter-tools`:
 
 ```sh
 npm install tscircuit bun
 ```
 
-This installed `tscircuit@0.0.3393` and `bun@1.5.0` in `/home/user/.local/share/padstack-tools`. The wrapper `/home/user/.local/share/padstack-tools/bin/tsci` runs the CLI with that local bun:
+This installed `tscircuit@0.0.3393` and `bun@1.5.0` in `/home/user/.local/share/kassiter-tools`. The wrapper `/home/user/.local/share/kassiter-tools/bin/tsci` runs the CLI with that local bun:
 
 ```sh
 #!/bin/sh
-exec /home/user/.local/share/padstack-tools/node_modules/.bin/bun /home/user/.local/share/padstack-tools/node_modules/tscircuit/cli.mjs "$@"
+exec /home/user/.local/share/kassiter-tools/node_modules/.bin/bun /home/user/.local/share/kassiter-tools/node_modules/tscircuit/cli.mjs "$@"
 ```
 
-The server resolves the CLI in this order: `PADSTACK_TSCI_BIN`, `tsci` on `PATH`, `~/.local/bin/tsci`, `~/.npm-global/bin/tsci`. To use the local install, set `PADSTACK_TSCI_BIN=/home/user/.local/share/padstack-tools/bin/tsci` in the server environment. `PADSTACK_TSCI_TIMEOUT_S` sets the export timeout in seconds; the default is 90 and the cap is 300.
+The server resolves the CLI in this order: `KASSITER_TSCI_BIN`, `tsci` on `PATH`, `~/.local/bin/tsci`, `~/.npm-global/bin/tsci`. To use the local install, set `KASSITER_TSCI_BIN=/home/user/.local/share/kassiter-tools/bin/tsci` in the server environment. `KASSITER_TSCI_TIMEOUT_S` sets the export timeout in seconds; the default is 90 and the cap is 300.
 
 The export runner uses `subprocess.Popen` with `shell=False`, writes the TSX and output into a temporary directory, uses a clean environment with `HOME` inside that directory, passes `--disable-parts-engine`, caps output at 32 MiB, and bounds stderr to 4,000 characters. It never writes into the project folder.
 
@@ -135,7 +135,7 @@ python3 scripts/check_local_only.py
 Results on 2026-12-29:
 
 - `pytest`: exit 0. 187 tests collected, 1 skipped (`test_real_tsci_export_blink` skips when `tsci` is not resolvable), 186 passed.
-- With `PADSTACK_TSCI_BIN=/home/user/.local/share/padstack-tools/bin/tsci`, `pytest -q server/tests/test_pcb.py` gave 8 passed, including the real tscircuit export test.
+- With `KASSITER_TSCI_BIN=/home/user/.local/share/kassiter-tools/bin/tsci`, `pytest -q server/tests/test_pcb.py` gave 8 passed, including the real tscircuit export test.
 - `npm --prefix web run typecheck`: exit 0, no diagnostics.
 - `npm --prefix web run build`: exit 0. 617 modules, `dist/assets/index-HQgmMPoL.css` 49.27 kB, `dist/assets/index-ChjLifCe.js` 1,340.66 kB, build finished in about 0.4 s.
 - `python3 scripts/check_local_only.py`: `ok: 8 permitted inert URL literal(s), no external runtime resources`.

@@ -9,8 +9,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from padstack_server.api_projects import router
-from padstack_server.store import ProjectStore
+from kassiter_server.api_projects import router
+from kassiter_server.store import ProjectStore
 
 
 @pytest.fixture
