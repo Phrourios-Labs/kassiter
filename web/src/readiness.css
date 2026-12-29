@@ -1,0 +1,318 @@
+.readiness-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.readiness-panel .readiness-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.readiness-panel .readiness-run {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+  text-align: center;
+  white-space: normal;
+}
+
+.readiness-panel .readiness-run:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.readiness-panel .readiness-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.readiness-panel .readiness-summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.readiness-panel .readiness-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.readiness-panel .readiness-chip::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.readiness-panel .readiness-chip.readiness-ok {
+  color: var(--good);
+}
+
+.readiness-panel .readiness-chip.readiness-warn {
+  color: var(--flux);
+}
+
+.readiness-panel .readiness-chip.readiness-error {
+  color: var(--bad);
+}
+
+.readiness-panel .readiness-counts {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.readiness-panel .readiness-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.readiness-panel .readiness-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.readiness-panel .readiness-check {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.readiness-panel .readiness-check-ok {
+  border-left-color: var(--good);
+}
+
+.readiness-panel .readiness-check-warn {
+  border-left-color: var(--flux);
+}
+
+.readiness-panel .readiness-check-error {
+  border-left-color: var(--bad);
+}
+
+.readiness-panel .readiness-check-info {
+  border-left-color: var(--line-strong);
+  background: var(--bg-2);
+}
+
+.readiness-panel .readiness-check-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.readiness-panel .readiness-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.readiness-panel .readiness-dot-ok {
+  background: var(--good);
+}
+
+.readiness-panel .readiness-dot-warn {
+  background: var(--flux);
+}
+
+.readiness-panel .readiness-dot-error {
+  background: var(--bad);
+}
+
+.readiness-panel .readiness-dot-info {
+  background: var(--muted);
+}
+
+.readiness-panel .readiness-severity {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.readiness-panel .readiness-severity-ok {
+  color: var(--good);
+}
+
+.readiness-panel .readiness-severity-warn {
+  color: var(--flux);
+}
+
+.readiness-panel .readiness-severity-error {
+  color: var(--bad);
+}
+
+.readiness-panel .readiness-check-title {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.readiness-panel .readiness-check-info .readiness-check-title {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.readiness-panel .readiness-check-message,
+.readiness-panel .readiness-check-suggestion {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.readiness-panel .readiness-check-message {
+  color: var(--ink);
+}
+
+.readiness-panel .readiness-check-info .readiness-check-message {
+  color: var(--muted);
+}
+
+.readiness-panel .readiness-check-suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  color: var(--muted);
+}
+
+.readiness-panel .readiness-suggestion-label {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.readiness-panel .readiness-details {
+  min-width: 0;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.readiness-panel .readiness-details summary {
+  min-height: 32px;
+  padding: 6px 0;
+  color: var(--muted);
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.readiness-panel .readiness-details summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.readiness-panel .readiness-detail-text {
+  max-height: 220px;
+  margin: 4px 0 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-overflow-scrolling: touch;
+}
+
+.readiness-panel .readiness-detail-text:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.readiness-panel .readiness-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0 0 0 16px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.readiness-panel .readiness-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--bg-2);
+}
+
+.readiness-panel .readiness-empty-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@media (max-width: 980px) {
+  .readiness-panel .readiness-run {
+    min-height: 44px;
+    padding: 12px 14px;
+    font-size: 13px;
+  }
+
+  .readiness-panel .readiness-details summary {
+    min-height: 44px;
+    padding: 12px 0;
+  }
+}
