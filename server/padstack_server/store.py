@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import archive
+from . import archive, mechanical
 
 __all__ = [
     "MAX_ATTACHMENT_BYTES",
@@ -219,6 +219,11 @@ def _validate_project_shape(project: dict[str, Any]) -> None:
         raise ProjectValidationError("Project bench must be an object.")
     if "firmware" in project:
         _validate_firmware(project["firmware"])
+    if "mechanical" in project and project["mechanical"] is not None:
+        try:
+            mechanical.validate_mechanical_record(project["mechanical"])
+        except mechanical.CasingValidationError as exc:
+            raise ProjectValidationError(str(exc)) from exc
 
 
 def _validate_firmware(firmware: Any) -> None:
@@ -644,6 +649,41 @@ class ProjectStore:
             path = self.projects_dir / project_id / "project.json"
             _atomic_write_json(path, candidate)
             return copy.deepcopy(candidate)
+
+    def set_mechanical(
+        self,
+        project_id: str,
+        mechanical_value: dict[str, Any],
+        expected_revision: int | None = None,
+    ) -> dict[str, Any]:
+        """Atomically store project['mechanical'] and bump the revision."""
+        with self._lock:
+            stored = self._read_project(project_id)
+            if expected_revision is not None:
+                if isinstance(expected_revision, bool) or not isinstance(
+                    expected_revision, int
+                ):
+                    raise ProjectValidationError(
+                        "expected_revision must be an integer."
+                    )
+                if expected_revision != stored.get("revision"):
+                    raise ProjectConflict(copy.deepcopy(stored))
+            if not isinstance(mechanical_value, dict):
+                raise ProjectValidationError("Project mechanical must be an object.")
+            candidate = copy.deepcopy(mechanical_value)
+            try:
+                mechanical.validate_mechanical_record(candidate)
+            except mechanical.CasingValidationError as exc:
+                raise ProjectValidationError(str(exc)) from exc
+            stored["mechanical"] = candidate
+            stored_revision = stored.get("revision")
+            if type(stored_revision) is not int:
+                stored_revision = 0
+            stored["revision"] = stored_revision + 1
+            stored["updated_at"] = _utc_now()
+            path = self.projects_dir / project_id / "project.json"
+            _atomic_write_json(path, stored)
+            return copy.deepcopy(stored)
 
     def add_attachment(
         self,
