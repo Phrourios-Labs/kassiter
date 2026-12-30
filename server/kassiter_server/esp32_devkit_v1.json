@@ -1,0 +1,65 @@
+{
+  "id": "esp32-devkit-v1",
+  "instance": "esp32-v1-1",
+  "name": "ESP32 DevKit V1",
+  "short_name": "ESP32 V1",
+  "units": "mm",
+  "origin": "Centre of the pin rows, seen from above with the USB socket on the left. +x points to the antenna, +y points to the row with VIN and EN.",
+  "source": "Pin order from the DOIT ESP32 DevKit V1 pinout diagrams by CIRCUITSTATE (2022) and ESPboards, verified against each other, with pin functions from the ESP32 series datasheet. Row spacing, pitch and board outline from the community KiCad footprint doit-esp32-devkit-v1. Board size 51.45 x 28.33 mm from ESPboards. Most 30-pin DevKit V1 boards share this layout; clones vary in the USB-serial chip and silk labels, so compare the labels printed on your board. Chip and button placement is drawn for looks.",
+  "logic_v": 3.3,
+  "drive_ohms": 30.0,
+  "drive_note": "Model estimate, not a datasheet value.",
+  "default_output": "D23",
+  "width_mm": 51.45,
+  "height_mm": 28.33,
+  "thickness_mm": 1.6,
+  "mounting_holes": [],
+  "rows": [
+    {
+      "side": "top",
+      "x_mm": 17.78,
+      "y_mm": 12.7,
+      "step_mm": -2.54,
+      "pins": [
+        {"name": "EN", "use": "other", "role": "pull low to restart"},
+        {"name": "VP", "use": "input", "role": "GPIO36, input only"},
+        {"name": "VN", "use": "input", "role": "GPIO39, input only"},
+        {"name": "D34", "use": "input", "role": "GPIO34, input only"},
+        {"name": "D35", "use": "input", "role": "GPIO35, input only"},
+        {"name": "D32", "use": "gpio"},
+        {"name": "D33", "use": "gpio"},
+        {"name": "D25", "use": "gpio", "role": "DAC 1"},
+        {"name": "D26", "use": "gpio", "role": "DAC 2"},
+        {"name": "D27", "use": "gpio"},
+        {"name": "D14", "use": "gpio"},
+        {"name": "D12", "use": "gpio", "role": "keep low at boot"},
+        {"name": "D13", "use": "gpio"},
+        {"name": "GND1", "use": "gnd"},
+        {"name": "VIN", "use": "supply", "voltage": 5.0, "resistance": 0.1, "role": "5 V input or USB power"}
+      ]
+    },
+    {
+      "side": "bottom",
+      "x_mm": 17.78,
+      "y_mm": -12.7,
+      "step_mm": -2.54,
+      "pins": [
+        {"name": "D23", "use": "gpio"},
+        {"name": "D22", "use": "gpio", "role": "I2C SCL"},
+        {"name": "TX0", "use": "gpio", "role": "GPIO1, shared with USB serial"},
+        {"name": "RX0", "use": "gpio", "role": "GPIO3, shared with USB serial"},
+        {"name": "D21", "use": "gpio", "role": "I2C SDA"},
+        {"name": "D19", "use": "gpio"},
+        {"name": "D18", "use": "gpio"},
+        {"name": "D5", "use": "gpio", "role": "keep high at boot"},
+        {"name": "TX2", "use": "gpio", "role": "GPIO17"},
+        {"name": "RX2", "use": "gpio", "role": "GPIO16"},
+        {"name": "D4", "use": "gpio"},
+        {"name": "D2", "use": "gpio", "role": "on-board LED, keep low or free when flashing"},
+        {"name": "D15", "use": "gpio", "role": "keep high at boot"},
+        {"name": "GND2", "use": "gnd"},
+        {"name": "3V3", "use": "supply", "voltage": 3.3, "resistance": 0.2, "role": "3.3 V supply"}
+      ]
+    }
+  ]
+}

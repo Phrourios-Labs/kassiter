@@ -2,7 +2,7 @@ import { RoundedBox } from '@react-three/drei';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { BoardPins } from './BoardPins';
-import { MODULE_SOCKET_HEIGHT, type BoardDef } from './layout';
+import { isEsp32Board, MODULE_SOCKET_HEIGHT, type BoardDef } from './layout';
 import { makeModuleTexture, moduleOutlineShape, moduleTopGeometry } from './textures';
 import { useProject } from '../state/project';
 
@@ -127,7 +127,7 @@ export function ModuleBoard({ board, position, rotation }: Props) {
     });
   }, [board]);
 
-  const esp32 = board.template === 'esp32-devkitc-v4';
+  const esp32 = isEsp32Board(board.template);
   return (
     <group position={position} rotation={rotation}>
       <mesh geometry={boardGeometry} rotation={[-Math.PI / 2, 0, 0]} castShadow receiveShadow>

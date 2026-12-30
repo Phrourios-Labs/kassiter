@@ -12,6 +12,9 @@
   the computer it runs on, so the board must be plugged into that computer. The sketch must not
   change between compile and upload.
 - The serial port scan labels Raspberry Pi boards as Pico.
+- ESP32 DevKit V1, the common 30-pin DOIT board found in starter kits, on the bench and in compile
+  (FQBN `esp32:esp32:esp32doit-devkit-v1`). Its pin map comes from two published pinout diagrams
+  checked against each other.
 
 ### Changed
 

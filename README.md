@@ -10,19 +10,21 @@ Status: December 2026, v0.4.0. A [Phrourios Labs](https://labs.phrourios.com/) p
 
 ## Boards
 
-| | ESP32-DevKitC V4 | Raspberry Pi Pico | Arduino Uno R3 |
-| --- | :-: | :-: | :-: |
-| 3D bench, wiring and pin names | yes | yes | yes |
-| Circuit check, meter and schematic | yes, 3.3 V | yes, 3.3 V | yes, 5 V |
-| Warns when 5 V reaches a 3.3 V pin | yes | yes | not needed |
-| Netlist, parts list and build sheet | yes | yes | yes |
-| Sketch editor | yes | yes | yes |
-| Compile the sketch | yes | yes | yes |
-| Upload to a real board | yes | yes | yes |
-| Simulate the sketch on the bench | not yet | not yet | yes |
-| Shield, case and guided lessons | not yet | not yet | yes |
+| | ESP32-DevKitC V4 | ESP32 DevKit V1 | Raspberry Pi Pico | Arduino Uno R3 |
+| --- | :-: | :-: | :-: | :-: |
+| 3D bench, wiring and pin names | yes | yes | yes | yes |
+| Circuit check, meter and schematic | yes, 3.3 V | yes, 3.3 V | yes, 3.3 V | yes, 5 V |
+| Warns when 5 V reaches a 3.3 V pin | yes | yes | yes | not needed |
+| Netlist, parts list and build sheet | yes | yes | yes | yes |
+| Sketch editor | yes | yes | yes | yes |
+| Compile the sketch | yes | yes | yes | yes |
+| Upload to a real board | yes | yes | yes | yes |
+| Simulate the sketch on the bench | not yet | not yet | not yet | yes |
+| Shield, case and guided lessons | not yet | not yet | not yet | yes |
 
 Upload runs on the computer that runs the server: plug the board into that computer. On Linux your user needs access to its serial port (usually the `dialout` group). A Pico resets into BOOTSEL mode and uploads through the RPI-RP2 drive, which must mount on that computer. No upload has been tried on real hardware yet, so tell us what worked.
+
+The ESP32 DevKit V1 is the common 30-pin DOIT board with the CP2102 or CH340 USB-serial chip, which many kits (including Elegoo's) ship as their ESP32 board. Other ESP32 boards, ESP32-S3 included, need their own pin map.
 
 Next: upload from inside the browser without the server, carrier boards and cases for the ESP32 and Pico, and more boards. A new two-row board starts with one JSON file: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -33,7 +35,7 @@ Next: upload from inside the browser without the server, carrier boards and case
 - **Virtual meter.** Probe any two anchors for voltage, resistance or continuity, or select a part for current and power. Resistance measurements require bench power off and state their limits.
 - **Guided lessons (Uno).** Five solver-graded lessons: Blink on Uno, Ohm's law, series resistors, parallel resistors and LED current. Each step checks the real circuit and offers a hint.
 - **Live schematic.** Generates an SVG schematic from the solved netlist with ANSI resistor, LED, pushbutton, supply and ground symbols, current labels and SVG download.
-- **Firmware (all boards; simulation on the Uno).** Edit `main.ino`, compile on the server with `arduino-cli` for the project's board (`arduino:avr:uno`, `esp32:esp32:esp32` or `rp2040:rp2040:rpipico`), and upload the result to a board over USB. On the Uno the returned Intel HEX also runs in `avr8js` with Timer0/1/2; PB5 drives D13 on the bench. Compiler errors show in the panel. A built-in Blink image works on the Uno without the toolchain.
+- **Firmware (all boards; simulation on the Uno).** Edit `main.ino`, compile on the server with `arduino-cli` for the project's board (`arduino:avr:uno`, `esp32:esp32:esp32`, `esp32:esp32:esp32doit-devkit-v1` or `rp2040:rp2040:rpipico`), and upload the result to a board over USB. On the Uno the returned Intel HEX also runs in `avr8js` with Timer0/1/2; PB5 drives D13 on the bench. Compiler errors show in the panel. A built-in Blink image works on the Uno without the toolchain.
 - **Carrier PCB (Uno).** Builds an Uno R3 shield spec from the project parts, headers and nets. Exports a tscircuit TSX project, Gerbers, KiCad project, PCB and schematic SVG, Circuit JSON and readable netlist through a local `tsci` CLI. A true-scale fit check prints on Letter or A4 paper to compare with your real board.
 - **Casing (Uno) and build review.** Generates a two-part Replicator BuildProgram with standoffs, M3 screw holes and port openings. Import a `kassiter-casing/v1` package from Replicator to check fit, alignment, openings, component clearance and print report. Build review combines circuit, firmware compile, casing, print and export checks into one Ready, Review warnings or Not ready result.
 - **Hardware probe.** Scans serial ports and compares live bench-probe readings with the saved project's expected voltages through a read-only JSON-lines protocol. The ESP32 sketch documents 3.3 V limits and divider requirements.
@@ -135,7 +137,8 @@ Licences and prior art are in [docs/REFERENCES.md](docs/REFERENCES.md).
 - PCB export targets the Uno R3 shield layout, with positions from KiCad's Uno footprint. No board has been made from it yet: print the fit check, lay it on your Uno and verify the fabrication files before ordering. Kassiter does not claim electrical sign-off.
 - Casing checks use modeled geometry and a print report. Test print and physical fit checks remain necessary.
 - Compile and upload for the ESP32 and Pico pass automated tests against a fake toolchain and compile with the real cores (ESP32 4.0.0, RP2040 6.5.0). No upload has been tried on a real board yet. Browser simulation stays Uno-only.
-- Upload runs `arduino-cli upload` on the server and needs the board plugged into the computer that runs Kassiter. The Pico path uses the RPI-RP2 drive, so a headless server must mount it. The ESP32-DevKitC template matches Espressif's board; other ESP32 boards, including ESP32-S3, need their own pin map.
+- Upload runs `arduino-cli upload` on the server and needs the board plugged into the computer that runs Kassiter. The Pico path uses the RPI-RP2 drive, so a headless server must mount it.
+- The ESP32-DevKitC V4 and ESP32 DevKit V1 pin maps follow the makers' and published diagrams. Clone boards can differ in pin order, USB-serial chip and silk labels: compare the names printed on yours. ESP32-S3 and other ESP32 boards need their own pin map.
 - Live browser checks used software WebGL in headless Chromium. Physical touch, camera, microphone and live model turns need verification on the target device.
 
 ## Docs

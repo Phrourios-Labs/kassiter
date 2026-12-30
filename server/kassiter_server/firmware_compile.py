@@ -18,6 +18,7 @@ from typing import Any, Mapping
 from .boards import (
     ARDUINO_UNO_R3,
     ESP32_DEVKITC_V4,
+    ESP32_DEVKIT_V1,
     RASPBERRY_PI_PICO,
     BoardNotSupported,
     project_board,
@@ -106,6 +107,15 @@ BOARD_TARGETS: dict[str, BoardTarget] = {
         "rp2040:rp2040",
         "rp2040:rp2040:rpipico",
         (".uf2",),
+        False,
+        MAX_IMAGE_BYTES,
+        240.0,
+    ),
+    ESP32_DEVKIT_V1["id"]: BoardTarget(
+        ESP32_DEVKIT_V1["id"],
+        "esp32:esp32",
+        "esp32:esp32:esp32doit-devkit-v1",
+        (".bin", ".bootloader.bin", ".partitions.bin"),
         False,
         MAX_IMAGE_BYTES,
         240.0,

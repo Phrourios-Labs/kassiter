@@ -8,6 +8,7 @@ import {
   UNO_PWM_PINS,
   breadboardHolePositions,
   holeColumnX,
+  isEsp32Board,
   type BoardDef,
 } from './layout';
 import { UNO_CHIP } from './unoParts';
@@ -508,7 +509,7 @@ export function makeModuleTexture(board: BoardDef): THREE.CanvasTexture | null {
   const scale = 420;
   const px = (x: number) => (x + board.width / 2) * scale;
   const pz = (z: number) => (z + board.depth / 2) * scale;
-  const esp32 = board.template === 'esp32-devkitc-v4';
+  const esp32 = isEsp32Board(board.template);
   return makeCanvasTexture(
     Math.round(board.width * scale),
     Math.round(board.depth * scale),

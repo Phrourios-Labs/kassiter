@@ -136,11 +136,13 @@ def _load_board(filename: str) -> tuple[BoardTemplate, str]:
 
 RASPBERRY_PI_PICO, _PICO_INSTANCE = _load_board("raspberry_pi_pico.json")
 ESP32_DEVKITC_V4, _ESP32_INSTANCE = _load_board("esp32_devkitc_v4.json")
+ESP32_DEVKIT_V1, _ESP32_V1_INSTANCE = _load_board("esp32_devkit_v1.json")
 
 BOARD_TEMPLATES: dict[str, BoardTemplate] = {
     ARDUINO_UNO_R3["id"]: ARDUINO_UNO_R3,
     RASPBERRY_PI_PICO["id"]: RASPBERRY_PI_PICO,
     ESP32_DEVKITC_V4["id"]: ESP32_DEVKITC_V4,
+    ESP32_DEVKIT_V1["id"]: ESP32_DEVKIT_V1,
 }
 
 # The bench id of each board. The web bench uses the same ids.
@@ -148,6 +150,7 @@ BOARD_INSTANCES: dict[str, str] = {
     ARDUINO_UNO_R3["id"]: "uno-1",
     RASPBERRY_PI_PICO["id"]: _PICO_INSTANCE,
     ESP32_DEVKITC_V4["id"]: _ESP32_INSTANCE,
+    ESP32_DEVKIT_V1["id"]: _ESP32_V1_INSTANCE,
 }
 
 
