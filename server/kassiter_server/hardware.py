@@ -50,6 +50,7 @@ SERIAL_WRITE_TIMEOUT_S = 0.5
 _SAFE_PORT_RE = re.compile(r"^/dev/(?:[A-Za-z0-9._+-]+/)*[A-Za-z0-9._+-]+$")
 _ARDUINO_VIDS = frozenset({0x2341, 0x2A03})
 _ESP32_VIDS = frozenset({0x303A})
+_PICO_VIDS = frozenset({0x2E8A})
 _CP210X = (0x10C4, 0xEA60)
 
 
@@ -112,6 +113,8 @@ def _suggest_profile(
     text = " ".join(part for part in (device, description, manufacturer) if part).lower()
     if "esp32" in text or vid in _ESP32_VIDS or (vid, pid) == _CP210X:
         return "esp32"
+    if "pico" in text or "raspberry" in text or vid in _PICO_VIDS:
+        return "pico"
     if "arduino" in text or "uno" in text or vid in _ARDUINO_VIDS:
         return "uno"
     return "unknown"

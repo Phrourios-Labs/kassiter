@@ -91,10 +91,26 @@ export type Firmware = {
 
 export type FirmwareCompileResult = {
   ok: boolean;
-  hex: string;
+  hex?: string;
+  board: string;
+  fqbn: string;
+  format: 'hex' | 'bin' | 'uf2';
+  file: string;
+  size: number;
   bytes: number;
   compiler: string;
   warnings: string[];
+  output: string;
+};
+
+export type FirmwareUploadResult = {
+  ok: boolean;
+  port: string;
+  board: string;
+  fqbn: string;
+  file: string;
+  files: string[];
+  bytes: number;
   output: string;
 };
 

@@ -59,11 +59,12 @@ Built 2026-12-29:
 - Real bare-metal ATmega328P Blink Intel HEX generated deterministically by `web/src/firmware/build_blink.py`; avr8js `CPU`, `AVRIOPort` and Timer0/1/2 run at 16 MHz in 16 ms batches, watch PB5 (D13) and drive D13 through a runtime output override on the bench. `npm --prefix web run check:blink` proves PB5 toggles at one-second intervals.
 - Source compilation built 2026-12-29: `POST /api/projects/{id}/firmware/compile` runs `arduino-cli` 1.6.1 with `arduino:avr` 1.8.8 for `arduino:avr:uno`, returns Intel HEX and diagnostics, and the Firmware panel compiles the saved sketch then runs the returned bytes. The default Blink sketch compiles to 924 bytes of program storage and 9 bytes of globals. The built-in Blink image remains as a no-toolchain fallback.
 - Server tests for firmware defaults, validation, compilation and old projects without firmware.
+- Added 2026-12-30: compile targets for the ESP32-DevKitC V4 and Pico, compiled output kept in `<data>/builds/<project_id>/`, and `POST /api/projects/{id}/firmware/upload` running `arduino-cli upload` for the selected serial port, with stale-sketch checks and tests. No upload on real hardware yet.
 
 Still open:
 
 - Firmware editor and file tree are minimal (entry file plus source editor); add sketch files and PlatformIO support.
-- AVR emulation beyond compiled Blink sketches; RP2040 emulation with `rp2040js` in a Web Worker; multi-board projects; serial monitor.
+- AVR emulation beyond compiled Blink sketches; RP2040 emulation with `rp2040js` in a Web Worker; an ESP32 emulator; multi-board projects; serial monitor; browser-side upload without the server; ESP32-S3 and other board pin maps.
 - Circuit coupling beyond D13 output override; GPIO inputs and virtual parts.
 - ESP32 first pass on local QEMU, GPIO and serial bridged to the bench.
 - Board templates: Uno R3, Pico and ESP32-DevKitC V4 exist on the bench. Compile for the last two comes next, then Nano, Mega, C3/S3 and Pi 4/5 pinouts.

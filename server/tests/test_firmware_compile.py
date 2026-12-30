@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import stat
 import subprocess
 from pathlib import Path
@@ -365,3 +366,315 @@ def test_real_arduino_cli_compiles_default_blink(
     assert body["hex"].startswith(":")
     assert body["hex"].strip().endswith(":00000001FF")
     assert "Sketch uses" in body["output"]
+
+
+MULTI_CLI = """#!/bin/sh
+cmd="$1"
+shift || true
+case "$cmd" in
+  version)
+    echo "arduino-cli Version: 1.6.1-fake"
+    exit 0
+    ;;
+  core)
+    if [ "$1" = "list" ]; then
+      printf 'ID Installed Latest Name\\n'
+      printf 'arduino:avr 1.8.8 1.8.8 Arduino AVR Boards\\n'
+      printf 'esp32:esp32 4.0.0 4.0.0 esp32\\n'
+      printf 'rp2040:rp2040 6.5.0 6.5.0 Pico\\n'
+      exit 0
+    fi
+    exit 1
+    ;;
+  compile)
+    out=""
+    fqbn=""
+    sketch=""
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --output-dir) out="$2"; shift 2 ;;
+        --fqbn) fqbn="$2"; shift 2 ;;
+        --warnings|--build-path) shift 2 ;;
+        --no-color) shift ;;
+        *) sketch="$1"; shift ;;
+      esac
+    done
+    base=$(basename "$sketch")
+    case "$fqbn" in
+      esp32:*)
+        printf 'BIN' > "$out/$base.ino.bin"
+        printf 'BOOT' > "$out/$base.ino.bootloader.bin"
+        printf 'PART' > "$out/$base.ino.partitions.bin"
+        printf 'ELF' > "$out/$base.ino.elf"
+        echo "Sketch uses 263009 bytes (20%) of program storage space."
+        exit 0
+        ;;
+      rp2040:*)
+        printf 'UF2' > "$out/$base.ino.uf2"
+        printf 'ELF' > "$out/$base.ino.elf"
+        echo "Sketch uses 54304 bytes (3%) of program storage space."
+        exit 0
+        ;;
+      *)
+        printf ':040000000C94340028\\n:00000001FF\\n' > "$out/$base.ino.hex"
+        echo "Sketch uses 128 bytes (0%) of program storage space."
+        exit 0
+        ;;
+    esac
+    ;;
+  upload)
+    printf '%s\\n' "$@" >> "@LOG@"
+    if [ -f "@FAIL@" ]; then
+      echo "Failed uploading: no serial data received." >&2
+      exit 1
+    fi
+    echo "Upload complete."
+    exit 0
+    ;;
+esac
+echo "unexpected command" >&2
+exit 1
+"""
+
+
+def _install_multi_cli(tmp_path: Path) -> tuple[Path, Path, Path]:
+    log = tmp_path / "upload.log"
+    fail = tmp_path / "fail-upload"
+    path = tmp_path / "multi-arduino-cli"
+    path.write_text(
+        MULTI_CLI.replace("@LOG@", str(log)).replace("@FAIL@", str(fail)),
+        encoding="utf-8",
+    )
+    path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    return path, log, fail
+
+
+def _create_board_client(tmp_path: Path) -> tuple[TestClient, Path]:
+    data = tmp_path / "data"
+    settings = Settings(data_dir=data, web_dist=tmp_path / "missing-web")
+    return TestClient(create_app(settings)), data
+
+
+def _create_board_project(client: TestClient, board: str) -> dict[str, Any]:
+    response = client.post(
+        "/api/projects", json={"template": "blank", "board": board, "name": f"{board} bench"}
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_compile_esp32_saves_bin_artifacts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake, _log, _fail = _install_multi_cli(tmp_path)
+    monkeypatch.setenv(ARDUINO_CLI_ENV, str(fake))
+    client, data = _create_board_client(tmp_path)
+    project = _create_board_project(client, "esp32-devkitc-v4")
+    response = client.post(f"/api/projects/{project['id']}/firmware/compile")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["ok"] is True
+    assert body["board"] == "esp32-devkitc-v4"
+    assert body["fqbn"] == "esp32:esp32:esp32"
+    assert body["format"] == "bin"
+    assert body["file"] == "main.ino.bin"
+    assert body["size"] == 3
+    assert body["bytes"] == 263009
+    assert "hex" not in body
+    build = data / "builds" / project["id"]
+    assert (build / "main.ino.bin").read_bytes() == b"BIN"
+    assert (build / "main.ino.bootloader.bin").read_bytes() == b"BOOT"
+    assert (build / "main.ino.partitions.bin").read_bytes() == b"PART"
+    assert not (build / "main.ino.elf").exists()
+    meta = json.loads((build / "build.json").read_text(encoding="utf-8"))
+    assert meta["fqbn"] == "esp32:esp32:esp32"
+    assert meta["files"] == [
+        "main.ino.bin",
+        "main.ino.bootloader.bin",
+        "main.ino.partitions.bin",
+    ]
+    assert meta["firmware_sha256"]
+
+
+def test_compile_pico_saves_uf2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake, _log, _fail = _install_multi_cli(tmp_path)
+    monkeypatch.setenv(ARDUINO_CLI_ENV, str(fake))
+    client, data = _create_board_client(tmp_path)
+    project = _create_board_project(client, "raspberry-pi-pico")
+    response = client.post(f"/api/projects/{project['id']}/firmware/compile")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["fqbn"] == "rp2040:rp2040:rpipico"
+    assert body["format"] == "uf2"
+    assert body["bytes"] == 54304
+    assert "hex" not in body
+    build = data / "builds" / project["id"]
+    assert (build / "main.ino.uf2").read_bytes() == b"UF2"
+    assert not (build / "main.ino.elf").exists()
+
+
+def test_missing_esp32_core_names_the_core(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = _install_fake_cli(tmp_path)
+    monkeypatch.setenv(ARDUINO_CLI_ENV, str(fake))
+    client, _data = _create_board_client(tmp_path)
+    project = _create_board_project(client, "esp32-devkitc-v4")
+    response = client.post(f"/api/projects/{project['id']}/firmware/compile")
+    assert response.status_code == 503, response.text
+    assert "esp32:esp32" in response.json()["message"]
+
+
+def test_upload_compiled_esp32_passes_fqbn_port_and_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake, log, _fail = _install_multi_cli(tmp_path)
+    monkeypatch.setenv(ARDUINO_CLI_ENV, str(fake))
+    client, data = _create_board_client(tmp_path)
+    project = _create_board_project(client, "esp32-devkitc-v4")
+    compiled = client.post(f"/api/projects/{project['id']}/firmware/compile")
+    assert compiled.status_code == 200, compiled.text
+    response = client.post(
+        f"/api/projects/{project['id']}/firmware/upload", json={"port": "/dev/null"}
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["ok"] is True
+    assert body["port"] == "/dev/null"
+    assert body["fqbn"] == "esp32:esp32:esp32"
+    args = log.read_text(encoding="utf-8").splitlines()
+    build = str(data / "builds" / project["id"])
+    assert "--fqbn" in args and "esp32:esp32:esp32" in args
+    assert "--port" in args and "/dev/null" in args
+    assert "--input-dir" in args and build in args
+
+
+def test_upload_needs_a_compile_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake, _log, _fail = _install_multi_cli(tmp_path)
+    monkeypatch.setenv(ARDUINO_CLI_ENV, str(fake))
+    client, _data = _create_board_client(tmp_path)
+    project = _create_board_project(client, "raspberry-pi-pico")
+    response = client.post(
+        f"/api/projects/{project['id']}/firmware/upload", json={"port": "/dev/null"}
+    )
+    assert response.status_code == 409, response.text
+    assert response.json()["error"] == "not_compiled"
+
+
+def test_upload_refuses_an_edited_sketch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake, _log, _fail = _install_multi_cli(tmp_path)
+    monkeypatch.setenv(ARDUINO_CLI_ENV, str(fake))
+    client, _data = _create_board_client(tmp_path)
+    project = _create_board_project(client, "raspberry-pi-pico")
+    compiled = client.post(f"/api/projects/{project['id']}/firmware/compile")
+    assert compiled.status_code == 200, compiled.text
+    edited = copy.deepcopy(project)
+    edited["firmware"]["files"][0]["content"] += "\n// changed\n"
+    saved = client.put(
+        f"/api/projects/{project['id']}",
+        json={"project": edited, "expected_revision": project["revision"]},
+    )
+    assert saved.status_code == 200, saved.text
+    response = client.post(
+        f"/api/projects/{project['id']}/firmware/upload", json={"port": "/dev/null"}
+    )
+    assert response.status_code == 409, response.text
+    assert response.json()["error"] == "stale_build"
+
+
+def test_upload_reports_failure_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake, _log, fail = _install_multi_cli(tmp_path)
+    monkeypatch.setenv(ARDUINO_CLI_ENV, str(fake))
+    client, _data = _create_board_client(tmp_path)
+    project = _create_board_project(client, "esp32-devkitc-v4")
+    compiled = client.post(f"/api/projects/{project['id']}/firmware/compile")
+    assert compiled.status_code == 200, compiled.text
+    fail.write_text("fail", encoding="utf-8")
+    response = client.post(
+        f"/api/projects/{project['id']}/firmware/upload", json={"port": "/dev/null"}
+    )
+    assert response.status_code == 422, response.text
+    body = response.json()
+    assert body["error"] == "upload_failed"
+    assert "Failed uploading" in body["diagnostics"]
+
+
+def test_upload_rejects_an_unsafe_port(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake, _log, _fail = _install_multi_cli(tmp_path)
+    monkeypatch.setenv(ARDUINO_CLI_ENV, str(fake))
+    client, _data = _create_board_client(tmp_path)
+    project = _create_board_project(client, "esp32-devkitc-v4")
+    response = client.post(
+        f"/api/projects/{project['id']}/firmware/upload", json={"port": "../etc/passwd"}
+    )
+    assert response.status_code == 400, response.text
+    assert response.json()["error"] == "invalid_port"
+    missing = client.post(
+        f"/api/projects/{project['id']}/firmware/upload",
+        json={"port": "/dev/ttyNOPE9"},
+    )
+    assert missing.status_code == 404, missing.text
+    assert missing.json()["error"] == "port_not_found"
+
+
+def _real_core_available(core: str) -> bool:
+    try:
+        cli = resolve_arduino_cli()
+    except ToolchainUnavailable:
+        return False
+    try:
+        proc = subprocess.run(
+            [str(cli), "core", "list"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return proc.returncode == 0 and f"{core} " in proc.stdout
+
+
+@pytest.mark.parametrize(
+    ("board", "core", "suffix"),
+    (
+        ("esp32-devkitc-v4", "esp32:esp32", ".bin"),
+        ("raspberry-pi-pico", "rp2040:rp2040", ".uf2"),
+    ),
+)
+def test_real_cli_compiles_other_boards(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    board: str,
+    core: str,
+    suffix: str,
+) -> None:
+    if not _real_core_available(core):
+        pytest.skip(f"{core} core is not installed")
+    monkeypatch.delenv(ARDUINO_CLI_ENV, raising=False)
+    settings = Settings(data_dir=tmp_path / "data", web_dist=tmp_path / "missing-web")
+    client = TestClient(create_app(settings))
+    made = client.post("/api/projects", json={"template": "blank", "board": board})
+    assert made.status_code == 201, made.text
+    project = made.json()
+    response = client.post(f"/api/projects/{project['id']}/firmware/compile")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["format"] == suffix.lstrip(".")
+    assert body["file"] == f"main.ino{suffix}"
+    assert body["bytes"] > 0
+    assert body["fqbn"].startswith(core)
+    assert "hex" not in body
+    build = tmp_path / "data" / "builds" / project["id"]
+    assert (build / f"main.ino{suffix}").stat().st_size > 0
+    if board == "esp32-devkitc-v4":
+        assert (build / "main.ino.bootloader.bin").stat().st_size > 0
+        assert (build / "main.ino.partitions.bin").stat().st_size > 0

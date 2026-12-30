@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+
+- Compile the sketch for the ESP32-DevKitC V4 and Raspberry Pi Pico on the server, with the same
+  limits and error reports as the Uno. The ESP32 produces a `.bin` with its bootloader and partition
+  table; the Pico produces a `.uf2`. Browser simulation stays Uno-only.
+- Upload the compiled sketch over USB from the Firmware panel. Choose a port from a scan (Pico and
+  ESP32 ports are labelled) and press Upload to board. The server runs `arduino-cli upload` against
+  the computer it runs on, so the board must be plugged into that computer. The sketch must not
+  change between compile and upload.
+- The serial port scan labels Raspberry Pi boards as Pico.
+
+### Changed
+
+- The build review compiles for every supported board.
+- Board `require_uno` now covers only the shield and case tools.
+
+### Fixed
+
+- The ESP32 bench-probe sketch compiles with ESP32 core 4.0.0. A constant named `LINE_MAX` clashed with
+  a system macro.
+
 ## 0.3.0
 
 ### Added

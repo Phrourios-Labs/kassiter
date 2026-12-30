@@ -191,7 +191,7 @@ def test_probe_expects_3v3_on_a_high_output(board: str) -> None:
 @pytest.mark.parametrize("board", NEW_BOARDS)
 def test_uno_only_tools_refuse_other_boards(board: str) -> None:
     project = _project(board, firmware={"entry": "main.ino", "files": []})
-    for tool in (build_board_spec, derive_board, compile_firmware):
+    for tool in (build_board_spec, derive_board):
         with pytest.raises(BoardNotSupported, match=BOARD_TEMPLATES[board]["name"]):
             tool(project)
 
@@ -206,7 +206,7 @@ def test_store_creates_each_board(tmp_path: Path) -> None:
         assert f"LED_PIN = {digits};" in project["firmware"]["files"][0]["content"]
         report = assess_project(project, compile_fn=lambda _: {"ok": True, "bytes": 1})
         firmware = next(item for item in report["checks"] if item["id"] == "firmware")
-        assert (firmware["severity"] == "ok") == (board == "arduino-uno-r3")
+        assert firmware["severity"] == "ok"
     with pytest.raises(ProjectValidationError):
         store.create_project(template="blank", board="arduino-mega")
     with pytest.raises(ProjectValidationError):
@@ -230,4 +230,6 @@ def test_api_answers_409_instead_of_an_uno_file(tmp_path: Path) -> None:
         answer = client.get(base + path)
         assert answer.status_code == 409, path
         assert answer.json()["error"] == "board_not_supported"
-    assert client.post(base + "/firmware/compile").status_code == 409
+    compiled = client.post(base + "/firmware/compile")
+    if compiled.status_code != 200:
+        assert compiled.json()["error"] != "board_not_supported"
