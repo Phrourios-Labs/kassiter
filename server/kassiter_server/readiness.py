@@ -16,6 +16,7 @@ from . import fabrication, mechanical
 from .boards import ARDUINO_UNO_R3, project_board
 from .circuit import analyze_project
 from .firmware_compile import (
+    BOARD_TARGETS,
     CompileFailed,
     CompileTimeout,
     FirmwareValidationError,
@@ -236,7 +237,7 @@ def _check_firmware(
             suggestion="Set the sketch entry to main.ino and keep the main.ino file in Firmware.",
         )
     board = project_board(project)
-    if board is not None and board["id"] != ARDUINO_UNO_R3["id"]:
+    if board is not None and board["id"] not in BOARD_TARGETS:
         return _check(
             "firmware",
             "warn",
@@ -272,7 +273,7 @@ def _check_firmware(
             "warn",
             "Toolchain unavailable",
             str(exc),
-            suggestion="Install arduino-cli and the arduino:avr core on the server, then run the review again.",
+            suggestion="Install arduino-cli and the board core on the server, then run the review again.",
         )
     except CompileTimeout as exc:
         return _check(

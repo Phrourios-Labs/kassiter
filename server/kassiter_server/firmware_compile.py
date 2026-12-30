@@ -2,15 +2,26 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import threading
+from dataclasses import dataclass, replace
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
-from .boards import require_uno
+from .boards import (
+    ARDUINO_UNO_R3,
+    ESP32_DEVKITC_V4,
+    RASPBERRY_PI_PICO,
+    BoardNotSupported,
+    project_board,
+)
 from .store import MAX_FIRMWARE_PATH, ProjectValidationError, _validate_firmware
 
 FQBN = "arduino:avr:uno"
@@ -20,6 +31,10 @@ TOOLCHAIN_TIMEOUT_S = 15.0
 MAX_SOURCE_FILE_BYTES = 64 * 1024
 MAX_SOURCE_TOTAL_BYTES = 256 * 1024
 MAX_HEX_BYTES = 512 * 1024
+MAX_IMAGE_BYTES = 4 * 1024 * 1024
+MAX_ARTIFACT_FILES = 40
+MAX_ARTIFACT_TOTAL_BYTES = 16 * 1024 * 1024
+BUILD_FILE_NAME = "build.json"
 MAX_OUTPUT_CHARS = 16_000
 MAX_DIAGNOSTIC_CHARS = 4_000
 MAX_DIAGNOSTIC_LINES = 20
@@ -43,7 +58,84 @@ class FirmwareValidationError(Exception):
 
 
 class ToolchainUnavailable(Exception):
-    """arduino-cli or its AVR core cannot be used."""
+    """arduino-cli or the board core cannot be used."""
+
+
+@dataclass(frozen=True)
+class BoardTarget:
+    """How one board compiles: core, FQBN, output files and limits.
+
+    ``outputs`` lists the suffixes of the files kept for upload, after
+    ``<sketch>.ino``. The first one is the main image.
+    """
+
+    board_id: str
+    core: str
+    fqbn: str
+    outputs: tuple[str, ...]
+    text: bool
+    max_bytes: int
+    timeout_s: float
+
+    @property
+    def extension(self) -> str:
+        return self.outputs[0]
+
+
+BOARD_TARGETS: dict[str, BoardTarget] = {
+    ARDUINO_UNO_R3["id"]: BoardTarget(
+        ARDUINO_UNO_R3["id"],
+        "arduino:avr",
+        FQBN,
+        (".hex",),
+        True,
+        MAX_HEX_BYTES,
+        COMPILE_TIMEOUT_S,
+    ),
+    ESP32_DEVKITC_V4["id"]: BoardTarget(
+        ESP32_DEVKITC_V4["id"],
+        "esp32:esp32",
+        "esp32:esp32:esp32",
+        (".bin", ".bootloader.bin", ".partitions.bin"),
+        False,
+        MAX_IMAGE_BYTES,
+        240.0,
+    ),
+    RASPBERRY_PI_PICO["id"]: BoardTarget(
+        RASPBERRY_PI_PICO["id"],
+        "rp2040:rp2040",
+        "rp2040:rp2040:rpipico",
+        (".uf2",),
+        False,
+        MAX_IMAGE_BYTES,
+        240.0,
+    ),
+}
+DEFAULT_TARGET = BOARD_TARGETS[ARDUINO_UNO_R3["id"]]
+
+_artifact_lock = threading.Lock()
+
+
+def board_target(source: Any, fqbn: str | None = None) -> BoardTarget:
+    """Return the compile target of a project's board (the Uno when none)."""
+    board = project_board(source) if isinstance(source, dict) else None
+    if board is None:
+        target = DEFAULT_TARGET
+    else:
+        target = BOARD_TARGETS.get(board["id"])
+        if target is None:
+            raise BoardNotSupported(
+                f"Compile does not support the {board['name']} yet."
+            )
+    if fqbn and fqbn != target.fqbn:
+        target = replace(target, fqbn=fqbn)
+    return target
+
+
+def firmware_digest(firmware: Any) -> str:
+    """Stable hash of a firmware sketch, to detect edits after a compile."""
+    payload = json.dumps(firmware, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 class CompileFailed(Exception):
@@ -249,7 +341,7 @@ def _run_cli(
     )
 
 
-def _probe_toolchain(cli: Path, env: Mapping[str, str]) -> str:
+def _probe_toolchain(cli: Path, env: Mapping[str, str], target: BoardTarget) -> str:
     try:
         version_proc = _run_cli(cli, ["version"], env, TOOLCHAIN_TIMEOUT_S)
     except subprocess.TimeoutExpired as exc:
@@ -263,10 +355,11 @@ def _probe_toolchain(cli: Path, env: Mapping[str, str]) -> str:
     except (subprocess.TimeoutExpired, OSError) as exc:
         raise ToolchainUnavailable("arduino-cli core check failed.") from exc
     if core_proc.returncode != 0 or not re.search(
-        r"(?m)^arduino:avr\s", core_proc.stdout
+        rf"(?m)^{re.escape(target.core)}\s", core_proc.stdout
     ):
         raise ToolchainUnavailable(
-            "The arduino:avr core is not installed. Run: arduino-cli core install arduino:avr"
+            f"The {target.core} core is not installed. "
+            f"Run: arduino-cli core install {target.core}"
         )
     version = "arduino-cli"
     match = _VERSION.search(version_proc.stdout + version_proc.stderr)
@@ -334,19 +427,61 @@ def _hex_data_bytes(hex_text: str) -> int:
     return total
 
 
+def _save_artifacts(
+    artifact_dir: Path,
+    out_dir: Path,
+    names: list[str],
+    metadata: dict[str, Any],
+) -> None:
+    """Copy the files an upload needs into the project's build folder."""
+    files = [out_dir / name for name in names]
+    total = sum(entry.stat().st_size for entry in files)
+    if not files or len(files) > MAX_ARTIFACT_FILES or total > MAX_ARTIFACT_TOTAL_BYTES:
+        raise CompileFailed(
+            "Compilation output is too large to keep for upload.",
+            "Compilation output is too large to keep for upload.",
+            "",
+        )
+    parent = artifact_dir.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=".build-", dir=parent))
+    try:
+        for entry in files:
+            shutil.copyfile(entry, staging / entry.name)
+        (staging / BUILD_FILE_NAME).write_text(
+            json.dumps({**metadata, "files": names}, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        retired: Path | None = None
+        with _artifact_lock:
+            if artifact_dir.is_symlink() or artifact_dir.is_file():
+                artifact_dir.unlink()
+            elif artifact_dir.exists():
+                retired = artifact_dir.with_name(f".old-{os.getpid()}-{id(staging)}")
+                os.replace(artifact_dir, retired)
+            os.replace(staging, artifact_dir)
+        if retired is not None:
+            shutil.rmtree(retired, ignore_errors=True)
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging, ignore_errors=True)
+
+
 def compile_firmware(
     source: Any,
     *,
     cli_path: str | os.PathLike[str] | None = None,
-    timeout_s: float = COMPILE_TIMEOUT_S,
-    fqbn: str = FQBN,
+    timeout_s: float | None = None,
+    fqbn: str | None = None,
     temp_parent: str | os.PathLike[str] | None = None,
+    artifact_dir: str | os.PathLike[str] | None = None,
 ) -> dict[str, Any]:
-    """Compile a project or firmware dict and return the Intel HEX and report."""
-    require_uno(source, "Compile and run")
+    """Compile a project or firmware dict for its board and return the report."""
+    target = board_target(source, fqbn)
     firmware = _extract_firmware(source)
     stem, sources = _prepare_sources(firmware)
     cli = resolve_arduino_cli(cli_path)
+    limit_s = timeout_s if timeout_s is not None else target.timeout_s
     parent = str(temp_parent) if temp_parent is not None else None
     with tempfile.TemporaryDirectory(prefix="kassiter-compile-", dir=parent) as tmp:
         temp_root = Path(tmp).resolve()
@@ -358,14 +493,14 @@ def compile_firmware(
         build_dir.mkdir()
         _write_sources(sketch_dir, sources)
         env = _tool_env(temp_root)
-        compiler = _probe_toolchain(cli, env)
+        compiler = _probe_toolchain(cli, env, target)
         try:
             proc = _run_cli(
                 cli,
                 [
                     "compile",
                     "--fqbn",
-                    fqbn,
+                    target.fqbn,
                     "--warnings",
                     "default",
                     "--no-color",
@@ -376,11 +511,11 @@ def compile_firmware(
                     str(sketch_dir),
                 ],
                 env,
-                timeout_s,
+                limit_s,
             )
         except subprocess.TimeoutExpired as exc:
             raise CompileTimeout(
-                f"Compilation timed out after {timeout_s:g} seconds."
+                f"Compilation timed out after {limit_s:g} seconds."
             ) from exc
         except OSError as exc:
             raise ToolchainUnavailable(f"Could not run arduino-cli: {exc}") from exc
@@ -389,41 +524,84 @@ def compile_firmware(
             sketch_dir,
             temp_root,
         )
+        bounded_output = _bound(output, MAX_OUTPUT_CHARS, "\n[output truncated]")
         if proc.returncode != 0:
             raise CompileFailed(
                 "Compilation failed.",
                 _diagnostics(output),
-                _bound(output, MAX_OUTPUT_CHARS, "\n[output truncated]"),
+                bounded_output,
             )
-        hex_path = out_dir / f"{stem}.ino.hex"
-        if hex_path.is_symlink() or not hex_path.is_file():
+        out_name = f"{stem}.ino{target.extension}"
+        artifact_path = out_dir / out_name
+        if artifact_path.is_symlink() or not artifact_path.is_file():
             raise CompileFailed(
-                "Compilation finished but no .hex output was produced.",
-                "No .hex output was produced.",
-                _bound(output, MAX_OUTPUT_CHARS, "\n[output truncated]"),
+                f"Compilation finished but no {target.extension} output was produced.",
+                f"No {target.extension} output was produced.",
+                bounded_output,
             )
-        size = hex_path.stat().st_size
-        if size > MAX_HEX_BYTES:
+        size = artifact_path.stat().st_size
+        if size > target.max_bytes:
             raise CompileFailed(
-                f"Compiled .hex is too large ({size} bytes).",
-                f"Compiled .hex is too large ({size} bytes).",
-                _bound(output, MAX_OUTPUT_CHARS, "\n[output truncated]"),
+                f"Compiled output is too large ({size} bytes).",
+                f"Compiled output is too large ({size} bytes).",
+                bounded_output,
             )
-        try:
-            hex_text = hex_path.read_text(encoding="ascii")
-        except UnicodeDecodeError as exc:
-            raise CompileFailed(
-                "Compiled .hex output is not ASCII text.",
-                "Compiled .hex output is not ASCII text.",
-                _bound(output, MAX_OUTPUT_CHARS, "\n[output truncated]"),
-            ) from exc
+        hex_text = ""
+        if target.text:
+            try:
+                hex_text = artifact_path.read_text(encoding="ascii")
+            except UnicodeDecodeError as exc:
+                raise CompileFailed(
+                    "Compiled output is not ASCII text.",
+                    "Compiled output is not ASCII text.",
+                    bounded_output,
+                ) from exc
+            if not hex_text.strip():
+                raise CompileFailed(
+                    "Compiled output is empty.",
+                    "Compiled output is empty.",
+                    bounded_output,
+                )
         match = _SKETCH_USES.search(proc.stdout or "")
-        code_bytes = int(match.group(1)) if match else _hex_data_bytes(hex_text)
-        return {
+        if match:
+            code_bytes = int(match.group(1))
+        elif target.text:
+            code_bytes = _hex_data_bytes(hex_text)
+        else:
+            code_bytes = size
+        result: dict[str, Any] = {
             "ok": True,
-            "hex": hex_text,
+            "board": target.board_id,
+            "fqbn": target.fqbn,
+            "format": target.extension.lstrip("."),
+            "file": out_name,
+            "size": size,
             "bytes": code_bytes,
             "compiler": compiler,
             "warnings": _warnings(output),
-            "output": _bound(output, MAX_OUTPUT_CHARS, "\n[output truncated]"),
+            "output": bounded_output,
         }
+        if target.text:
+            result["hex"] = hex_text
+        if artifact_dir is not None:
+            keep = [
+                f"{stem}.ino{suffix}"
+                for suffix in target.outputs
+                if (out_dir / f"{stem}.ino{suffix}").is_file()
+            ]
+            metadata: dict[str, Any] = {
+                "board": target.board_id,
+                "fqbn": target.fqbn,
+                "format": result["format"],
+                "file": out_name,
+                "size": size,
+                "bytes": code_bytes,
+                "sketch": stem,
+                "firmware_sha256": firmware_digest(firmware),
+                "compiled_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "compiler": compiler,
+            }
+            if isinstance(source, dict) and isinstance(source.get("revision"), int):
+                metadata["revision"] = source["revision"]
+            _save_artifacts(Path(artifact_dir), out_dir, keep, metadata)
+        return result

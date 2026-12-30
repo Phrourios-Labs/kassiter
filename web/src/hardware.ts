@@ -1,4 +1,4 @@
-export type HardwarePortProfile = 'uno' | 'esp32' | 'unknown';
+export type HardwarePortProfile = 'uno' | 'esp32' | 'pico' | 'unknown';
 
 export type HardwarePort = {
   device: string;
@@ -95,6 +95,7 @@ export function formatDelta(value: number | null | undefined): string {
 export function profileLabel(profile: HardwarePortProfile): string {
   if (profile === 'uno') return 'Uno';
   if (profile === 'esp32') return 'ESP32';
+  if (profile === 'pico') return 'Pico';
   return 'Unknown';
 }
 

@@ -45,8 +45,8 @@ const ChannelConfig CHANNELS[] = {
 };
 const size_t CHANNEL_COUNT = sizeof(CHANNELS) / sizeof(CHANNELS[0]);
 
-const size_t LINE_MAX = 48;
-char lineBuffer[LINE_MAX + 1];
+const size_t PROBE_LINE_MAX = 48;
+char lineBuffer[PROBE_LINE_MAX + 1];
 size_t lineLength = 0;
 bool lineOverflow = false;
 
@@ -186,7 +186,7 @@ void loop() {
       lineLength = 0;
       lineOverflow = false;
     } else if (c != '\r') {
-      if (lineLength < LINE_MAX) {
+      if (lineLength < PROBE_LINE_MAX) {
         lineBuffer[lineLength++] = (char)c;
       } else {
         lineOverflow = true;

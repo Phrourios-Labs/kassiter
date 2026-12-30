@@ -7,6 +7,7 @@ import type {
   ChatMessage,
   CircuitResult,
   FirmwareCompileResult,
+  FirmwareUploadResult,
   ProjectDoc,
   ProjectSummary,
 } from './types';
@@ -194,6 +195,16 @@ export async function compileFirmware(projectId: string): Promise<FirmwareCompil
   return jsonRequest<FirmwareCompileResult>(
     `/api/projects/${encodeURIComponent(projectId)}/firmware/compile`,
     { method: 'POST' },
+  );
+}
+
+export async function uploadFirmware(
+  projectId: string,
+  port: string,
+): Promise<FirmwareUploadResult> {
+  return jsonRequest<FirmwareUploadResult>(
+    `/api/projects/${encodeURIComponent(projectId)}/firmware/upload`,
+    { method: 'POST', body: JSON.stringify({ port }) },
   );
 }
 

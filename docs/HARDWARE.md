@@ -1,8 +1,9 @@
 # Kassiter hardware probe
 
 Status: Phase 4 serial bench probe, protocol 1. Built and tested on the server with
-fake serial ports and a Linux pty. Not tested against physical hardware, and the
-ESP32 sketch was not compiled in this build session.
+fake serial ports and a Linux pty. Not tested against physical hardware. The ESP32
+sketch compiles with `esp32:esp32` 4.0.0 (301,521 bytes, 2026-12-30); it has not
+been uploaded to a board or run there.
 
 The hardware probe reads live bench voltages from a small device connected by USB
 serial and compares them with the saved project's circuit check. It is read-only:
@@ -270,10 +271,10 @@ Safety limits:
 - Opening the serial port can reset the board. The host skips up to two boot
   lines; probe again or raise `timeout_ms` if the first reply is missed.
 
-The sketch was not compiled in this session because an ESP32 Arduino core is not
-installed on the build host. Compile it with an ESP32 core before flashing:
-`arduino-cli compile --fqbn esp32:esp32:esp32 firmware/esp32-bench-probe`. The
-AVR core cannot compile this sketch.
+The sketch folder name must match the `.ino` name, so copy `bench_probe.ino` into a
+folder called `bench_probe` before compiling:
+`arduino-cli compile --fqbn esp32:esp32:esp32 /path/to/bench_probe`. The AVR core
+cannot compile this sketch.
 
 ## UI panel
 

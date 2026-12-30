@@ -6,7 +6,7 @@
 
 Kassiter is an open electronics workshop in your browser for ESP32, Raspberry Pi Pico and Arduino boards. Pick a board, wire it on a 3D breadboard and let the circuit check catch mistakes before you touch real parts. It runs on your machine or tailnet, with no cloud account.
 
-Status: December 2026, v0.3.0. A [Phrourios Labs](https://labs.phrourios.com/) project.
+Status: December 2026, v0.4.0. A [Phrourios Labs](https://labs.phrourios.com/) project.
 
 ## Boards
 
@@ -17,11 +17,14 @@ Status: December 2026, v0.3.0. A [Phrourios Labs](https://labs.phrourios.com/) p
 | Warns when 5 V reaches a 3.3 V pin | yes | yes | not needed |
 | Netlist, parts list and build sheet | yes | yes | yes |
 | Sketch editor | yes | yes | yes |
-| Compile and simulate the sketch | not yet | not yet | yes |
+| Compile the sketch | yes | yes | yes |
+| Upload to a real board | yes | yes | yes |
+| Simulate the sketch on the bench | not yet | not yet | yes |
 | Shield, case and guided lessons | not yet | not yet | yes |
-| Upload to a real board | not yet | not yet | not yet |
 
-Next: compile for the ESP32 and Pico, then upload over USB. After that come carrier boards and cases for both, and more boards. A new two-row board starts with one JSON file: see [CONTRIBUTING.md](CONTRIBUTING.md).
+Upload runs on the computer that runs the server: plug the board into that computer. On Linux your user needs access to its serial port (usually the `dialout` group). A Pico resets into BOOTSEL mode and uploads through the RPI-RP2 drive, which must mount on that computer. No upload has been tried on real hardware yet, so tell us what worked.
+
+Next: upload from inside the browser without the server, carrier boards and cases for the ESP32 and Pico, and more boards. A new two-row board starts with one JSON file: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What it does
 
@@ -30,7 +33,7 @@ Next: compile for the ESP32 and Pico, then upload over USB. After that come carr
 - **Virtual meter.** Probe any two anchors for voltage, resistance or continuity, or select a part for current and power. Resistance measurements require bench power off and state their limits.
 - **Guided lessons (Uno).** Five solver-graded lessons: Blink on Uno, Ohm's law, series resistors, parallel resistors and LED current. Each step checks the real circuit and offers a hint.
 - **Live schematic.** Generates an SVG schematic from the solved netlist with ANSI resistor, LED, pushbutton, supply and ground symbols, current labels and SVG download.
-- **Firmware (Uno).** Edit `main.ino`, compile on the server with `arduino-cli` for `arduino:avr:uno`, and run the returned Intel HEX in `avr8js` with Timer0/1/2. PB5 drives D13 on the bench; compiler errors show in the panel. A built-in Blink image works without the toolchain.
+- **Firmware (all boards; simulation on the Uno).** Edit `main.ino`, compile on the server with `arduino-cli` for the project's board (`arduino:avr:uno`, `esp32:esp32:esp32` or `rp2040:rp2040:rpipico`), and upload the result to a board over USB. On the Uno the returned Intel HEX also runs in `avr8js` with Timer0/1/2; PB5 drives D13 on the bench. Compiler errors show in the panel. A built-in Blink image works on the Uno without the toolchain.
 - **Carrier PCB (Uno).** Builds an Uno R3 shield spec from the project parts, headers and nets. Exports a tscircuit TSX project, Gerbers, KiCad project, PCB and schematic SVG, Circuit JSON and readable netlist through a local `tsci` CLI. A true-scale fit check prints on Letter or A4 paper to compare with your real board.
 - **Casing (Uno) and build review.** Generates a two-part Replicator BuildProgram with standoffs, M3 screw holes and port openings. Import a `kassiter-casing/v1` package from Replicator to check fit, alignment, openings, component clearance and print report. Build review combines circuit, firmware compile, casing, print and export checks into one Ready, Review warnings or Not ready result.
 - **Hardware probe.** Scans serial ports and compares live bench-probe readings with the saved project's expected voltages through a read-only JSON-lines protocol. The ESP32 sketch documents 3.3 V limits and divider requirements.
@@ -64,14 +67,18 @@ python -m kassiter_server
 Optional local toolchains:
 
 ```sh
-# Firmware compile for the Uno
-arduino-cli core install arduino:avr
+# Firmware compile and upload for the Uno, ESP32 and Pico
+arduino-cli config add board_manager.additional_urls \
+  https://espressif.github.io/arduino-esp32/package_esp32_index.json \
+  https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+arduino-cli core update-index
+arduino-cli core install arduino:avr esp32:esp32 rp2040:rp2040
 
 # PCB Gerber, KiCad and SVG exports
 npm install -g tscircuit
 ```
 
-The server finds `arduino-cli` and `tsci` on `PATH` or through `KASSITER_ARDUINO_CLI` and `KASSITER_TSCI_BIN`. Casing generation runs without Replicator installed. Set `KASSITER_REPLICATOR_HOME` to use a local Replicator checkout for validation. See [deploy/kassiter.env.example](deploy/kassiter.env.example).
+The ESP32 core needs about 7 GB of disk. The server finds `arduino-cli` and `tsci` on `PATH` or through `KASSITER_ARDUINO_CLI` and `KASSITER_TSCI_BIN`. Casing generation runs without Replicator installed. Set `KASSITER_REPLICATOR_HOME` to use a local Replicator checkout for validation. See [deploy/kassiter.env.example](deploy/kassiter.env.example).
 
 ## Local services
 
@@ -84,7 +91,7 @@ Kassiter binds loopback and serves same-origin assets. Runtime calls go only to 
 | `KASSITER_VISION_MODEL` | `vision` | vision model alias |
 | `KASSITER_TTS_URL` | `http://127.0.0.1:8880` | Kokoro speech endpoint |
 | `KASSITER_WHISPER_BIN` | `/usr/bin/whisper-cli` | local speech-to-text binary |
-| `KASSITER_ARDUINO_CLI` | `arduino-cli` on `PATH` | Uno firmware compiler |
+| `KASSITER_ARDUINO_CLI` | `arduino-cli` on `PATH` | firmware compiler and upload tool |
 | `KASSITER_TSCI_BIN` | `tsci` on `PATH` | tscircuit PCB exporter |
 | `KASSITER_REPLICATOR_HOME` | `~/projects/replicator` | optional Replicator validation |
 | `KASSITER_ALLOWED_HOSTS` | empty | extra host names the server answers to, comma separated |
@@ -127,7 +134,8 @@ Licences and prior art are in [docs/REFERENCES.md](docs/REFERENCES.md).
 - Pin maps come from the makers' own documents. ESP32 boards from other makers use different pin orders: compare the names printed on yours. No ESP32 or Pico circuit has been compared with real hardware yet.
 - PCB export targets the Uno R3 shield layout, with positions from KiCad's Uno footprint. No board has been made from it yet: print the fit check, lay it on your Uno and verify the fabrication files before ordering. Kassiter does not claim electrical sign-off.
 - Casing checks use modeled geometry and a print report. Test print and physical fit checks remain necessary.
-- Kassiter cannot compile or simulate ESP32 and Pico sketches yet. The ESP32 bench-probe sketch is provided for live measurements and has not been compiled or tested on hardware here.
+- Compile and upload for the ESP32 and Pico pass automated tests against a fake toolchain and compile with the real cores (ESP32 4.0.0, RP2040 6.5.0). No upload has been tried on a real board yet. Browser simulation stays Uno-only.
+- Upload runs `arduino-cli upload` on the server and needs the board plugged into the computer that runs Kassiter. The Pico path uses the RPI-RP2 drive, so a headless server must mount it. The ESP32-DevKitC template matches Espressif's board; other ESP32 boards, including ESP32-S3, need their own pin map.
 - Live browser checks used software WebGL in headless Chromium. Physical touch, camera, microphone and live model turns need verification on the target device.
 
 ## Docs
