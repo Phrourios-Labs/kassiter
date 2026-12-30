@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .boards import ARDUINO_UNO_R3, BoardTemplate
+from .boards import ARDUINO_UNO_R3, BoardTemplate, require_uno
 from .circuit import analyze_project, build_nets
 from .geometry import PIN_POSITIONS_MM, UNO_R3
 
@@ -323,6 +323,7 @@ def _net_label(
 
 def build_board_spec(project: dict[str, Any]) -> dict[str, Any]:
     """Build the deterministic Uno R3 shield board spec for a project."""
+    require_uno(project, "The shield tool")
     if not isinstance(project, dict):
         project = {}
     warnings: list[dict[str, Any]] = []

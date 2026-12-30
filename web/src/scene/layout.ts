@@ -1,4 +1,7 @@
+import esp32DevkitcV4 from '../../../server/kassiter_server/esp32_devkitc_v4.json';
+import raspberryPiPico from '../../../server/kassiter_server/raspberry_pi_pico.json';
 import unoR3 from '../../../server/kassiter_server/uno_r3.json';
+import type { BoardTemplateId, ProjectDoc } from '../types';
 
 export type Vec3 = [number, number, number];
 
@@ -296,6 +299,9 @@ export const UNO_HEADERS: Array<[number, number, number]> = unoR3.headers.map((h
 
 export const UNO_SOCKET_HEIGHT = 0.85;
 
+/** Low pin strips, so the names and parts of a small board stay in view. */
+export const MODULE_SOCKET_HEIGHT = 0.18;
+
 export const UNO_PINS: UnoPinDef[] = buildUnoPins();
 
 export const UNO_PIN_MAP: Record<string, UnoPinDef> = Object.fromEntries(
@@ -305,18 +311,129 @@ export const UNO_PIN_MAP: Record<string, UnoPinDef> = Object.fromEntries(
 /** Wires plug into the top face of the header sockets. */
 export const UNO_PIN_WIRE_Y = UNO_BOARD.top + UNO_SOCKET_HEIGHT;
 
-export function boardPinWorld(anchor: string, boardId = 'uno-1'): Vec3 | null {
-  const parts = anchor.split(':');
-  if (parts.length !== 2 || parts[0] !== boardId) return null;
-  const pin = UNO_PIN_MAP[parts[1]];
-  if (!pin) return null;
-  return unoLocalToWorld([pin.x, UNO_PIN_WIRE_Y, pin.z]);
+export type PinUse = 'gpio' | 'input' | 'gnd' | 'supply' | 'reserved' | 'other';
+
+export type BoardPin = {
+  name: string;
+  label: string;
+  x: number;
+  z: number;
+  side: 'top' | 'bottom';
+  use: PinUse;
+};
+
+export type BoardDef = {
+  template: BoardTemplateId;
+  /** Board id in a project. Anchors read `<instance>:<pin>`. */
+  instance: string;
+  name: string;
+  shortName: string;
+  logicV: number;
+  defaultOutput: string;
+  pins: BoardPin[];
+  pinMap: Record<string, BoardPin>;
+  /** Pins a sketch can drive. */
+  outputs: string[];
+  supplies: Array<{ name: string; voltage: number }>;
+  wireY: number;
+  width: number;
+  depth: number;
+  top: number;
+  holes: Array<{ x: number; z: number; radius: number }>;
+};
+
+const UNO_SUPPLIES = [
+  { name: '5V', voltage: 5 },
+  { name: '3V3', voltage: 3.3 },
+];
+
+function unoPinUse(name: string): PinUse {
+  if (name.startsWith('GND')) return 'gnd';
+  if (UNO_SUPPLIES.some((supply) => supply.name === name)) return 'supply';
+  return /^D([2-9]|1[0-3])$/.test(name) ? 'gpio' : 'other';
 }
 
-export function boardPinLocal(pinName: string): Vec3 | null {
-  const pin = UNO_PIN_MAP[pinName];
-  if (!pin) return null;
-  return [pin.x, UNO_PIN_WIRE_Y, pin.z];
+const UNO_DEF: BoardDef = (() => {
+  const pins = UNO_PINS.map((pin) => ({ ...pin, use: unoPinUse(pin.name) }));
+  return {
+    template: 'arduino-uno-r3',
+    instance: 'uno-1',
+    name: 'Arduino Uno R3',
+    shortName: 'Uno',
+    logicV: 5,
+    defaultOutput: 'D13',
+    pins,
+    pinMap: Object.fromEntries(pins.map((pin) => [pin.name, pin])),
+    outputs: pins.filter((pin) => pin.use === 'gpio').map((pin) => pin.name),
+    supplies: UNO_SUPPLIES,
+    wireY: UNO_PIN_WIRE_Y,
+    width: UNO_BOARD.width,
+    depth: UNO_BOARD.depth,
+    top: UNO_BOARD.top,
+    holes: UNO_BOARD.holes.map(([x, z]) => ({ x, z, radius: UNO_BOARD.holeRadius })),
+  };
+})();
+
+type BoardFile = typeof raspberryPiPico | typeof esp32DevkitcV4;
+type PinFile = { name: string; use: string; role?: string; voltage?: number };
+
+/** Two-row boards come from the JSON file the server uses for the circuit check. */
+function loadBoard(file: BoardFile): BoardDef {
+  const top = file.thickness_mm * MM;
+  const pins: BoardPin[] = [];
+  const supplies: BoardDef['supplies'] = [];
+  for (const row of file.rows) {
+    (row.pins as PinFile[]).forEach((pin, index) => {
+      const [x, z] = toScene(row.x_mm + index * row.step_mm, row.y_mm);
+      pins.push({
+        name: pin.name,
+        label: pin.role ? `${pin.name} · ${pin.role}` : pin.name,
+        x,
+        z,
+        side: row.side as 'top' | 'bottom',
+        use: pin.use as PinUse,
+      });
+      if (pin.voltage !== undefined) supplies.push({ name: pin.name, voltage: pin.voltage });
+    });
+  }
+  const holes = file.mounting_holes as Array<{ x_mm: number; y_mm: number; diameter_mm: number }>;
+  return {
+    template: file.id as BoardTemplateId,
+    instance: file.instance,
+    name: file.name,
+    shortName: file.short_name,
+    logicV: file.logic_v,
+    defaultOutput: file.default_output,
+    pins,
+    pinMap: Object.fromEntries(pins.map((pin) => [pin.name, pin])),
+    outputs: pins.filter((pin) => pin.use === 'gpio').map((pin) => pin.name),
+    supplies,
+    wireY: top + MODULE_SOCKET_HEIGHT,
+    width: file.width_mm * MM,
+    depth: file.height_mm * MM,
+    top,
+    holes: holes.map((hole) => {
+      const [x, z] = toScene(hole.x_mm, hole.y_mm);
+      return { x, z, radius: (hole.diameter_mm / 2) * MM };
+    }),
+  };
+}
+
+export const BOARDS: BoardDef[] = [UNO_DEF, loadBoard(raspberryPiPico), loadBoard(esp32DevkitcV4)];
+
+/** The board on the bench. One project holds one board. */
+export function projectBoard(project: Pick<ProjectDoc, 'boards'> | null | undefined): BoardDef {
+  const template = project?.boards?.[0]?.template;
+  return BOARDS.find((board) => board.template === template) ?? UNO_DEF;
+}
+
+export function boardPinWorld(anchor: string): Vec3 | null {
+  const parts = anchor.split(':');
+  if (parts.length !== 2) return null;
+  const board = BOARDS.find((item) => item.instance === parts[0]);
+  const pin = board?.pinMap[parts[1]];
+  if (!board || !pin) return null;
+  return unoLocalToWorld([pin.x, board.wireY, pin.z]);
 }
 
 export function anchorWorld(anchor: string): Vec3 | null {

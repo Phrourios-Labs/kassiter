@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .boards import require_uno
 from .geometry import UNO_R3, connector_overhang_mm
 
 CASING_FORMAT = "kassiter-casing"
@@ -245,6 +246,7 @@ def _template_port_top(port: dict[str, Any]) -> float:
 
 def derive_board(project: dict[str, Any]) -> dict[str, Any]:
     """Derive the board spec for a project, using the first known board template."""
+    require_uno(project, "The case tool")
     template = ARDUINO_UNO_R3_BOARD
     raw_boards = project.get("boards") if isinstance(project, dict) else None
     if isinstance(raw_boards, list):

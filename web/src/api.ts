@@ -1,4 +1,5 @@
 import type {
+  BoardTemplateId,
   AgentChatRequest,
   AgentChatResponse,
   Annotation,
@@ -90,11 +91,12 @@ export async function listProjects(): Promise<ProjectSummary[]> {
 
 export async function createProject(
   template: 'blink-uno' | 'blank',
+  board: BoardTemplateId = 'arduino-uno-r3',
   name?: string,
 ): Promise<ProjectDoc> {
   return jsonRequest<ProjectDoc>('/api/projects', {
     method: 'POST',
-    body: JSON.stringify(name ? { template, name } : { template }),
+    body: JSON.stringify(name ? { template, board, name } : { template, board }),
   });
 }
 

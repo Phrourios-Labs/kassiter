@@ -1,0 +1,233 @@
+"""Boards other than the Uno: pins, 3.3 V limits and the tools that refuse them."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+import kassiter_server
+from kassiter_server.boards import (
+    BOARD_INSTANCES,
+    BOARD_TEMPLATES,
+    ESP32_DEVKITC_V4,
+    RASPBERRY_PI_PICO,
+    BoardNotSupported,
+)
+from kassiter_server.circuit import analyze_project
+from kassiter_server.config import Settings
+from kassiter_server.firmware_compile import compile_firmware
+from kassiter_server.hardware import build_expected
+from kassiter_server.main import create_app
+from kassiter_server.mechanical import derive_board
+from kassiter_server.pcb import build_board_spec
+from kassiter_server.readiness import assess_project
+from kassiter_server.store import ProjectStore, ProjectValidationError
+
+DATA = Path(kassiter_server.__file__).parent
+PICO = "raspberry-pi-pico"
+ESP32 = "esp32-devkitc-v4"
+NEW_BOARDS = (PICO, ESP32)
+
+# Pin 1 to 40, from the KiCad symbol MCU_Module:RaspberryPi_Pico.
+PICO_PINOUT = (
+    "GP0 GP1 GND GP2 GP3 GP4 GP5 GND GP6 GP7 GP8 GP9 GND GP10 GP11 GP12 GP13 GND GP14 GP15 "
+    "GP16 GP17 GND GP18 GP19 GP20 GP21 GND GP22 RUN GP26 GP27 AGND GP28 ADC_VREF 3V3 3V3_EN "
+    "GND VSYS VBUS"
+).split()
+# J2 then J3, from Espressif's ESP32-DevKitC V4 user guide.
+ESP32_J2 = "3V3 EN VP VN IO34 IO35 IO32 IO33 IO25 IO26 IO27 IO14 IO12 GND IO13 D2 D3 CMD 5V".split()
+ESP32_J3 = "GND IO23 IO22 TX RX IO21 GND IO19 IO18 IO5 IO17 IO16 IO4 IO0 IO2 IO15 D1 D0 CLK".split()
+
+
+def _rows(filename: str) -> dict:
+    data = json.loads((DATA / filename).read_text(encoding="utf-8"))
+    return {row["side"]: row for row in data["rows"]}
+
+
+def _plain(pins) -> list[str]:
+    return ["GND" if pin["name"].startswith("GND") else pin["name"] for pin in pins]
+
+
+def _project(board: str, *, supply: str | None = None, pin: str | None = None, **extra):
+    """A resistor and red LED from one board pin to ground."""
+    ref = BOARD_INSTANCES[board]
+    source = supply or pin or BOARD_TEMPLATES[board]["default_output"]
+    return {
+        "id": "p1",
+        "name": "Bench",
+        "revision": 1,
+        "boards": [{"id": ref, "template": board}],
+        "parts": [
+            {"id": "r1", "kind": "resistor", "name": "R1", "value": 220, "pins": {"a": "a1", "b": "a5"}},
+            {"id": "d1", "kind": "led", "name": "D1", "color": "red", "pins": {"anode": "b5", "cathode": "b8"}},
+        ],
+        "wires": [
+            {"id": "w1", "from": f"{ref}:{source}", "to": "c1"},
+            {"id": "w2", "from": "c8", "to": f"{ref}:GND1"},
+        ],
+        "bench": {"power": True, "outputs": {} if supply else {source: "high"}},
+        **extra,
+    }
+
+
+def _codes(project) -> list[str]:
+    return [item["code"] for item in analyze_project(project)["warnings"]]
+
+
+def test_pico_pinout_follows_the_board_numbering() -> None:
+    rows = _rows("raspberry_pi_pico.json")
+    assert _plain(rows["bottom"]["pins"]) == PICO_PINOUT[:20]
+    assert _plain(rows["top"]["pins"]) == PICO_PINOUT[20:]
+    # Pins 1 and 40 sit at the USB end, 17.78 mm apart.
+    first = rows["bottom"]
+    last = rows["top"]
+    assert last["x_mm"] + 19 * last["step_mm"] == pytest.approx(first["x_mm"])
+    assert last["y_mm"] - first["y_mm"] == pytest.approx(17.78)
+
+
+def test_esp32_pinout_follows_the_espressif_guide() -> None:
+    rows = _rows("esp32_devkitc_v4.json")
+    assert _plain(rows["top"]["pins"]) == ESP32_J2
+    assert _plain(rows["bottom"]["pins"]) == ESP32_J3
+    assert rows["top"]["y_mm"] - rows["bottom"]["y_mm"] == pytest.approx(25.4)
+
+
+@pytest.mark.parametrize("board", list(BOARD_TEMPLATES))
+def test_templates_are_consistent(board: str) -> None:
+    template = BOARD_TEMPLATES[board]
+    pins = template["pins"]
+    assert len(set(pins)) == len(pins)
+    assert template["default_output"] in template["output_pins"]
+    groups = [
+        set(template["gnd_pins"]),
+        set(template["supply_pins"]),
+        set(template["output_pins"]),
+        set(template["input_pins"]),
+        set(template["reserved_pins"]),
+    ]
+    assert set().union(*groups) <= set(pins)
+    assert sum(len(group) for group in groups) == len(set().union(*groups))
+
+
+@pytest.mark.parametrize("board", NEW_BOARDS)
+def test_output_pin_lights_an_led_at_3v3(board: str) -> None:
+    result = analyze_project(_project(board))
+    pin = BOARD_TEMPLATES[board]["default_output"]
+    assert result["status"] == "ok"
+    assert result["leds"][0]["on"]
+    # (3.3 V - 2.0 V) over 220 ohm, the pin and the LED: well under the Uno's 13 mA.
+    assert 4.0 < result["leds"][0]["current_ma"] < 6.5
+    assert result["supply"]["output_currents_ma"][pin] == pytest.approx(
+        result["leds"][0]["current_ma"], abs=0.01
+    )
+
+
+def test_uno_reading_did_not_change() -> None:
+    result = analyze_project(_project("arduino-uno-r3"))
+    assert result["leds"][0]["current_ma"] == pytest.approx(12.96, abs=0.01)
+    assert result["supply"]["d13_current_ma"] == pytest.approx(12.96, abs=0.01)
+
+
+@pytest.mark.parametrize(("board", "rail", "pin"), [(PICO, "VBUS", "GP2"), (ESP32, "5V", "IO34")])
+@pytest.mark.parametrize("power", [True, False])
+def test_5v_wired_to_a_3v3_pin_is_an_error(board: str, rail: str, pin: str, power: bool) -> None:
+    ref = BOARD_INSTANCES[board]
+    project = _project(board)
+    project["bench"]["power"] = power
+    project["wires"].append({"id": "w3", "from": f"{ref}:{rail}", "to": f"{ref}:{pin}"})
+    found = [w for w in analyze_project(project)["warnings"] if w["code"] == "pin_overvoltage"]
+    assert len(found) == 1
+    assert found[0]["severity"] == "error"
+    assert pin in found[0]["message"] and "3.3 V" in found[0]["message"]
+
+
+def test_5v_through_a_resistor_is_caught_but_a_divider_passes() -> None:
+    project = {
+        "boards": [{"id": "pico-1", "template": PICO}],
+        "parts": [
+            {"id": "r1", "kind": "resistor", "name": "R1", "value": 10000, "pins": {"a": "a1", "b": "a5"}}
+        ],
+        "wires": [
+            {"id": "w1", "from": "pico-1:VBUS", "to": "b1"},
+            {"id": "w2", "from": "b5", "to": "pico-1:GP2"},
+        ],
+        "bench": {"power": True, "outputs": {}},
+    }
+    assert "pin_overvoltage" in _codes(project)
+    project["parts"].append(
+        {"id": "r2", "kind": "resistor", "name": "R2", "value": 15000, "pins": {"a": "c5", "b": "c9"}}
+    )
+    project["wires"].append({"id": "w3", "from": "b9", "to": "pico-1:GND1"})
+    assert "pin_overvoltage" not in _codes(project)
+
+
+def test_uno_pins_accept_5v() -> None:
+    project = _project("arduino-uno-r3", supply="5V")
+    project["wires"].append({"id": "w3", "from": "uno-1:A0", "to": "d1"})
+    assert "pin_overvoltage" not in _codes(project)
+
+
+def test_flash_pins_are_refused() -> None:
+    codes = _codes(_project(ESP32, pin="CMD"))
+    assert "reserved_pin" in codes
+    assert "reserved_pin" not in _codes(_project(ESP32))
+
+
+def test_input_only_pins_cannot_drive() -> None:
+    assert not analyze_project(_project(ESP32, pin="IO34"))["leds"][0]["on"]
+
+
+@pytest.mark.parametrize("board", NEW_BOARDS)
+def test_probe_expects_3v3_on_a_high_output(board: str) -> None:
+    pin = BOARD_TEMPLATES[board]["default_output"]
+    nets = build_expected(_project(board))
+    match = next(item for item in nets if pin in item["aliases"])
+    assert match["millivolts"] == 3300.0
+
+
+@pytest.mark.parametrize("board", NEW_BOARDS)
+def test_uno_only_tools_refuse_other_boards(board: str) -> None:
+    project = _project(board, firmware={"entry": "main.ino", "files": []})
+    for tool in (build_board_spec, derive_board, compile_firmware):
+        with pytest.raises(BoardNotSupported, match=BOARD_TEMPLATES[board]["name"]):
+            tool(project)
+
+
+def test_store_creates_each_board(tmp_path: Path) -> None:
+    store = ProjectStore(tmp_path)
+    for board, ref in BOARD_INSTANCES.items():
+        project = store.create_project(template="blank", board=board)
+        assert project["boards"][0]["id"] == ref
+        assert project["boards"][0]["template"] == board
+        digits = "".join(c for c in BOARD_TEMPLATES[board]["default_output"] if c.isdigit())
+        assert f"LED_PIN = {digits};" in project["firmware"]["files"][0]["content"]
+        report = assess_project(project, compile_fn=lambda _: {"ok": True, "bytes": 1})
+        firmware = next(item for item in report["checks"] if item["id"] == "firmware")
+        assert (firmware["severity"] == "ok") == (board == "arduino-uno-r3")
+    with pytest.raises(ProjectValidationError):
+        store.create_project(template="blank", board="arduino-mega")
+    with pytest.raises(ProjectValidationError):
+        store.create_project(template="blink-uno", board=PICO)
+
+
+def test_api_answers_409_instead_of_an_uno_file(tmp_path: Path) -> None:
+    client = TestClient(create_app(Settings(data_dir=tmp_path / "data", web_dist=tmp_path / "none")), base_url="http://127.0.0.1:8768")
+    made = client.post("/api/projects", json={"template": "blank", "board": PICO})
+    assert made.status_code == 201 or made.status_code == 200
+    base = f"/api/projects/{made.json()['id']}"
+    for path in (
+        "/pcb",
+        "/pcb/tscircuit.tsx",
+        "/pcb/fit-check.svg",
+        "/pcb/export/gerbers",
+        "/mechanical",
+        "/mechanical/enclosure.replicator.json",
+        "/mechanical/enclosure/check",
+    ):
+        answer = client.get(base + path)
+        assert answer.status_code == 409, path
+        assert answer.json()["error"] == "board_not_supported"
+    assert client.post(base + "/firmware/compile").status_code == 409

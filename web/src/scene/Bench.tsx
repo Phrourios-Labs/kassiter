@@ -7,7 +7,8 @@ import { Breadboard } from './Breadboard';
 import { BreadboardParts } from './BreadboardParts';
 import { WiresLayer } from './WiresLayer';
 import { CAMERA_FOV, FRAME_DIR, computeFramePose } from './framing';
-import { BREADBOARD, UNO, anchorLabel, anchorWorld, type Vec3 } from './layout';
+import { BREADBOARD, UNO, anchorLabel, anchorWorld, projectBoard, type Vec3 } from './layout';
+import { ModuleBoard } from './ModuleBoard';
 import { makeBenchTexture, makeContactShadowTexture } from './textures';
 import { UnoBoard } from './UnoBoard';
 import { useSceneProfile } from './device';
@@ -420,6 +421,7 @@ function KeyLight({ shadowMap }: { shadowMap: number }) {
 
 export function Bench() {
   const profile = useSceneProfile();
+  const board = useProject((state) => projectBoard(state.project));
   const dpr = useMemo<[number, number]>(
     () => (profile.lowPower ? [1, 1.2] : [1, 1.5]),
     [profile.lowPower],
@@ -451,7 +453,11 @@ export function Bench() {
       <LocalEnvironment />
 
       <BenchStage />
-      <UnoBoard position={UNO.position} rotation={[0, UNO.rotationY, 0]} />
+      {board.template === 'arduino-uno-r3' ? (
+        <UnoBoard position={UNO.position} rotation={[0, UNO.rotationY, 0]} />
+      ) : (
+        <ModuleBoard board={board} position={UNO.position} rotation={[0, UNO.rotationY, 0]} />
+      )}
       <Breadboard position={BREADBOARD.position} rotation={[0, BREADBOARD.rotationY, 0]} />
       <BreadboardParts />
       <WiresLayer />

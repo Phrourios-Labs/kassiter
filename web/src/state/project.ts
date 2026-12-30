@@ -13,8 +13,9 @@ import {
   uploadAttachment,
 } from '../api';
 import { normalizeFirmware } from '../firmware';
-import { anchorExists, parseTerminalHole } from '../scene/layout';
+import { anchorExists, parseTerminalHole, projectBoard } from '../scene/layout';
 import type {
+  BoardTemplateId,
   AgentAction,
   AgentChatResponse,
   Attachment,
@@ -106,7 +107,7 @@ type ProjectState = {
   bootstrap: () => Promise<void>;
   refreshProjects: () => Promise<void>;
   openProject: (id: string) => Promise<void>;
-  newProject: (template: 'blink-uno' | 'blank') => Promise<void>;
+  newProject: (template: 'blink-uno' | 'blank', board?: BoardTemplateId) => Promise<void>;
   importProject: (file: File) => Promise<void>;
   renameProject: (name: string) => void;
   setMode: (mode: Mode) => void;
@@ -594,7 +595,7 @@ export const useProject = create<ProjectState>((set, get) => {
       }
     },
 
-    async newProject(template: 'blink-uno' | 'blank') {
+    async newProject(template: 'blink-uno' | 'blank', board?: BoardTemplateId) {
       if (!get().serverOnline) {
         set({ notice: { kind: 'error', text: 'The local server is offline.' } });
         return;
@@ -602,7 +603,7 @@ export const useProject = create<ProjectState>((set, get) => {
       set({ loading: true });
       await flushBeforeSwitch();
       try {
-        const doc = await createProject(template);
+        const doc = await createProject(template, board);
         adoptProject(doc, []);
         await get().refreshProjects();
       } catch (error) {
@@ -1047,7 +1048,7 @@ export const useProject = create<ProjectState>((set, get) => {
     },
 
     setOutput(pin: string, state: 'high' | 'low' | 'off') {
-      if (!/^D([2-9]|1[0-3])$/.test(pin)) return;
+      if (!projectBoard(get().project).outputs.includes(pin)) return;
       mutateProject('set output', (doc) => {
         if (state === 'off') delete doc.bench.outputs[pin];
         else doc.bench.outputs[pin] = state;
@@ -1055,7 +1056,7 @@ export const useProject = create<ProjectState>((set, get) => {
     },
 
     setRuntimeOutput(pin: string, state: OutputState) {
-      if (!/^D([2-9]|1[0-3])$/.test(pin)) return;
+      if (!projectBoard(get().project).outputs.includes(pin)) return;
       const current = get().runtimeOutputs;
       if (state === 'off') {
         if (!(pin in current)) return;

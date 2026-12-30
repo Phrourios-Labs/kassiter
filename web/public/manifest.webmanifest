@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Kassiter",
   "short_name": "Kassiter",
-  "description": "A local-first engineering lab from breadboard to print.",
+  "description": "An electronics bench for ESP32, Raspberry Pi Pico and Arduino.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "/",

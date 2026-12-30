@@ -21,7 +21,7 @@ def test_health_reports_phase_and_local_only(tmp_path: Path) -> None:
     assert response.status_code == 200
     assert response.json() == {
         "name": "kassiter",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "status": "ok",
         "phase": 1,
         "local_only": True,

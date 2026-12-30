@@ -388,7 +388,11 @@ export function SchematicPanel() {
       </div>
 
       <div className="sch-status-row">
-        <span className={`sch-chip sch-chip-${status.key}`}>{status.label}</span>
+        <span className={`sch-chip sch-chip-${status.key}`}>
+          {circuit?.status === 'warning' && !circuit.powered
+            ? 'Power off, check warnings'
+            : status.label}
+        </span>
         {circuit?.short && <span className="sch-chip sch-chip-error">Short</span>}
       </div>
 

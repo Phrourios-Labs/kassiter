@@ -11,6 +11,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 
 from .api_projects import _error, _get_store
+from .boards import require_uno
 from .fit_template import VIEWS, render_fit_template
 from .pcb import build_board_spec
 from .pcb_tscircuit import (
@@ -153,6 +154,7 @@ def export_pcb(project_id: str, export_format: str, request: Request):
     project, error = _load_project(store, project_id)
     if error is not None:
         return error
+    require_uno(project, "The shield tool")
     key = (str(project.get("id", project_id)), int(project.get("revision", 0)), export_format)
     data = _cache_get(key)
     if data is None:

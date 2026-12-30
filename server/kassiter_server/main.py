@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 
@@ -19,6 +20,7 @@ from .api_mechanical import router as mechanical_router
 from .api_pcb import router as pcb_router
 from .api_projects import router as projects_router
 from .api_readiness import router as readiness_router
+from .boards import BoardNotSupported
 from .circuit import analyze_project
 from .config import Settings
 from .origin_guard import OriginGuard
@@ -85,6 +87,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/circuit/check")
     def circuit_check(body: CheckBody) -> dict[str, Any]:
         return analyze_project(body.project)
+
+    @app.exception_handler(BoardNotSupported)
+    async def _board_not_supported(_request: Request, exc: BoardNotSupported):
+        return JSONResponse(
+            status_code=409,
+            content={"error": "board_not_supported", "message": str(exc)},
+        )
 
     app.include_router(fabrication_router)
     app.include_router(firmware_router)

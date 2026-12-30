@@ -7,7 +7,7 @@ export type LessonId =
   | 'parallel-resistors'
   | 'led-current';
 
-export type BoardTemplateId = 'arduino-uno-r3';
+export type BoardTemplateId = 'arduino-uno-r3' | 'raspberry-pi-pico' | 'esp32-devkitc-v4';
 
 export type Vec3 = [number, number, number];
 
@@ -215,7 +215,7 @@ export type CircuitResult = {
   leds: LedReading[];
   resistors: ResistorReading[];
   buttons: ButtonReading[];
-  supply: { current_ma: number; d13_current_ma: number };
+  supply: { current_ma: number; d13_current_ma: number; output_currents_ma: Record<string, number> };
   net_voltages: Record<string, number>;
   probes: CircuitProbe[];
   lesson: LessonProgress | null;

@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 from . import fabrication, mechanical
+from .boards import ARDUINO_UNO_R3, project_board
 from .circuit import analyze_project
 from .firmware_compile import (
     CompileFailed,
@@ -234,6 +235,15 @@ def _check_firmware(
             "The firmware entry must be main.ino and that file must exist in the sketch files.",
             suggestion="Set the sketch entry to main.ino and keep the main.ino file in Firmware.",
         )
+    board = project_board(project)
+    if board is not None and board["id"] != ARDUINO_UNO_R3["id"]:
+        return _check(
+            "firmware",
+            "warn",
+            "Sketch was not compiled",
+            f"Kassiter cannot compile for the {board['name']} yet.",
+            suggestion=f"Compile the sketch for the {board['name']} in the Arduino IDE before you build.",
+        )
     if skip_compile:
         return _check(
             "firmware",
@@ -392,7 +402,22 @@ def _review_detail(review: dict[str, Any]) -> str | None:
     return _bound("\n".join(lines), MAX_DETAIL_CHARS) if lines else None
 
 
+def _case_not_supported(project: dict[str, Any], check_id: str) -> dict[str, Any] | None:
+    board = project_board(project)
+    if board is None or board["id"] == ARDUINO_UNO_R3["id"]:
+        return None
+    return _check(
+        check_id,
+        "info",
+        "No case for this board yet",
+        f"The case tool covers the Arduino Uno R3 only. This project uses the {board['name']}.",
+    )
+
+
 def _check_casing(project: dict[str, Any]) -> dict[str, Any]:
+    unsupported = _case_not_supported(project, "casing")
+    if unsupported is not None:
+        return unsupported
     record, package_raw = _stored_casing(project)
     if record is None or package_raw is None:
         return _check(
@@ -504,6 +529,9 @@ def _print_overhang_text(report: dict[str, Any]) -> str:
 
 
 def _check_print(project: dict[str, Any]) -> dict[str, Any]:
+    unsupported = _case_not_supported(project, "print")
+    if unsupported is not None:
+        return unsupported
     _record, package = _stored_casing(project)
     report = package.get("print_report") if isinstance(package, dict) else None
     if not isinstance(report, dict):

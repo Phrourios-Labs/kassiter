@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import '../diagnostics.css';
 import { useProject } from '../state/project';
 import { LED_COLORS, WIRE_COLORS, wireColorValue } from '../state/docOps';
-import { anchorLabel } from '../scene/layout';
+import { anchorLabel, projectBoard } from '../scene/layout';
 import { formatOhms } from '../scene/BreadboardParts';
 import type {
   ButtonPart,
@@ -31,9 +31,12 @@ function BenchControls() {
   const project = useProject((state) => state.project);
   const setBenchPower = useProject((state) => state.setBenchPower);
   const setOutput = useProject((state) => state.setOutput);
+  const [picked, setPicked] = useState<string | null>(null);
   if (!project) return null;
   const power = project.bench.power;
-  const d13 = project.bench.outputs.D13 ?? 'off';
+  const board = projectBoard(project);
+  const driven = board.outputs.find((name) => name in project.bench.outputs);
+  const pin = picked && board.outputs.includes(picked) ? picked : driven ?? board.defaultOutput;
   return (
     <div className="bench-controls">
       <div className="control-row">
@@ -48,16 +51,29 @@ function BenchControls() {
         </button>
       </div>
       <div className="control-row">
-        <label htmlFor="d13-output">D13 output</label>
+        <label htmlFor="output-pin">Output pin</label>
         <select
-          id="d13-output"
+          id="output-pin"
           className="select-input"
-          value={d13}
-          onChange={(event) =>
-            setOutput('D13', event.target.value as 'high' | 'low' | 'off')
-          }
+          value={pin}
+          onChange={(event) => setPicked(event.target.value)}
         >
-          <option value="high">High (5 V)</option>
+          {board.outputs.map((name) => (
+            <option key={name} value={name}>
+              {name in project.bench.outputs ? `${name} (${project.bench.outputs[name]})` : name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="control-row">
+        <label htmlFor="output-state">{pin} output</label>
+        <select
+          id="output-state"
+          className="select-input"
+          value={project.bench.outputs[pin] ?? 'off'}
+          onChange={(event) => setOutput(pin, event.target.value as 'high' | 'low' | 'off')}
+        >
+          <option value="high">High ({board.logicV} V)</option>
           <option value="low">Low (0 V)</option>
           <option value="off">Off (high-Z)</option>
         </select>

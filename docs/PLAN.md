@@ -66,7 +66,7 @@ Still open:
 - AVR emulation beyond compiled Blink sketches; RP2040 emulation with `rp2040js` in a Web Worker; multi-board projects; serial monitor.
 - Circuit coupling beyond D13 output override; GPIO inputs and virtual parts.
 - ESP32 first pass on local QEMU, GPIO and serial bridged to the bench.
-- Board templates: Uno R3 exists; Pico, ESP32 DevKit, Nano, Mega, C3/S3 and Pi 4/5 pinouts come next.
+- Board templates: Uno R3, Pico and ESP32-DevKitC V4 exist on the bench. Compile for the last two comes next, then Nano, Mega, C3/S3 and Pi 4/5 pinouts.
 - Real hardware: flash through esptool, avrdude, OpenOCD or picotool behind explicit approval; audit entries. The read-only serial bench probe exists now.
 - Lab mode diagnostics: serial console, logic/serial capture import, scope snapshot read.
 

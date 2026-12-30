@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from . import archive, lessons, mechanical
+from .boards import BOARD_INSTANCES, BOARD_TEMPLATES
 
 __all__ = [
     "MAX_ATTACHMENT_BYTES",
@@ -58,20 +59,41 @@ void loop() {
 }
 """
 
-_DEFAULT_FIRMWARE = {
-    "entry": "main.ino",
-    "files": [{"path": "main.ino", "content": DEFAULT_BLINK_SKETCH}],
+# Same text as blinkSketch() in web/src/firmware.ts.
+_BLINK_BY_BOARD = {
+    "arduino-uno-r3": DEFAULT_BLINK_SKETCH,
+    "raspberry-pi-pico": DEFAULT_BLINK_SKETCH.replace(
+        "Blink on Uno: toggle the built-in LED on D13",
+        "Blink on Pico: toggle an LED wired to GP15",
+    ).replace("LED_PIN = 13", "LED_PIN = 15"),
+    "esp32-devkitc-v4": DEFAULT_BLINK_SKETCH.replace(
+        "Blink on Uno: toggle the built-in LED on D13",
+        "Blink on ESP32: toggle an LED wired to IO23",
+    ).replace("LED_PIN = 13", "LED_PIN = 23"),
 }
+
+
+def _default_firmware(board: str) -> dict[str, Any]:
+    return {
+        "entry": "main.ino",
+        "files": [{"path": "main.ino", "content": _BLINK_BY_BOARD[board]}],
+    }
+
 
 _SAFE_PROJECT_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 _SAFE_ASSET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
-_UNO_BOARD = {
-    "id": "uno-1",
-    "template": "arduino-uno-r3",
-    "position": [-8.6, 0, 1.3],
-    "rotation": [0, 0.28, 0],
-}
+DEFAULT_BOARD = "arduino-uno-r3"
+
+
+def _board_entry(board: str) -> dict[str, Any]:
+    return {
+        "id": BOARD_INSTANCES[board],
+        "template": board,
+        "position": [-8.6, 0, 1.3],
+        "rotation": [0, 0.28, 0],
+    }
+
 
 _TEMPLATES: dict[str, dict[str, Any]] = {
     "blink-uno": {
@@ -429,16 +451,25 @@ class ProjectStore:
             return summaries
 
     def create_project(
-        self, name: str | None = None, template: str = "blink-uno"
+        self,
+        name: str | None = None,
+        template: str = "blink-uno",
+        board: str = DEFAULT_BOARD,
     ) -> dict[str, Any]:
         if not isinstance(template, str) or template not in _TEMPLATES:
             raise ProjectValidationError(f"Unknown template: {template!r}")
+        if not isinstance(board, str) or board not in BOARD_INSTANCES:
+            raise ProjectValidationError(f"Unknown board: {board!r}")
+        if template == "blink-uno" and board != DEFAULT_BOARD:
+            raise ProjectValidationError("The Blink lesson uses the Arduino Uno R3.")
         if name is not None and not isinstance(name, str):
             raise ProjectValidationError("Project name must be a string.")
         spec = _TEMPLATES[template]
         display_name = (
             name.strip() if isinstance(name, str) and name.strip() else spec["name"]
         )
+        if board != DEFAULT_BOARD and display_name == spec["name"]:
+            display_name = f"{BOARD_TEMPLATES[board]['name']} bench"
         base_slug = _slugify(display_name)
         with self._lock:
             self.projects_dir.mkdir(parents=True, exist_ok=True)
@@ -460,11 +491,11 @@ class ProjectStore:
                 "created_at": now,
                 "updated_at": now,
                 "revision": 1,
-                "boards": [copy.deepcopy(_UNO_BOARD)],
+                "boards": [_board_entry(board)],
                 "parts": [],
                 "wires": [],
                 "bench": copy.deepcopy(spec["bench"]),
-                "firmware": copy.deepcopy(_DEFAULT_FIRMWARE),
+                "firmware": _default_firmware(board),
                 "attachments": [],
                 "notes": [],
             }

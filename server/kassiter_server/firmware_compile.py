@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Mapping
 
+from .boards import require_uno
 from .store import MAX_FIRMWARE_PATH, ProjectValidationError, _validate_firmware
 
 FQBN = "arduino:avr:uno"
@@ -342,6 +343,7 @@ def compile_firmware(
     temp_parent: str | os.PathLike[str] | None = None,
 ) -> dict[str, Any]:
     """Compile a project or firmware dict and return the Intel HEX and report."""
+    require_uno(source, "Compile and run")
     firmware = _extract_firmware(source)
     stem, sources = _prepare_sources(firmware)
     cli = resolve_arduino_cli(cli_path)

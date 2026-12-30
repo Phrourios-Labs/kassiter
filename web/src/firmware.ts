@@ -9,7 +9,18 @@ import {
   timer1Config,
   timer2Config,
 } from 'avr8js';
+import type { BoardDef } from './scene/layout';
 import type { Firmware, FirmwareFile } from './types';
+
+/** Built-in Blink for a board. The server keeps the same text in store.py. */
+export function blinkSketch(board: BoardDef): string {
+  if (board.template === 'arduino-uno-r3') return DEFAULT_BLINK_SKETCH;
+  const pin = board.defaultOutput;
+  return DEFAULT_BLINK_SKETCH.replace(
+    'Blink on Uno: toggle the built-in LED on D13',
+    `Blink on ${board.shortName}: toggle an LED wired to ${pin}`,
+  ).replace('LED_PIN = 13', `LED_PIN = ${pin.replace(/\D/g, '')}`);
+}
 
 export const DEFAULT_FIRMWARE_ENTRY = 'main.ino';
 
