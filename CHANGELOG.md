@@ -1,9 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+
+### Added
+
+- Raspberry Pi Pico and ESP32-DevKitC V4 on the bench, with their real pin order, 3.3 V outputs,
+  circuit check, meter, schematic, parts list and build sheet. Choose the board when you start a lab
+  bench. Compile, simulation, shields, cases and lessons still need the Uno.
+- The circuit check stops you when 5 V reaches a 3.3 V pin, directly or through a resistor, and when a
+  wire uses the ESP32 pins that run its flash chip.
+- The Inspector can drive any output pin, not only D13.
+- Printable fit check on Letter and A4, a board layout that shows without an export, and pin hints.
 
 ### Changed
 
+- Shield, case and compile routes answer 409 `board_not_supported` for other boards, so you never get
+  an Uno file by mistake.
 - The project is now called Kassiter; it was Padstack. Environment variables start with `KASSITER_`,
   data lives in `~/.local/share/kassiter`, and casing packages use `kassiter-casing/v1`. Move your
   data folder and export old casings again.
@@ -16,13 +28,10 @@
 
 ### Fixed
 
+- The schematic no longer says "Powered" while bench power is off.
 - The Uno R3 now matches KiCad's footprint in the bench, PCB and casing. Boards and cases exported
   before 2026-12-29 have the wrong positions: export them again.
 - The casing lets the USB socket through, and parts on the shield stay clear of it.
-
-### Added
-
-- Printable fit check on Letter and A4, a board layout that shows without an export, and pin hints.
 
 ## 0.2.0
 

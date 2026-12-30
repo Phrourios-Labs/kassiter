@@ -8,6 +8,7 @@ import {
   UNO_PWM_PINS,
   breadboardHolePositions,
   holeColumnX,
+  type BoardDef,
 } from './layout';
 import { UNO_CHIP } from './unoParts';
 
@@ -466,4 +467,74 @@ export function makeUnoTexture(): THREE.CanvasTexture | null {
     ctx.fillStyle = edge;
     ctx.fillRect(0, 0, w, h);
   });
+}
+
+/** Rounded two-row board outline with drilled holes, in board x and negated z. */
+export function moduleOutlineShape(board: BoardDef): THREE.Shape {
+  const w = board.width / 2;
+  const d = board.depth / 2;
+  const r = 0.1;
+  const shape = new THREE.Shape();
+  shape.moveTo(-w + r, -d);
+  shape.lineTo(w - r, -d);
+  shape.quadraticCurveTo(w, -d, w, -d + r);
+  shape.lineTo(w, d - r);
+  shape.quadraticCurveTo(w, d, w - r, d);
+  shape.lineTo(-w + r, d);
+  shape.quadraticCurveTo(-w, d, -w, d - r);
+  shape.lineTo(-w, -d + r);
+  shape.quadraticCurveTo(-w, -d, -w + r, -d);
+  for (const hole of board.holes) {
+    const path = new THREE.Path();
+    path.absarc(hole.x, -hole.z, hole.radius, 0, Math.PI * 2, true);
+    shape.holes.push(path);
+  }
+  return shape;
+}
+
+export function moduleTopGeometry(board: BoardDef): THREE.ShapeGeometry {
+  const geometry = new THREE.ShapeGeometry(moduleOutlineShape(board), 20);
+  const pos = geometry.attributes.position;
+  const uv = geometry.attributes.uv;
+  for (let i = 0; i < pos.count; i += 1) {
+    uv.setXY(i, pos.getX(i) / board.width + 0.5, pos.getY(i) / board.depth + 0.5);
+  }
+  uv.needsUpdate = true;
+  return geometry;
+}
+
+/** Solder mask and pin names for a two-row board. */
+export function makeModuleTexture(board: BoardDef): THREE.CanvasTexture | null {
+  const scale = 420;
+  const px = (x: number) => (x + board.width / 2) * scale;
+  const pz = (z: number) => (z + board.depth / 2) * scale;
+  const esp32 = board.template === 'esp32-devkitc-v4';
+  return makeCanvasTexture(
+    Math.round(board.width * scale),
+    Math.round(board.depth * scale),
+    (ctx, w, h) => {
+      ctx.fillStyle = esp32 ? '#151b1a' : '#1e6a49';
+      ctx.fillRect(0, 0, w, h);
+      ctx.textBaseline = 'middle';
+      ctx.font = `600 38px ${MONO}`;
+      for (const pin of board.pins) {
+        const top = pin.side === 'top';
+        ctx.save();
+        ctx.translate(px(pin.x), pz(pin.z + (top ? 0.15 : -0.15)));
+        ctx.rotate(top ? Math.PI / 2 : -Math.PI / 2);
+        ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(240,246,241,0.96)';
+        ctx.fillText(pin.name.replace(/^GND\d$/, 'GND'), 0, 2);
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.translate(px(esp32 ? -1.08 : 1.55), pz(0));
+      ctx.textAlign = 'center';
+      ctx.font = `700 ${esp32 ? 64 : 84}px ${MONO}`;
+      ctx.fillStyle = 'rgba(236,242,237,0.9)';
+      if (esp32) ctx.rotate(-Math.PI / 2);
+      ctx.fillText(board.shortName, 0, 0);
+      ctx.restore();
+    },
+  );
 }

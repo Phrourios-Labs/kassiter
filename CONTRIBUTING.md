@@ -22,8 +22,10 @@ and `npm --prefix web run dev`.
 
 - Read the invariants in [AGENTS.md](AGENTS.md). The main ones: nothing loads from a remote host,
   numbers come from solvers and datasheets, and writing to hardware needs a person to confirm it.
-- Board positions live in `server/kassiter_server/uno_r3.json` only. A new board needs a data file
-  and a test against an independent source, such as its KiCad footprint.
+- Board pins and positions live in the JSON files in `server/kassiter_server/`, one per board. To add
+  a two-row board, copy `raspberry_pi_pico.json`, load it in `boards.py` and `web/src/scene/layout.ts`,
+  add its Blink pin in `store.py`, and test the pin order against an independent source, such as the
+  maker's guide or its KiCad footprint.
 - Do not copy code, models or artwork from a project without a permissive licence.
   [docs/REFERENCES.md](docs/REFERENCES.md) lists the ones to stay clear of.
 - Add a test for new behavior, and a line in [CHANGELOG.md](CHANGELOG.md) when users will notice.

@@ -5,6 +5,7 @@ import type {
   Part,
   ProjectDoc,
 } from './types';
+import { BOARDS, projectBoard } from './scene/layout';
 
 export const SCHEMATIC = {
   pad: 14,
@@ -593,7 +594,7 @@ function splitBoardPin(anchor: string): { boardId: string; pin: string } | null 
 
 function boardLabel(project: ProjectDoc, boardId: string): string {
   const board = project.boards.find((item) => item.id === boardId);
-  if (board?.template === 'arduino-uno-r3') return 'Uno';
+  if (board) return projectBoard({ boards: [board] }).shortName;
   return truncateLabel(boardId, 10);
 }
 
@@ -625,7 +626,7 @@ function compareNets(first: NetInfo, second: NetInfo): number {
     if (diff !== 0) return diff;
   }
   if (first.kind === 'supply' && second.kind === 'supply') {
-    const rank = (label: string) => (label === '5V' ? 0 : 1);
+    const rank = (label: string) => (label === '5V' || label === 'VBUS' ? 0 : 1);
     const diff = rank(first.label) - rank(second.label);
     if (diff !== 0) return diff;
   }
@@ -648,15 +649,12 @@ function buildNetInfo(
       boardPins.push(pin);
     }
   }
-  const gndPin = boardPins.find((item) => item.pin.startsWith('GND'));
-  const supplyPin =
-    boardPins.find((item) => item.pin === '5V') ??
-    boardPins.find((item) => item.pin === '3V3');
+  const use = (item: { boardId: string; pin: string }) =>
+    BOARDS.find((board) => board.instance === item.boardId)?.pinMap[item.pin]?.use;
+  const gndPin = boardPins.find((item) => use(item) === 'gnd');
+  const supplyPin = boardPins.find((item) => use(item) === 'supply');
   const signalPins = boardPins
-    .filter(
-      (item) =>
-        item.pin !== '5V' && item.pin !== '3V3' && !item.pin.startsWith('GND'),
-    )
+    .filter((item) => use(item) !== 'gnd' && use(item) !== 'supply')
     .sort((first, second) => pinCompare(first.pin, second.pin));
 
   let kind: TerminalKind = 'net';

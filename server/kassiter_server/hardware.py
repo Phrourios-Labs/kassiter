@@ -546,7 +546,7 @@ def build_expected(project: dict[str, Any]) -> list[dict[str, Any]]:
 
     for board_id, template in boards:
         for pin, supply in template["supply_pins"].items():
-            role = "5v" if pin == "5V" else "3v3" if pin == "3V3" else "supply"
+            role = "5v" if pin in ("5V", "VBUS") else "3v3" if pin == "3V3" else "supply"
             label = pin if not multiple else f"{pin} {board_id}"
             mv = float(supply["voltage"]) * 1000.0 if powered else 0.0
             add_anchor(
@@ -567,12 +567,11 @@ def build_expected(project: dict[str, Any]) -> list[dict[str, Any]]:
                 millivolts=0.0,
                 aliases=["GND", pin, board_id],
             )
-        for number in range(2, 14):
-            pin = f"D{number}"
+        for pin in template["output_pins"]:
             state = outputs.get(pin)
             if state not in ("high", "low"):
                 continue
-            mv = (5000.0 if state == "high" else 0.0) if powered else 0.0
+            mv = (template["logic_v"] * 1000.0 if state == "high" else 0.0) if powered else 0.0
             label = pin if not multiple else f"{pin} {board_id}"
             add_anchor(
                 pin_anchor(board_id, pin),

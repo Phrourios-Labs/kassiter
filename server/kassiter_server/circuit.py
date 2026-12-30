@@ -21,8 +21,8 @@ LED_SERIES_OHMS = 2.0
 OFF_LED_OHMS = 1e9
 BUTTON_CLOSED_OHMS = 1e-4
 GMIN = 1e-12
-DIGITAL_OHMS = 25.0
-DIGITAL_HIGH_V = 5.0
+# A pin may sit this far above its logic voltage before the check flags it.
+OVERVOLTAGE_MARGIN_V = 0.3
 LED_OVERCURRENT_A = 0.030
 LED_DIM_A = 0.001
 SUPPLY_OVERCURRENT_A = 0.5
@@ -37,8 +37,6 @@ _REQUIRED_PINS = {
     "button": ("a", "b"),
 }
 
-_OUTPUT_PINS: tuple[str, ...] = tuple(f"D{n}" for n in range(2, 14))
-
 _WARNING_TITLES: dict[str, str] = {
     "unknown_anchor": "Unknown anchor",
     "unknown_part": "Unknown part",
@@ -48,6 +46,8 @@ _WARNING_TITLES: dict[str, str] = {
     "supply_short": "Supply shorted to ground",
     "supply_collision": "Supply collision",
     "output_short": "Output shorted",
+    "pin_overvoltage": "Too much voltage on a pin",
+    "reserved_pin": "Pin used by the board",
     "output_conflict": "Outputs fighting",
     "led_overcurrent": "LED overcurrent",
     "led_dim": "LED is dim",
@@ -831,7 +831,7 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
 
     output_entries: list[dict[str, Any]] = []
     if main_board_id is not None:
-        for pin in _OUTPUT_PINS:
+        for pin in main_template["output_pins"] if main_template else ():
             anchor = pin_anchor(main_board_id, pin)
             node = net_of.get(anchor)
             if node is not None:
@@ -927,7 +927,7 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                 message,
                 None,
                 title="Supply collision",
-                suggestion="Separate the 5V and 3V3 rails. Never tie them together.",
+                suggestion=f"Separate the {_join_names(pins)} rails. Never tie them together.",
                 wire_ids=net_wires.get(node, []),
                 net_id=node,
                 anchors=[entry["anchor"] for entry in entries],
@@ -939,6 +939,63 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
         names = supply_net_names.setdefault(entry["net_id"], [])
         if entry["pin"] not in names:
             names.append(entry["pin"])
+
+    # Pins wired to a supply above the logic voltage. This holds with bench
+    # power off too, because the wiring itself is the fault.
+    overvoltage_nets: set[str] = set()
+    if main_board_id is not None and main_template is not None:
+        limit = main_template["logic_v"] + OVERVOLTAGE_MARGIN_V
+        for node, entries in supply_by_net.items():
+            if max(entry["voltage"] for entry in entries) > limit:
+                overvoltage_nets.add(node)
+        for pin in main_template["pins"]:
+            if pin not in main_template["reserved_pins"]:
+                continue
+            anchor = pin_anchor(main_board_id, pin)
+            node = net_of.get(anchor)
+            if node is None or not net_wires.get(node):
+                continue
+            warnings.append(
+                _warning(
+                    "reserved_pin",
+                    "error",
+                    f"{pin} runs the flash chip on the {main_template['name']}. Using it can stop the board from starting.",
+                    None,
+                    suggestion=f"Move the wire from {pin} to a free pin such as {main_template['default_output']}.",
+                    wire_ids=net_wires.get(node, []),
+                    net_id=node,
+                    anchors=[anchor],
+                )
+            )
+
+    def flag_overvoltage(pin: str, node: str, volts: float) -> None:
+        assert main_board_id is not None and main_template is not None
+        logic = f"{main_template['logic_v']:g} V"
+        warnings.append(
+            _warning(
+                "pin_overvoltage",
+                "error",
+                f"{pin} gets {_volts(volts):g} V, but {main_template['name']} pins take {logic} at most. This can destroy the board.",
+                None,
+                suggestion=f"Feed {pin} from 3V3, or bring the signal down to {logic} with a divider or level shifter.",
+                wire_ids=net_wires.get(node, []),
+                net_id=node,
+                anchors=[pin_anchor(main_board_id, pin)],
+            )
+        )
+
+    signal_entries: list[tuple[str, str]] = []
+    if main_board_id is not None and main_template is not None:
+        for pin in main_template["pins"]:
+            if pin in main_template["output_pins"] or pin in main_template["input_pins"]:
+                node = net_of.get(pin_anchor(main_board_id, pin))
+                if node is not None:
+                    signal_entries.append((pin, node))
+        for pin, node in signal_entries:
+            if node in overvoltage_nets and node not in gnd_nets:
+                flag_overvoltage(
+                    pin, node, max(entry["voltage"] for entry in supply_by_net[node])
+                )
 
     for entry in output_entries:
         node = entry["net_id"]
@@ -964,6 +1021,8 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                 )
             )
         elif node in supply_net_names:
+            if node in overvoltage_nets:
+                continue
             phrase = " / ".join(supply_net_names[node])
             supply_anchors = sorted(
                 anchor
@@ -1172,7 +1231,14 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                 message,
                 component_parts[0] if component_parts else None,
                 title="Open circuit",
-                suggestion="Connect the circuit to a board pin such as D13, 5V or GND.",
+                suggestion=(
+                    "Connect the circuit to a board pin such as "
+                    + (
+                        f"{main_template['default_output']}, {next(iter(main_template['supply_pins']))} or GND."
+                        if main_template is not None
+                        else "a supply or GND."
+                    )
+                ),
                 wire_ids=component_wires,
                 net_id=component[0] if component else None,
                 anchors=sorted(component_anchors),
@@ -1249,7 +1315,7 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                     f"LED {led['name']} has no series resistor to limit its current.",
                     target_id,
                     title="LED without resistor",
-                    suggestion=f"Add a resistor in series with {led['name']}, for example 220 ohms on 5V.",
+                    suggestion=f"Add a resistor in series with {led['name']}, for example 220 ohms.",
                     wire_ids=wire_ids,
                     net_id=anode_net,
                     anchors=anchors,
@@ -1272,7 +1338,7 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
         if not reaches_part:
             anchors = []
             if main_board_id is not None:
-                for pin in ("5V", "3V3"):
+                for pin in main_template["supply_pins"] if main_template else ():
                     anchor = pin_anchor(main_board_id, pin)
                     if anchor in board_pin_info:
                         anchors.append(anchor)
@@ -1283,7 +1349,11 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                     "Bench power is on, but no supply or driven output reaches the parts.",
                     None,
                     title="No power to circuit",
-                    suggestion="Wire 5V or 3V3 to the circuit, or set an output high.",
+                    suggestion=(
+                        f"Wire {' or '.join(main_template['supply_pins'])} to the circuit, or set an output high."
+                        if main_template is not None
+                        else "Add a board to the bench."
+                    ),
                     anchors=anchors,
                 )
             )
@@ -1305,8 +1375,7 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                     "anchor": anchor,
                 }
             )
-        for number in range(2, 14):
-            pin = f"D{number}"
+        for pin in main_template["output_pins"]:
             level = outputs.get(pin)
             if level not in ("high", "low"):
                 continue
@@ -1319,8 +1388,8 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                     "kind": "digital",
                     "pin": pin,
                     "node": node,
-                    "voltage": DIGITAL_HIGH_V if level == "high" else 0.0,
-                    "resistance": DIGITAL_OHMS,
+                    "voltage": main_template["logic_v"] if level == "high" else 0.0,
+                    "resistance": main_template["drive_ohms"],
                     "anchor": anchor,
                 }
             )
@@ -1337,6 +1406,15 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
         net["id"]: _volts(voltages.get(net["id"], 0.0)) if solved else 0.0
         for net in nets
     }
+
+    if solved and main_template is not None:
+        limit = main_template["logic_v"] + OVERVOLTAGE_MARGIN_V
+        for pin, node in signal_entries:
+            if node in overvoltage_nets or node in gnd_nets:
+                continue
+            volts = voltages.get(node, 0.0)
+            if volts > limit:
+                flag_overvoltage(pin, node, volts)
 
     led_results: list[dict[str, Any]] = []
     for led, is_on in zip(leds, led_states):
@@ -1428,7 +1506,7 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
         button_currents_ma[button["part_id"]] = _ma(current)
 
     supply_current = 0.0
-    d13_current = 0.0
+    output_currents_ma: dict[str, float] = {}
     strongest_source: dict[str, Any] | None = None
     strongest_current = 0.0
     if solved:
@@ -1437,8 +1515,8 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
             node_voltage = voltages.get(source["node"], 0.0)
             current = (source["voltage"] - node_voltage) / source["resistance"]
             delivered.append((source, current))
-            if source["kind"] == "digital" and source["pin"] == "D13":
-                d13_current = current
+            if source["kind"] == "digital":
+                output_currents_ma[source["pin"]] = _ma(current)
             if current > strongest_current:
                 strongest_current = current
                 strongest_source = source
@@ -1493,9 +1571,9 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
             if pin in info["template"]["supply_pins"] or pin in info["template"]["gnd_pins"]:
                 continue
             level = outputs.get(pin)
-            if pin in _OUTPUT_PINS and level in ("high", "low"):
+            if pin in info["template"]["output_pins"] and level in ("high", "low"):
                 label = f"{pin} {level}"
-            elif pin in _OUTPUT_PINS:
+            elif pin in info["template"]["output_pins"]:
                 label = f"{pin} off"
             else:
                 label = pin
@@ -1570,7 +1648,8 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
         "buttons": button_results,
         "supply": {
             "current_ma": _ma(supply_current),
-            "d13_current_ma": _ma(d13_current),
+            "d13_current_ma": output_currents_ma.get("D13", 0.0),
+            "output_currents_ma": output_currents_ma,
         },
         "button_currents_ma": button_currents_ma,
         "net_voltages": net_voltages,

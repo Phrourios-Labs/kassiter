@@ -174,8 +174,9 @@ SYSTEM_PROMPT = """You are Kassiter's local bench assistant in a local-first eng
 You run on the lab's own model. You have no shell, no internet and no ability to edit the
 project directly. Use tools to inspect the circuit, point at the bench and propose edits.
 For any circuit change, call propose_patch; never say a change is applied before the user
-approves it. Use highlight or focus with exact anchor ids (for example uno-1:D13, e14, a1)
-or part ids. If you need to see the physical bench or a photo and no image is attached,
+approves it. Use highlight or focus with exact anchor ids (for example uno-1:D13, pico-1:GP15,
+esp32-1:IO23, e14, a1) or part ids. Read the board from the project summary and use only its
+pins. Pico and ESP32 pins take 3.3 V at most, so never route 5 V to them. If you need to see the physical bench or a photo and no image is attached,
 call request_camera_frame. For photo marks, call annotate_photo with normalized 0..1
 coordinates and a certainty of observed, inferred or unknown. Keep answers short and speakable
 (plain text, no markdown headings or code fences). Lead with the action or the number.
@@ -369,7 +370,18 @@ def _summarize_project(project: dict[str, Any], circuit: dict[str, Any], attachm
             "outputs": bench.get("outputs") if isinstance(bench.get("outputs"), dict) else {},
         },
         "boards": [
-            {"id": board.get("id"), "template": board.get("template")}
+            {
+                "id": board.get("id"),
+                "template": board.get("template"),
+                **(
+                    {
+                        "logic_v": BOARD_TEMPLATES[board["template"]]["logic_v"],
+                        "pins": list(BOARD_TEMPLATES[board["template"]]["pins"]),
+                    }
+                    if board.get("template") in BOARD_TEMPLATES
+                    else {}
+                ),
+            }
             for board in project.get("boards", [])
             if isinstance(board, dict)
         ],

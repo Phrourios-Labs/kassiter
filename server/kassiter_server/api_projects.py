@@ -32,6 +32,7 @@ class CreateProjectRequest(BaseModel):
 
     name: str | None = None
     template: str = "blink-uno"
+    board: str = "arduino-uno-r3"
 
 
 class SaveProjectRequest(BaseModel):
@@ -111,7 +112,9 @@ async def create_project(request: Request):
     if error is not None:
         return error
     try:
-        project = store.create_project(name=payload.name, template=payload.template)
+        project = store.create_project(
+            name=payload.name, template=payload.template, board=payload.board
+        )
     except ProjectValidationError as exc:
         return _error(400, "validation_error", str(exc))
     return JSONResponse(status_code=201, content=project)

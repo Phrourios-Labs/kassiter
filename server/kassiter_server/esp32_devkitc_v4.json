@@ -1,0 +1,73 @@
+{
+  "id": "esp32-devkitc-v4",
+  "instance": "esp32-1",
+  "name": "ESP32-DevKitC V4",
+  "short_name": "ESP32",
+  "units": "mm",
+  "origin": "Centre of the pin rows, seen from above with the USB socket on the left. +x points to the antenna, +y points to the 5V and 3V3 edge.",
+  "source": "Pin order and functions from Espressif's ESP32-DevKitC V4 user guide. Pin positions and outline from Espressif's KiCad footprint ESP32-DevKitC. Other ESP32 boards use different pin orders and widths. Chip and button placement is drawn for looks.",
+  "logic_v": 3.3,
+  "drive_ohms": 30.0,
+  "drive_note": "Model estimate, not a datasheet value.",
+  "default_output": "IO23",
+  "width_mm": 47.42,
+  "height_mm": 27.9,
+  "thickness_mm": 1.6,
+  "mounting_holes": [],
+  "rows": [
+    {
+      "side": "top",
+      "x_mm": 22.86,
+      "y_mm": 12.7,
+      "step_mm": -2.54,
+      "pins": [
+        {"name": "3V3", "use": "supply", "voltage": 3.3, "resistance": 0.2, "role": "3.3 V supply"},
+        {"name": "EN", "use": "other", "role": "pull low to restart"},
+        {"name": "VP", "use": "input", "role": "GPIO36, input only"},
+        {"name": "VN", "use": "input", "role": "GPIO39, input only"},
+        {"name": "IO34", "use": "input", "role": "input only"},
+        {"name": "IO35", "use": "input", "role": "input only"},
+        {"name": "IO32", "use": "gpio"},
+        {"name": "IO33", "use": "gpio"},
+        {"name": "IO25", "use": "gpio", "role": "DAC 1"},
+        {"name": "IO26", "use": "gpio", "role": "DAC 2"},
+        {"name": "IO27", "use": "gpio"},
+        {"name": "IO14", "use": "gpio"},
+        {"name": "IO12", "use": "gpio", "role": "keep low at boot"},
+        {"name": "GND1", "use": "gnd"},
+        {"name": "IO13", "use": "gpio"},
+        {"name": "D2", "use": "reserved", "role": "used by the flash chip, leave free"},
+        {"name": "D3", "use": "reserved", "role": "used by the flash chip, leave free"},
+        {"name": "CMD", "use": "reserved", "role": "used by the flash chip, leave free"},
+        {"name": "5V", "use": "supply", "voltage": 5.0, "resistance": 0.1, "role": "5 V from USB"}
+      ]
+    },
+    {
+      "side": "bottom",
+      "x_mm": 22.86,
+      "y_mm": -12.7,
+      "step_mm": -2.54,
+      "pins": [
+        {"name": "GND2", "use": "gnd"},
+        {"name": "IO23", "use": "gpio"},
+        {"name": "IO22", "use": "gpio", "role": "I2C SCL"},
+        {"name": "TX", "use": "gpio", "role": "GPIO1, shared with USB serial"},
+        {"name": "RX", "use": "gpio", "role": "GPIO3, shared with USB serial"},
+        {"name": "IO21", "use": "gpio", "role": "I2C SDA"},
+        {"name": "GND3", "use": "gnd"},
+        {"name": "IO19", "use": "gpio"},
+        {"name": "IO18", "use": "gpio"},
+        {"name": "IO5", "use": "gpio", "role": "keep high at boot"},
+        {"name": "IO17", "use": "gpio"},
+        {"name": "IO16", "use": "gpio"},
+        {"name": "IO4", "use": "gpio"},
+        {"name": "IO0", "use": "gpio", "role": "low at boot starts the loader"},
+        {"name": "IO2", "use": "gpio", "role": "keep low or free when flashing"},
+        {"name": "IO15", "use": "gpio", "role": "keep high at boot"},
+        {"name": "D1", "use": "reserved", "role": "used by the flash chip, leave free"},
+        {"name": "D0", "use": "reserved", "role": "used by the flash chip, leave free"},
+        {"name": "CLK", "use": "reserved", "role": "used by the flash chip, leave free"}
+      ]
+    }
+  ]
+}

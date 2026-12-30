@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import '../diagnostics.css';
-import { anchorLabel } from '../scene/layout';
+import { anchorLabel, projectBoard } from '../scene/layout';
 import { useProject } from '../state/project';
 import type { CircuitResult, CircuitWarning, ProjectDoc } from '../types';
 
@@ -105,6 +105,7 @@ function issueMeta(
 
 export function Diagnostics() {
   const project = useProject((state) => state.project);
+  const board = projectBoard(project);
   const circuit = useProject((state) => state.circuit);
   const circuitError = useProject((state) => state.circuitError);
   const highlight = useProject((state) => state.highlight);
@@ -138,6 +139,9 @@ export function Diagnostics() {
     info: infos.length,
   };
   const activeNetId = highlight?.kind === 'net' ? highlight.id : null;
+  const driven = Object.entries(circuit?.supply.output_currents_ma ?? {});
+  const outputRows: Array<[string, number]> =
+    driven.length > 0 ? driven : [[board.defaultOutput, 0]];
 
   return (
     <section className="dock-section diagnostics dx-panel">
@@ -284,18 +288,18 @@ export function Diagnostics() {
           <div className="dx-readouts">
             <div className="dx-readout">
               <span className="dx-readout-main">
-                <span className="dx-readout-name">5 V supply</span>
+                <span className="dx-readout-name">Board supply</span>
               </span>
               <span className="dx-readout-value">{formatCurrent(circuit.supply.current_ma)}</span>
             </div>
-            <div className="dx-readout">
-              <span className="dx-readout-main">
-                <span className="dx-readout-name">D13 source</span>
-              </span>
-              <span className="dx-readout-value">
-                {formatCurrent(circuit.supply.d13_current_ma)}
-              </span>
-            </div>
+            {outputRows.map(([pin, current]) => (
+              <div key={pin} className="dx-readout">
+                <span className="dx-readout-main">
+                  <span className="dx-readout-name">{pin} output</span>
+                </span>
+                <span className="dx-readout-value">{formatCurrent(current)}</span>
+              </div>
+            ))}
           </div>
 
           <div className="dx-section-head">
@@ -325,8 +329,9 @@ export function Diagnostics() {
           )}
 
           <p className="dx-limits">
-            DC model only: 5 V and 3V3 rails, D2-D13 outputs, resistors, LEDs and buttons. It does
-            not model firmware timing, transients, wire resistance or part tolerances.
+            DC model only: board supplies, output pins at {board.logicV} V, resistors, LEDs and
+            buttons. It does not model firmware timing, transients, wire resistance or part
+            tolerances.
           </p>
         </>
       )}

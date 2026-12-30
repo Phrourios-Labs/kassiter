@@ -89,7 +89,7 @@ export function Breadboard({ position, rotation }: Props) {
   }, [highlight, circuit]);
 
   const hoverPos = hoverAnchor && !hoverAnchor.id.includes(':') ? holeLocal(hoverAnchor.id) : null;
-  const highlightPinHover = hoverAnchor?.id.startsWith('uno-1:');
+  const highlightPinHover = hoverAnchor?.id.includes(':');
 
   const onPointerMove = (event: ThreeEvent<PointerEvent>) => {
     if (!groupRef.current || isTouchPointer(event)) return;

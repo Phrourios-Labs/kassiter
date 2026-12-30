@@ -11,7 +11,7 @@ import type {
   ResistorPart,
   Wire,
 } from '../types';
-import { parseTerminalHole } from '../scene/layout';
+import { parseTerminalHole, projectBoard } from '../scene/layout';
 
 export const LED_VF: Record<LedColor, number> = {
   red: 1.8,
@@ -340,7 +340,7 @@ export function applyPatchOps(doc: ProjectDoc, ops: PatchOp[]): { applied: numbe
       continue;
     }
     if (op.op === 'set_output') {
-      if (!/^D([2-9]|1[0-3])$/.test(op.pin)) {
+      if (!projectBoard(doc).outputs.includes(op.pin)) {
         errors.push(`set_output: unsupported pin ${String(op.pin)}.`);
         continue;
       }

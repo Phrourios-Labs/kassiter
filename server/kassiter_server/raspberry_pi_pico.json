@@ -1,0 +1,100 @@
+{
+  "id": "raspberry-pi-pico",
+  "instance": "pico-1",
+  "name": "Raspberry Pi Pico",
+  "short_name": "Pico",
+  "units": "mm",
+  "origin": "Board centre, seen from above with the USB socket on the left. +x points right, +y points to the VBUS edge.",
+  "source": "Pin order, pitch and row spacing from the KiCad symbol MCU_Module:RaspberryPi_Pico and footprint Module:RaspberryPi_Pico_Common_THT. Board size and holes from the Raspberry Pi Pico datasheet. Chip and button placement is drawn for looks.",
+  "logic_v": 3.3,
+  "drive_ohms": 40.0,
+  "drive_note": "Model estimate, not a datasheet value.",
+  "default_output": "GP15",
+  "width_mm": 51.0,
+  "height_mm": 21.0,
+  "thickness_mm": 1.0,
+  "mounting_holes": [
+    {
+      "id": "H1",
+      "x_mm": -23.5,
+      "y_mm": -5.7,
+      "diameter_mm": 2.1
+    },
+    {
+      "id": "H2",
+      "x_mm": -23.5,
+      "y_mm": 5.7,
+      "diameter_mm": 2.1
+    },
+    {
+      "id": "H3",
+      "x_mm": 23.5,
+      "y_mm": -5.7,
+      "diameter_mm": 2.1
+    },
+    {
+      "id": "H4",
+      "x_mm": 23.5,
+      "y_mm": 5.7,
+      "diameter_mm": 2.1
+    }
+  ],
+  "rows": [
+    {
+      "side": "bottom",
+      "x_mm": -24.13,
+      "y_mm": -8.89,
+      "step_mm": 2.54,
+      "pins": [
+        {"name": "GP0", "use": "gpio", "role": "serial TX"},
+        {"name": "GP1", "use": "gpio", "role": "serial RX"},
+        {"name": "GND1", "use": "gnd"},
+        {"name": "GP2", "use": "gpio"},
+        {"name": "GP3", "use": "gpio"},
+        {"name": "GP4", "use": "gpio", "role": "I2C SDA"},
+        {"name": "GP5", "use": "gpio", "role": "I2C SCL"},
+        {"name": "GND2", "use": "gnd"},
+        {"name": "GP6", "use": "gpio"},
+        {"name": "GP7", "use": "gpio"},
+        {"name": "GP8", "use": "gpio"},
+        {"name": "GP9", "use": "gpio"},
+        {"name": "GND3", "use": "gnd"},
+        {"name": "GP10", "use": "gpio"},
+        {"name": "GP11", "use": "gpio"},
+        {"name": "GP12", "use": "gpio"},
+        {"name": "GP13", "use": "gpio"},
+        {"name": "GND4", "use": "gnd"},
+        {"name": "GP14", "use": "gpio"},
+        {"name": "GP15", "use": "gpio"}
+      ]
+    },
+    {
+      "side": "top",
+      "x_mm": 24.13,
+      "y_mm": 8.89,
+      "step_mm": -2.54,
+      "pins": [
+        {"name": "GP16", "use": "gpio", "role": "SPI RX"},
+        {"name": "GP17", "use": "gpio", "role": "SPI CS"},
+        {"name": "GND5", "use": "gnd"},
+        {"name": "GP18", "use": "gpio", "role": "SPI SCK"},
+        {"name": "GP19", "use": "gpio", "role": "SPI TX"},
+        {"name": "GP20", "use": "gpio"},
+        {"name": "GP21", "use": "gpio"},
+        {"name": "GND6", "use": "gnd"},
+        {"name": "GP22", "use": "gpio"},
+        {"name": "RUN", "use": "other", "role": "pull low to restart"},
+        {"name": "GP26", "use": "gpio", "role": "analog in 0"},
+        {"name": "GP27", "use": "gpio", "role": "analog in 1"},
+        {"name": "AGND", "use": "gnd", "role": "analog ground"},
+        {"name": "GP28", "use": "gpio", "role": "analog in 2"},
+        {"name": "ADC_VREF", "use": "other", "role": "analog reference"},
+        {"name": "3V3", "use": "supply", "voltage": 3.3, "resistance": 0.2, "role": "3.3 V out, keep under 300 mA"},
+        {"name": "3V3_EN", "use": "other", "role": "pull low to switch 3.3 V off"},
+        {"name": "GND7", "use": "gnd"},
+        {"name": "VSYS", "use": "other", "role": "raw supply input, 1.8 to 5.5 V"},
+        {"name": "VBUS", "use": "supply", "voltage": 5.0, "resistance": 0.1, "role": "5 V from USB"}
+      ]
+    }
+  ]
+}

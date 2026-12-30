@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError, compileFirmware } from '../api';
 import {
-  DEFAULT_BLINK_SKETCH,
+  blinkSketch,
   FirmwareSimulation,
   normalizeFirmware,
   type FirmwareSimState,
 } from '../firmware';
 import { useProject } from '../state/project';
+import { projectBoard } from '../scene/layout';
 import '../firmware.css';
 
 const IDLE_SIM: FirmwareSimState = {
@@ -78,12 +79,14 @@ export function FirmwarePanel() {
 
   const firmware = normalizeFirmware(project.firmware);
   const files = firmware.files;
+  const board = projectBoard(project);
+  const canRun = board.template === 'arduino-uno-r3';
   const activeFile =
     files.find((file) => file.path === selectedPath) ??
     files.find((file) => file.path === firmware.entry) ??
     files[0];
   const entryFile = files.find((file) => file.path === firmware.entry) ?? files[0];
-  const canReset = entryFile.content !== DEFAULT_BLINK_SKETCH;
+  const canReset = entryFile.content !== blinkSketch(board);
   const running = simState.running;
   const blockedReason =
     project.id === 'preview-blink'
@@ -196,7 +199,7 @@ export function FirmwarePanel() {
 
   const handleReset = () => {
     if (!canReset) return;
-    updateFirmwareFile(entryFile.path, DEFAULT_BLINK_SKETCH);
+    updateFirmwareFile(entryFile.path, blinkSketch(board));
     setSelectedPath(null);
   };
 
@@ -222,8 +225,10 @@ export function FirmwarePanel() {
   return (
     <section className="dock-section firmware-panel" aria-labelledby={headingId}>
       <p className="eyebrow">Firmware sketchbook</p>
-      <h3 id={headingId}>Blink on Uno</h3>
-      <p className="lede">Edit the sketch for the Uno. Changes save with the project.</p>
+      <h3 id={headingId}>{board.name} sketch</h3>
+      <p className="lede">
+        Edit the sketch for the {board.shortName}. Changes save with the project.
+      </p>
 
       {files.length > 1 ? (
         <div className="firmware-field">
@@ -268,27 +273,31 @@ export function FirmwarePanel() {
       </div>
 
       <div className="firmware-actions">
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => void handleCompileAndRun()}
-          disabled={compileDisabled}
-          title={blockedReason ?? 'Compile the saved sketch for the Uno and run it'}
-        >
-          {compiling ? 'Compiling…' : 'Compile and run'}
-        </button>
-        <button type="button" className="btn" onClick={handleStop} disabled={!running}>
-          Stop
-        </button>
-        <button
-          type="button"
-          className="btn"
-          onClick={handleRunBuiltIn}
-          disabled={compiling}
-          title="Run the bundled Blink image without compiling"
-        >
-          Run built-in Blink
-        </button>
+        {canRun && (
+          <>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void handleCompileAndRun()}
+              disabled={compileDisabled}
+              title={blockedReason ?? 'Compile the saved sketch for the Uno and run it'}
+            >
+              {compiling ? 'Compiling…' : 'Compile and run'}
+            </button>
+            <button type="button" className="btn" onClick={handleStop} disabled={!running}>
+              Stop
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={handleRunBuiltIn}
+              disabled={compiling}
+              title="Run the bundled Blink image without compiling"
+            >
+              Run built-in Blink
+            </button>
+          </>
+        )}
         <button
           type="button"
           className="btn"
@@ -300,15 +309,17 @@ export function FirmwarePanel() {
         </button>
       </div>
 
-      <div className="firmware-status" aria-busy={compiling}>
-        <span className={stateClass} role="status" aria-live="polite">
-          <span className="firmware-dot" aria-hidden="true" />
-          {stateLabel}
-        </span>
-        <span className="mono firmware-readout">
-          D13 {simState.pin13 ? 'high' : 'low'}, {formatCycles(simState.cycles)} cycles
-        </span>
-      </div>
+      {canRun && (
+        <div className="firmware-status" aria-busy={compiling}>
+          <span className={stateClass} role="status" aria-live="polite">
+            <span className="firmware-dot" aria-hidden="true" />
+            {stateLabel}
+          </span>
+          <span className="mono firmware-readout">
+            D13 {simState.pin13 ? 'high' : 'low'}, {formatCycles(simState.cycles)} cycles
+          </span>
+        </div>
+      )}
 
       {compiledInfo && !compiling && (
         <p className="small-note firmware-compiled-meta">{compiledInfo}</p>
@@ -343,10 +354,9 @@ export function FirmwarePanel() {
       )}
 
       <p className="small-note" id={noteId}>
-        Compile and run saves the sketch, compiles it on the server with arduino-cli for the Uno
-        (arduino:avr:uno), and runs the returned Intel HEX in the browser simulator. Run built-in
-        Blink skips compilation and runs the bundled image. While a simulation runs it overrides
-        D13 on the bench.
+        {canRun
+          ? 'Compile and run saves the sketch, compiles it on the server with arduino-cli for the Uno (arduino:avr:uno), and runs the returned Intel HEX in the browser simulator. Run built-in Blink skips compilation and runs the bundled image. While a simulation runs it overrides D13 on the bench.'
+          : `Kassiter cannot compile or simulate sketches for the ${board.name} yet. Compile this one in the Arduino IDE. To test the circuit here, set an output pin in the Inspector.`}
       </p>
     </section>
   );

@@ -1,23 +1,38 @@
 # Kassiter
 
-![Kassiter desktop workbench with a wired Uno R3, breadboard, live schematic, firmware panel and lesson](docs/images/hero.webp)
+![Kassiter with a wired ESP32-DevKitC, a lit LED, the live schematic and the sketch editor](docs/images/hero.webp)
 
-<p align="center"><sub>Blink on Uno: a 924-byte sketch compiled with arduino-cli 1.6.1, running in avr8js at 16 MHz. D13 drives the bench, schematic and 12.96 mA LED.</sub></p>
+<p align="center"><sub>An ESP32-DevKitC V4 drives an LED from IO23. The circuit check solves 5.95 mA at 3.3 V.</sub></p>
 
-Kassiter is a local-first electronics workshop in the browser. One project carries an idea from breadboard to circuit check, firmware, measurements, schematic, custom carrier PCB, printed enclosure and final build review. It runs on your machine or tailnet, with no cloud account.
+Kassiter is an open electronics workshop in your browser for ESP32, Raspberry Pi Pico and Arduino boards. Pick a board, wire it on a 3D breadboard and let the circuit check catch mistakes before you touch real parts. It runs on your machine or tailnet, with no cloud account.
 
-Status: December 2026, v0.2.0. A [Phrourios Labs](https://labs.phrourios.com/) project.
+Status: December 2026, v0.3.0. A [Phrourios Labs](https://labs.phrourios.com/) project.
+
+## Boards
+
+| | ESP32-DevKitC V4 | Raspberry Pi Pico | Arduino Uno R3 |
+| --- | :-: | :-: | :-: |
+| 3D bench, wiring and pin names | yes | yes | yes |
+| Circuit check, meter and schematic | yes, 3.3 V | yes, 3.3 V | yes, 5 V |
+| Warns when 5 V reaches a 3.3 V pin | yes | yes | not needed |
+| Netlist, parts list and build sheet | yes | yes | yes |
+| Sketch editor | yes | yes | yes |
+| Compile and simulate the sketch | not yet | not yet | yes |
+| Shield, case and guided lessons | not yet | not yet | yes |
+| Upload to a real board | not yet | not yet | not yet |
+
+Next: compile for the ESP32 and Pico, then upload over USB. After that come carrier boards and cases for both, and more boards. A new two-row board starts with one JSON file: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What it does
 
-- **Breadboard bench.** Procedural Uno R3 and 600-hole breadboard in Three.js. Place resistors, LEDs and buttons, route wires to holes, rails and pins, rotate the camera and select parts. No model files or remote assets.
-- **Circuit check.** DC nodal solver for 5 V, 3V3, D13, resistors, LEDs and buttons with labeled nets, node voltages, part currents, supply current and probes. Detects supply shorts, output shorts, reversed LEDs, missing current limiting, floating pins, orphan wires and overcurrent. Click an issue to reveal it on the bench.
+- **Breadboard bench.** Three boards and a 600-hole breadboard in Three.js. Place resistors, LEDs and buttons, route wires to holes, rails and pins, rotate the camera and select parts. No model files or remote assets.
+- **Circuit check.** DC nodal solver for board supplies, output pins at the board's own logic voltage, resistors, LEDs and buttons, with labeled nets, node voltages, part currents, supply current and probes. Detects 5 V on a 3.3 V pin, wires on the ESP32 flash pins, supply shorts, output shorts, reversed LEDs, missing current limiting, floating pins, orphan wires and overcurrent. Click an issue to reveal it on the bench.
 - **Virtual meter.** Probe any two anchors for voltage, resistance or continuity, or select a part for current and power. Resistance measurements require bench power off and state their limits.
-- **Guided lessons.** Five solver-graded lessons: Blink on Uno, Ohm's law, series resistors, parallel resistors and LED current. Each step checks the real circuit and offers a hint.
+- **Guided lessons (Uno).** Five solver-graded lessons: Blink on Uno, Ohm's law, series resistors, parallel resistors and LED current. Each step checks the real circuit and offers a hint.
 - **Live schematic.** Generates an SVG schematic from the solved netlist with ANSI resistor, LED, pushbutton, supply and ground symbols, current labels and SVG download.
-- **Firmware.** Edit `main.ino`, compile on the server with `arduino-cli` for `arduino:avr:uno`, and run the returned Intel HEX in `avr8js` with Timer0/1/2. PB5 drives D13 on the bench; compiler errors show in the panel. A built-in Blink image works without the toolchain.
-- **Carrier PCB.** Builds an Uno R3 shield spec from the project parts, headers and nets. Exports a tscircuit TSX project, Gerbers, KiCad project, PCB and schematic SVG, Circuit JSON and readable netlist through a local `tsci` CLI. A true-scale fit check prints on Letter or A4 paper to compare with your real board.
-- **Casing and build review.** Generates a two-part Replicator BuildProgram with standoffs, M3 screw holes and port openings. Import a `kassiter-casing/v1` package from Replicator to check fit, alignment, openings, component clearance and print report. Build review combines circuit, firmware compile, casing, print and export checks into one Ready, Review warnings or Not ready result.
+- **Firmware (Uno).** Edit `main.ino`, compile on the server with `arduino-cli` for `arduino:avr:uno`, and run the returned Intel HEX in `avr8js` with Timer0/1/2. PB5 drives D13 on the bench; compiler errors show in the panel. A built-in Blink image works without the toolchain.
+- **Carrier PCB (Uno).** Builds an Uno R3 shield spec from the project parts, headers and nets. Exports a tscircuit TSX project, Gerbers, KiCad project, PCB and schematic SVG, Circuit JSON and readable netlist through a local `tsci` CLI. A true-scale fit check prints on Letter or A4 paper to compare with your real board.
+- **Casing (Uno) and build review.** Generates a two-part Replicator BuildProgram with standoffs, M3 screw holes and port openings. Import a `kassiter-casing/v1` package from Replicator to check fit, alignment, openings, component clearance and print report. Build review combines circuit, firmware compile, casing, print and export checks into one Ready, Review warnings or Not ready result.
 - **Hardware probe.** Scans serial ports and compares live bench-probe readings with the saved project's expected voltages through a read-only JSON-lines protocol. The ESP32 sketch documents 3.3 V limits and divider requirements.
 - **Local agent, camera, voice and photos.** A bounded local tool loop reads the project, checks the circuit, highlights parts, proposes patches for Apply, requests camera frames and annotates photos. Push-to-talk uses `whisper-cli`; responses can speak through local Kokoro.
 - **Local-first PWA.** Phone layout keeps the bench above a tabbed dock sheet with 44px targets and 16px inputs. A WebGL failure shows a readable fallback. Archive download and import cover the project, chat, firmware and assets.
@@ -108,10 +123,11 @@ Licences and prior art are in [docs/REFERENCES.md](docs/REFERENCES.md).
 
 ## Scope and limits
 
-- The DC solver covers 5 V, 3V3, D13, resistors, LEDs and buttons. It is not a transient or AC SPICE engine.
+- The DC solver covers board supplies, output pins, resistors, LEDs and buttons. It is not a transient or AC SPICE engine. Pin drive strength on the ESP32 and Pico is a model estimate, and the check does not know per-pin current limits.
+- Pin maps come from the makers' own documents. ESP32 boards from other makers use different pin orders: compare the names printed on yours. No ESP32 or Pico circuit has been compared with real hardware yet.
 - PCB export targets the Uno R3 shield layout, with positions from KiCad's Uno footprint. No board has been made from it yet: print the fit check, lay it on your Uno and verify the fabrication files before ordering. Kassiter does not claim electrical sign-off.
 - Casing checks use modeled geometry and a print report. Test print and physical fit checks remain necessary.
-- ESP32 emulation is not built. The ESP32 bench-probe sketch is provided for live measurements and has not been compiled or tested on hardware here.
+- Kassiter cannot compile or simulate ESP32 and Pico sketches yet. The ESP32 bench-probe sketch is provided for live measurements and has not been compiled or tested on hardware here.
 - Live browser checks used software WebGL in headless Chromium. Physical touch, camera, microphone and live model turns need verification on the target device.
 
 ## Docs

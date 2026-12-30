@@ -17,6 +17,7 @@ import { PhotoPanel } from './components/PhotoPanel';
 import { ProjectList } from './components/ProjectList';
 import { ReadinessPanel } from './components/ReadinessPanel';
 import { SchematicPanel } from './components/SchematicPanel';
+import { projectBoard } from './scene/layout';
 import { CloseIcon } from './components/Icons';
 import { initInstallPrompt, promptInstall, subscribeInstallState } from './pwa';
 import { Bench } from './scene/Bench';
@@ -210,6 +211,17 @@ function StageOverlay() {
   );
 }
 
+/** Stands in for a tool that only knows the Uno. */
+function UnoOnly({ eyebrow, title, text }: { eyebrow: string; title: string; text: string }) {
+  return (
+    <section className="dock-section">
+      <p className="eyebrow">{eyebrow}</p>
+      <h3>{title}</h3>
+      <p className="small-note">{text}</p>
+    </section>
+  );
+}
+
 export default function App() {
   const bootstrap = useProject((state) => state.bootstrap);
   const project = useProject((state) => state.project);
@@ -218,6 +230,8 @@ export default function App() {
   const serverVersion = useProject((state) => state.serverVersion);
   const setMode = useProject((state) => state.setMode);
   const mode = project?.mode ?? 'learn';
+  const board = projectBoard(project);
+  const uno = board.template === 'arduino-uno-r3';
   const projectId = project?.id ?? null;
   const [mobileTab, setMobileTab] = useState<MobileDockTab>('parts');
   const [installAvailable, setInstallAvailable] = useState(false);
@@ -345,7 +359,7 @@ export default function App() {
             <ReadinessPanel />
           </div>
           <div className="dock-group" data-group="guide">
-            {mode === 'learn' && <LearnPanel />}
+            {mode === 'learn' && (uno ? <LearnPanel /> : <UnoOnly eyebrow="Guided lesson" title="Lessons" text="The five guided lessons use the Arduino Uno. Start a Blink lesson from Projects." />)}
             {mode === 'lab' && (
               <section className="dock-section lab-guide">
                 <p className="eyebrow">Lab mode</p>
@@ -378,8 +392,18 @@ export default function App() {
             <HardwarePanel />
           </div>
           <div className="dock-group" data-group="project">
-            <PcbPanel />
-            <MechanicalPanel />
+            {uno ? (
+              <>
+                <PcbPanel />
+                <MechanicalPanel />
+              </>
+            ) : (
+              <UnoOnly
+                eyebrow="Build"
+                title="Shield and case"
+                text={`Kassiter makes shields and cases for the Arduino Uno only so far. Nothing here fits the ${board.name}. The netlist, parts list and build sheet in Exports still work.`}
+              />
+            )}
           </div>
           <div className="dock-group" data-group="agent">
             <AgentPanel />

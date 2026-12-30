@@ -1,5 +1,7 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { BOARDS } from '../scene/layout';
 import { useProject } from '../state/project';
+import type { BoardTemplateId } from '../types';
 import { PlusIcon } from './Icons';
 
 export function ProjectList() {
@@ -10,6 +12,7 @@ export function ProjectList() {
   const openProject = useProject((state) => state.openProject);
   const newProject = useProject((state) => state.newProject);
   const importProject = useProject((state) => state.importProject);
+  const [board, setBoard] = useState<BoardTemplateId>('arduino-uno-r3');
   const importRef = useRef<HTMLInputElement>(null);
   const undo = useProject((state) => state.undo);
   const redo = useProject((state) => state.redo);
@@ -36,13 +39,28 @@ export function ProjectList() {
           type="button"
           className="btn"
           disabled={loading || !serverOnline}
-          title={projectDisabledTitle ?? 'New lab bench project'}
-          aria-label="New lab bench project"
-          onClick={() => void newProject('blank')}
+          title={projectDisabledTitle ?? 'New lab bench with the chosen board'}
+          aria-label="New lab bench with the chosen board"
+          onClick={() => void newProject('blank', board)}
         >
           <PlusIcon />
           <span>Lab bench</span>
         </button>
+      </div>
+      <div className="control-row new-board-row">
+        <label htmlFor="new-board">Board</label>
+        <select
+          id="new-board"
+          className="select-input"
+          value={board}
+          onChange={(event) => setBoard(event.target.value as BoardTemplateId)}
+        >
+          {BOARDS.map((item) => (
+            <option key={item.template} value={item.template}>
+              {item.name}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="archive-import-row">

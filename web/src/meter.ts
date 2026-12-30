@@ -1,5 +1,5 @@
 import type { CircuitResult, ProjectDoc } from './types';
-import { UNO_BOTTOM_PINS, UNO_TOP_PINS, anchorLabel } from './scene/layout';
+import { BOARDS, anchorLabel } from './scene/layout';
 
 export type MeterMode = 'voltage' | 'current' | 'resistance' | 'continuity';
 
@@ -98,9 +98,9 @@ function splitAnchor(anchor: string): { boardId: string | null; pin: string | nu
 }
 
 function pinRank(pin: string): number {
-  if (pin === 'D13') return 0;
+  if (BOARDS.some((board) => board.defaultOutput === pin)) return 0;
   if (pin.startsWith('GND')) return 1;
-  if (pin === '5V') return 2;
+  if (pin === '5V' || pin === 'VBUS') return 2;
   if (pin === '3V3') return 3;
   return 4;
 }
@@ -146,11 +146,8 @@ export function buildAnchorOptions(
       });
     };
     for (const board of project.boards ?? []) {
-      if (board.template === 'arduino-uno-r3') {
-        for (const pin of [...UNO_TOP_PINS, ...UNO_BOTTOM_PINS]) {
-          addFallback(`${board.id}:${pin}`);
-        }
-      }
+      const def = BOARDS.find((item) => item.template === board.template);
+      for (const pin of def?.pins ?? []) addFallback(`${board.id}:${pin.name}`);
     }
     for (const wire of project.wires ?? []) {
       addFallback(wire.from);
@@ -173,8 +170,8 @@ export function defaultAnchors(options: AnchorOption[]): { from: string; to: str
   const find = (predicate: (option: AnchorOption) => boolean) =>
     options.find(predicate)?.anchor;
   const from =
-    find((option) => option.pin === 'D13') ??
-    find((option) => option.pin === '5V') ??
+    find((option) => option.rank === 0) ??
+    find((option) => option.rank === 2) ??
     options[0]?.anchor ??
     '';
   const to =
