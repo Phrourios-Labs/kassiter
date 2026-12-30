@@ -7,7 +7,11 @@ export type LessonId =
   | 'parallel-resistors'
   | 'led-current';
 
-export type BoardTemplateId = 'arduino-uno-r3' | 'raspberry-pi-pico' | 'esp32-devkitc-v4';
+export type BoardTemplateId =
+  | 'arduino-uno-r3'
+  | 'raspberry-pi-pico'
+  | 'esp32-devkitc-v4'
+  | 'esp32-devkit-v1';
 
 export type Vec3 = [number, number, number];
 

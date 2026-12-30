@@ -13,6 +13,7 @@ from kassiter_server.boards import (
     BOARD_INSTANCES,
     BOARD_TEMPLATES,
     ESP32_DEVKITC_V4,
+    ESP32_DEVKIT_V1,
     RASPBERRY_PI_PICO,
     BoardNotSupported,
 )
@@ -29,7 +30,8 @@ from kassiter_server.store import ProjectStore, ProjectValidationError
 DATA = Path(kassiter_server.__file__).parent
 PICO = "raspberry-pi-pico"
 ESP32 = "esp32-devkitc-v4"
-NEW_BOARDS = (PICO, ESP32)
+ESP32_V1 = "esp32-devkit-v1"
+NEW_BOARDS = (PICO, ESP32, ESP32_V1)
 
 # Pin 1 to 40, from the KiCad symbol MCU_Module:RaspberryPi_Pico.
 PICO_PINOUT = (
@@ -40,6 +42,10 @@ PICO_PINOUT = (
 # J2 then J3, from Espressif's ESP32-DevKitC V4 user guide.
 ESP32_J2 = "3V3 EN VP VN IO34 IO35 IO32 IO33 IO25 IO26 IO27 IO14 IO12 GND IO13 D2 D3 CMD 5V".split()
 ESP32_J3 = "GND IO23 IO22 TX RX IO21 GND IO19 IO18 IO5 IO17 IO16 IO4 IO0 IO2 IO15 D1 D0 CLK".split()
+# Both rows from the antenna end to the USB end, from the CIRCUITSTATE and ESPboards
+# DOIT ESP32 DevKit V1 pinout diagrams.
+ESP32_V1_TOP = "EN VP VN D34 D35 D32 D33 D25 D26 D27 D14 D12 D13 GND VIN".split()
+ESP32_V1_BOTTOM = "D23 D22 TX0 RX0 D21 D19 D18 D5 TX2 RX2 D4 D2 D15 GND 3V3".split()
 
 
 def _rows(filename: str) -> dict:
@@ -95,6 +101,18 @@ def test_esp32_pinout_follows_the_espressif_guide() -> None:
     assert rows["top"]["y_mm"] - rows["bottom"]["y_mm"] == pytest.approx(25.4)
 
 
+def test_esp32_devkit_v1_pinout_follows_the_doit_diagrams() -> None:
+    rows = _rows("esp32_devkit_v1.json")
+    assert _plain(rows["top"]["pins"]) == ESP32_V1_TOP
+    assert _plain(rows["bottom"]["pins"]) == ESP32_V1_BOTTOM
+    assert rows["top"]["y_mm"] - rows["bottom"]["y_mm"] == pytest.approx(25.4)
+    assert rows["top"]["step_mm"] == pytest.approx(-2.54)
+    # 15 pins per row, 14 gaps.
+    assert rows["top"]["x_mm"] + 14 * rows["top"]["step_mm"] == pytest.approx(
+        rows["bottom"]["x_mm"] + 14 * rows["bottom"]["step_mm"]
+    )
+
+
 @pytest.mark.parametrize("board", list(BOARD_TEMPLATES))
 def test_templates_are_consistent(board: str) -> None:
     template = BOARD_TEMPLATES[board]
@@ -131,7 +149,10 @@ def test_uno_reading_did_not_change() -> None:
     assert result["supply"]["d13_current_ma"] == pytest.approx(12.96, abs=0.01)
 
 
-@pytest.mark.parametrize(("board", "rail", "pin"), [(PICO, "VBUS", "GP2"), (ESP32, "5V", "IO34")])
+@pytest.mark.parametrize(
+    ("board", "rail", "pin"),
+    [(PICO, "VBUS", "GP2"), (ESP32, "5V", "IO34"), (ESP32_V1, "VIN", "D34")],
+)
 @pytest.mark.parametrize("power", [True, False])
 def test_5v_wired_to_a_3v3_pin_is_an_error(board: str, rail: str, pin: str, power: bool) -> None:
     ref = BOARD_INSTANCES[board]

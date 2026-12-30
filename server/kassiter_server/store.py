@@ -70,6 +70,10 @@ _BLINK_BY_BOARD = {
         "Blink on Uno: toggle the built-in LED on D13",
         "Blink on ESP32: toggle an LED wired to IO23",
     ).replace("LED_PIN = 13", "LED_PIN = 23"),
+    "esp32-devkit-v1": DEFAULT_BLINK_SKETCH.replace(
+        "Blink on Uno: toggle the built-in LED on D13",
+        "Blink on ESP32 V1: toggle an LED wired to D23",
+    ).replace("LED_PIN = 13", "LED_PIN = 23"),
 }
 
 

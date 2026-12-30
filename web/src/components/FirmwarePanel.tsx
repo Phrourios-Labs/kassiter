@@ -28,12 +28,14 @@ type CompileFailure = {
 const COMPILABLE_BOARDS: BoardTemplateId[] = [
   'arduino-uno-r3',
   'esp32-devkitc-v4',
+  'esp32-devkit-v1',
   'raspberry-pi-pico',
 ];
 
 const BOARD_PORT_PROFILE: Record<BoardTemplateId, HardwarePortProfile> = {
   'arduino-uno-r3': 'uno',
   'esp32-devkitc-v4': 'esp32',
+  'esp32-devkit-v1': 'esp32',
   'raspberry-pi-pico': 'pico',
 };
 

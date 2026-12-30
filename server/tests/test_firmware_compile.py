@@ -496,6 +496,21 @@ def test_compile_esp32_saves_bin_artifacts(
     assert meta["firmware_sha256"]
 
 
+def test_compile_esp32_devkit_v1_uses_its_board_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake, _log, _fail = _install_multi_cli(tmp_path)
+    monkeypatch.setenv(ARDUINO_CLI_ENV, str(fake))
+    client, _data = _create_board_client(tmp_path)
+    project = _create_board_project(client, "esp32-devkit-v1")
+    response = client.post(f"/api/projects/{project['id']}/firmware/compile")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["board"] == "esp32-devkit-v1"
+    assert body["fqbn"] == "esp32:esp32:esp32doit-devkit-v1"
+    assert body["format"] == "bin"
+
+
 def test_compile_pico_saves_uf2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     fake, _log, _fail = _install_multi_cli(tmp_path)
     monkeypatch.setenv(ARDUINO_CLI_ENV, str(fake))
