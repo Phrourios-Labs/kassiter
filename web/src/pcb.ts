@@ -1,3 +1,13 @@
+import type { PcbDesign } from './types';
+
+export type {
+  PcbDesign,
+  PcbDesignModule,
+  PcbMountingHoleDesign,
+  PcbPartPlacement,
+  PcbRotation,
+} from './types';
+
 export type PcbMountingHole = {
   id: string;
   x_mm: number;
@@ -17,6 +27,8 @@ export type PcbHeader = {
   id: string;
   name: string;
   label: string;
+  role?: string;
+  gender?: string;
   side: string;
   pin_count: number;
   pitch_mm: number;
@@ -41,6 +53,7 @@ export type PcbPart = {
   x_mm: number;
   y_mm: number;
   rotation_deg: number;
+  pads?: Record<string, { x_mm: number; y_mm: number }>;
 };
 
 export type PcbNetNode = {
@@ -81,15 +94,40 @@ export type PcbConnector = {
   note?: string;
 };
 
+export type PcbModule = {
+  board_id: string;
+  template: string;
+  name: string;
+  width_mm: number;
+  height_mm: number;
+  x_mm: number;
+  y_mm: number;
+  rotation_deg: number;
+  headers: string[];
+};
+
+export type PcbCheckSeverity = 'error' | 'warning' | 'info';
+
+export type PcbCheck = {
+  code: string;
+  severity: PcbCheckSeverity;
+  message: string;
+  part_id?: string;
+  net_id?: string;
+};
+
 export type PcbSpec = {
   version: number;
   project: { id: string | null; name: string | null };
   template: string;
+  editable?: boolean;
   board_id: string;
   width_mm: number;
   height_mm: number;
   thickness_mm: number;
+  corner_radius_mm?: number;
   units: string;
+  module?: PcbModule;
   mounting_holes: PcbMountingHole[];
   headers: PcbHeader[];
   parts: PcbPart[];
@@ -98,6 +136,8 @@ export type PcbSpec = {
   board_pin_labels: Record<string, string>;
   connectors: PcbConnector[];
   warnings: PcbWarning[];
+  checks?: PcbCheck[];
+  design?: PcbDesign;
 };
 
 export type PcbExportKey =
@@ -106,7 +146,9 @@ export type PcbExportKey =
   | 'pcb-svg'
   | 'schematic-svg'
   | 'json'
-  | 'readable-netlist';
+  | 'readable-netlist'
+  | 'bom-csv'
+  | 'placement-csv';
 
 export type PcbExportInfo = {
   key: PcbExportKey;
@@ -121,6 +163,8 @@ export const PCB_EXPORTS: PcbExportInfo[] = [
   { key: 'schematic-svg', label: 'Schematic SVG', format: 'SVG' },
   { key: 'json', label: 'Circuit JSON', format: 'JSON' },
   { key: 'readable-netlist', label: 'Readable netlist', format: 'TXT' },
+  { key: 'bom-csv', label: 'BOM CSV', format: 'CSV' },
+  { key: 'placement-csv', label: 'Placement CSV', format: 'CSV' },
 ];
 
 export class PcbRequestError extends Error {
