@@ -862,13 +862,15 @@ export function BoardEditor({
                 >
                   {part.ref}
                 </text>
-                <text
-                  className="board-text board-part-value"
-                  x={cx}
-                  y={cy + 1.9}
-                >
-                  {valueText}
-                </text>
+                {selected && (
+                  <text
+                    className="board-text board-part-value"
+                    x={cx}
+                    y={cy + 1.9}
+                  >
+                    {valueText}
+                  </text>
+                )}
               </g>
             );
           })}

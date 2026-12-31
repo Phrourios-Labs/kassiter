@@ -450,10 +450,10 @@ def export_pcb_with_tsci(
     spec = EXPORT_FORMATS.get(export_format)
     if spec is None:
         raise ValueError(f"Unknown PCB export format: {export_format!r}.")
+    tsx = generate_tsx(project)
     cli = resolve_tsci(cli_path)
     if timeout_s is None:
         timeout_s = _configured_timeout()
-    tsx = generate_tsx(project)
     parent = str(temp_parent) if temp_parent is not None else None
     with tempfile.TemporaryDirectory(prefix="kassiter-pcb-", dir=parent) as tmp:
         temp_root = Path(tmp).resolve()

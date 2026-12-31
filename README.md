@@ -50,6 +50,8 @@ Next: more footprints and headers for carrier boards (USB-C, SMD parts, sensor b
 | --- | --- |
 | ![Imported casing that passes 11 fit checks, next to a Ready build review](docs/images/casing.webp) | ![Uno R3 shield layout at true scale with the printable fit check](docs/images/pcb.webp) |
 
+<p align="center"><img src="docs/images/carrier.webp" width="760" alt="ESP32 carrier board editor with a rounded outline, module socket, placed parts and board checks"></p>
+
 <p align="center"><img src="docs/images/mobile.webp" width="300" alt="Kassiter phone layout with a fixed bench, tabbed dock sheet and lesson selector"></p>
 
 ## Quick start

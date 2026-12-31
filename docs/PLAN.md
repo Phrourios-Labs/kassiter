@@ -80,6 +80,7 @@ Built 2026-12-29:
 - Backend fabrication exports: deterministic netlist JSON, BOM CSV and build-sheet Markdown from the project and solver nets, with tests. Routes live under `/api/projects/{id}/export/`; the Exports panel flushes pending saves and downloads them.
 - Project archives: `GET /api/projects/{id}/archive.zip` and `POST /api/projects/import` with path, size, hash and shape checks; import creates a new project id at revision 1.
 - Carrier PCB export built 2026-12-29: Uno R3 shield spec, deterministic tscircuit TSX, Gerbers ZIP, KiCad ZIP, PCB and schematic SVG, Circuit JSON and readable netlist. Real `tsci` 0.0.3393 export verified on Blink; exports cache per saved revision. Connector positions are modeled.
+- ESP32 carrier board editor built 2026-12-30: `project.pcb` outline, holes, module and part placements for the ESP32 DevKit V1 and ESP32-DevKitC V4; geometric board checks; BOM CSV and placement CSV in Python; carrier TSX with rounded outline, module socket, parts and routed traces through `tsci`; browser SVG editor with drag, rotate and undo. Verified with a three-part carrier export (six routed traces, no errors) and a browser run on desktop and a 390 px phone viewport.
 - Casing loop built 2026-12-29: Replicator BuildProgram with base, lid, standoffs, holes and port openings; real Replicator `tools.check` reported 18 ops, 2 parts, 151 x 24 x 60 mm, 0.04 kg and zero issues; `printcheck` reported zero issues, 1.144 mm minimum wall. `kassiter-casing/v1` import package passes 11 fit, alignment, fingerprint and print checks.
 - Build review built 2026-12-29: combines circuit, on-demand firmware compile, bench, casing, print, hardware note and fabrication inputs. Blink with the imported casing reports Ready: 5 pass, 2 notes.
 
@@ -89,7 +90,7 @@ Still open:
 - Replicator MCP bridge for live solid editing, STL/3MF export from Kassiter and Cycles renders inside the project view. The BuildProgram export and casing import review exist now.
 - Repair workflow: photo or microscope capture, crop and zoom, model marks parts and test points, checklist with meter or scope steps; originals kept, findings labelled.
 - Part inventory linked to a parts list file; project log entries with photos, measurements and settings.
-- More carrier templates and connector footprints: Raspberry Pi HAT, ESP32 DevKit carrier, HDMI, USB, FPC and ribbon connectors.
+- More carrier templates and footprints: Raspberry Pi Pico carrier, generic pin headers, SMD passives, HDMI, USB, FPC and ribbon connectors.
 
 Exit check: one project produces a fab-ready Gerber set and BOM, a printable enclosure checked by Replicator, and a render; a board photo yields an annotated repair sheet with at least one verified identification.
 
@@ -116,11 +117,11 @@ Still open:
 ## Deferred
 
 - Raspberry Pi Linux emulation.
-- In-browser PCB layout editor.
+- A general-purpose PCB layout editor with schematic capture, arbitrary footprints and multi-layer routing. Kassiter's carrier board editor covers placement around the solved circuit.
 - Full-duplex wake-word voice.
 - Any cloud sync, accounts or telemetry.
 - Mobile native applications.
 
 ## Immediate next step
 
-Field-check the app on a phone and desktop with the Browser switch on: touch gestures, safe areas, camera and microphone permissions, and a live `agent` or `vision` turn through llama-swap. Test the ESP32 bench-probe sketch and divider on real hardware. Run a test print of the generated case and measure fit. Then add transient/SPICE checks and the next carrier board template.
+Field-check the app on a phone and desktop with the Browser switch on: touch gestures, safe areas, camera and microphone permissions, and a live `agent` or `vision` turn through llama-swap. Test the ESP32 bench-probe sketch and divider on real hardware. Run a test print of the generated case and measure fit. Order one small ESP32 carrier board from the exported Gerbers and BOM, build it and record what failed. Then add the next footprints (headers and connectors, SMD parts) and transient/SPICE checks.
