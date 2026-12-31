@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.5.0
+
+### Added
+
+- Custom carrier boards for the ESP32 DevKit V1 and ESP32-DevKitC V4. The board design saves with the
+  project (`project.pcb`): outline width and height, thickness, corner radius, mounting holes, the
+  module position and rotation, and each part's position and rotation. Parts without a saved
+  placement are placed automatically on a one millimetre grid.
+- Board editor in the PCB panel: drag parts, the module and mounting holes on a millimetre canvas,
+  rotate in 90 degree steps, add or delete holes, change the board size and corner radius, reset the
+  layout and toggle net connection lines. Undo and redo work through the project store.
+- Board checks for carrier boards: parts or the module outside the outline, holes off the board or
+  overlapping, overlapping parts, parts under the module or over a hole, and out-of-range board
+  sizes. The PCB panel lists each finding with its severity.
+- Carrier board export through tscircuit: rounded board outline, female module pin headers with pin
+  labels, mounting holes, parts and routed connections. The TSX, Gerbers, KiCad ZIP, PCB and
+  schematic SVG, Circuit JSON and readable netlist now work for ESP32 carrier projects, not only for
+  the Uno shield.
+- BOM CSV and placement CSV exports for the Uno shield and the ESP32 carrier boards, built in Python
+  without the tscircuit CLI. Placement positions use an origin at the board's lower-left corner.
+- The PCB spec includes pad positions for each part and the module pins, so the editor draws
+  connections before export.
+
+### Changed
+
+- `build_board_spec` returns an editable `esp32-carrier` spec for the ESP32 boards. The Pico and other
+  boards still return 409 `board_not_supported` with a message that names the supported boards.
+- The PCB panel appears for ESP32 projects. The casing panel stays Uno-only.
+- The board-only tools test now checks that the shield and case tools refuse ESP32 boards while the
+  PCB spec works for them.
+
 ## 0.4.0
 
 ### Added

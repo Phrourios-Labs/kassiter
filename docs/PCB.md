@@ -147,3 +147,90 @@ Real tscircuit export on the Blink project with `tscircuit@0.0.3393` and `tsci -
 - PCB SVG: 68,061 bytes. Schematic SVG: 85,721 bytes. Circuit JSON: 124,088 bytes with 1 `pcb_board`, 4 `pcb_hole`, 6 `pcb_component`, 5 `pcb_trace` and 0 autorouting, missing-trace, port or component errors. Readable netlist: 1,709 bytes.
 
 Real export timings for that Blink project were about 3.7 to 5.2 seconds per format in the final run on workstation. The readable netlist took 10.7 seconds in an earlier run.
+
+## ESP32 carrier boards (built 2026-12-30, v0.5.0)
+
+Kassiter turns an ESP32 bench project into a custom carrier board around the module. The board design saves with the project in the optional `project.pcb` field, so the bench circuit, firmware, board layout and fabrication files stay in one document. The Uno R3 shield stays fixed as described above; the Pico is not supported yet and returns 409 `board_not_supported`.
+
+### Saved design: `project.pcb`
+
+```json
+{
+  "version": 1,
+  "width_mm": 64.0,
+  "height_mm": 51.0,
+  "thickness_mm": 1.6,
+  "corner_radius_mm": 3.0,
+  "mounting_holes": [
+    {"id": "H1", "x_mm": -28.5, "y_mm": 22.0, "diameter_mm": 3.2}
+  ],
+  "module": {"x_mm": 0.0, "y_mm": 8.335, "rotation_deg": 0},
+  "parts": {
+    "r1": {"x_mm": -27.0, "y_mm": -9.0, "rotation_deg": 0}
+  }
+}
+```
+
+Coordinates are board-centred millimetres: +x right, +y up. Validation in `server/kassiter_server/pcb_design.py` is strict: required keys only, finite numbers (never booleans), width and height 15 to 300 mm, thickness 0.4 to 3.2 mm, corner radius 0 to half the shorter side, 0 to 16 holes with unique ids of up to 16 letters, digits, `_` or `-` and diameters 0.5 to 8 mm, module and part rotations in 0, 90, 180 or 270 degrees, up to 200 part placements. An invalid design is rejected by `PUT /api/projects/{id}` with 400 `validation_error`. Uno projects accept the field but ignore it.
+
+### Defaults and auto-placement
+
+| | ESP32 DevKit V1 | ESP32-DevKitC V4 |
+|---|---|---|
+| Module size | 51.45 x 28.33 mm | 47.42 x 27.9 mm |
+| Pin rows | 2 x 15, 2.54 mm pitch, rows at y +/-12.7 | 2 x 19, 2.54 mm pitch, rows at y +/-12.7 |
+| Default board | 64 x 51 mm | 60 x 50 mm |
+| Default module position | (0, 8.335) mm | (0, 8.05) mm |
+| Default holes | 4 x 3.2 mm at (+/-28.5, +/-22) | 4 x 3.2 mm at (+/-26.5, +/-21.5) |
+
+Defaults: thickness 1.6 mm, corner radius 3 mm, module at x = 0 near the top edge with 3 mm clearance. Holes are inset 3.5 mm from the corners and named H1 to H4 clockwise from top-left. The defaults follow the module size: width = ceil(module width + 12) mm, height = ceil(module height + 22) mm. Parts from the project without a saved placement are placed on a 1 mm grid below the module, first free position scanning top to bottom and left to right, with 1 mm to the module outline, 0.5 mm to holes, mounted parts and the board edge, using the courtyard sizes below. Stale part ids in the saved design are dropped from the effective design returned by the API.
+
+### Board spec
+
+`GET /api/projects/{id}/pcb` returns `template: "esp32-carrier"`, `editable: true`, the board size and corner radius, the mounting holes, the module block (template, name, size, position, rotation, header ids) and the effective `design`. `headers` holds two entries:
+
+- `M1`: the module's top row, female pin header, pin labels in board order, pins store their absolute position and `anchor` (`esp32-v1-1:EN`).
+- `M2`: the module's bottom row, same shape.
+
+Row pins sit at local `x = row.x_mm + index * row.step_mm`, `y = row.y_mm`, rotated by the module rotation around the module position. Header centre is the midpoint of its first and last pin; `rotation_deg` is `(180 + module rotation) % 360` because rows run right to left at rotation 0. Parts include the existing fields plus `pads`, mapping each logical pin to its absolute pad position: resistor and LED pads at +/-1.27 mm, button pads at +/-2.25 mm along the part's local x axis, rotated with the part. Nets, `anchor_to_net` and `board_pin_labels` follow the shield spec; header nodes use ref `M1` or `M2` and the pin name.
+
+### Board checks
+
+`pcb_checks.check_carrier` returns a deterministic list in `spec["checks"]`. Courtyard half extents are 3.6 x 1.4 mm (resistor), 2.6 x 2.6 mm (LED), 3.3 x 3.3 mm (button) and half the module size; rotation 90 or 270 swaps the extents. Edge margin and hole clearance are 0.5 mm; the gap between parts is 0.5 mm.
+
+| Code | Severity | Rule |
+|---|---|---|
+| `board_size` | error | width or height outside 15 to 300 mm, thickness outside 0.4 to 3.2 mm, corner radius outside 0 to half the shorter side |
+| `module_outside_board` | error | module box not inside the outline inset 0.5 mm |
+| `hole_outside_board` | error | hole centre closer than radius + 0.5 mm to an edge |
+| `hole_overlap` | error | two holes closer than their radii + 0.5 mm |
+| `hole_under_module` | error | hole circle meets the module box |
+| `part_outside_board` | error | part box not inside the outline inset 0.5 mm |
+| `part_overlap` | error | two part boxes closer than 0.5 mm |
+| `part_over_hole` | error | part box meets a circle of hole radius + 0.5 mm |
+| `part_under_module` | warning | part box meets the module box |
+
+The checks cover placement and clearance only. They do not check electrical rules, current, heat, routing or fabrication limits. Solver warnings and unrouted or unconnected net warnings stay in `spec["warnings"]`.
+
+### tscircuit TSX and exports
+
+`pcb_tscircuit.render_spec_tsx` dispatches on the spec template. For `esp32-carrier` it emits:
+
+- `<board>` with width, height, thickness, `borderRadius` when non-zero, title and `placementDrcChecksDisabled`.
+- `<silkscreenrect>` for the module outline, swapped for 90 and 270 degree module rotations.
+- `<hole>` for every mounting hole.
+- `<pinheader gender="female">` for M1 and M2 with `pinLabels` and the computed rotation and position. Rotated headers get explicit upright `<silkscreentext>` labels just outside the module outline; when the module is rotated 180 degrees the header rotation is 0 and tscircuit prints the labels itself.
+- `<resistor>`, `<led cadModel={null}>` and `<pushbutton>` with their footprints, positions and rotations.
+- One `<trace>` per adjacent node pair in each traceable net, using selectors like `.M2 > .D23`, `.R1 > .pin1` and `.D1 > .anode`.
+
+The existing export route serves Gerbers ZIP, KiCad ZIP, PCB and schematic SVG, Circuit JSON and readable netlist for carrier projects too, through `tsci` with the same cache, bounds and error codes. Two formats are built in Python without `tsci`: `export/bom-csv` and `export/placement-csv`. BOM rows cover the parts, the module headers and the module (`U1`). Placement rows cover parts and headers in board-centred mm converted to a lower-left origin (`x + width/2`, `y + height/2`), rotation as placed in Kassiter and side `top`. Check the fab's rotation convention before ordering assembly. The Uno shield offers the same two CSV exports. Fit check SVG stays Uno-only (`require_uno`).
+
+### Editor
+
+`web/src/components/BoardEditor.tsx` draws the board rounded outline, holes, module outline with both pin rows, parts with pads and net connection lines on an SVG canvas. Parts, the module and holes drag with pointer events on a 0.5 mm grid; pointerup commits one project edit for undo. Controls set X/Y, rotate 90 degrees, add and delete holes, edit hole diameter, board width, height, thickness and corner radius, toggle connection lines and reset the layout (`resetPcbDesign` deletes `project.pcb`). Every edit saves the full design through the existing project save path, so revision checks and conflict handling stay the same.
+
+### Limits
+
+- Only the ESP32 DevKit V1 and ESP32-DevKitC V4 carrier templates exist. The bench parts (resistor, LED, pushbutton) and the module's two header rows are the only footprints. Custom footprints, SMD parts, extra pin headers, connectors, a schematic editor, multi-layer routing and panelization are not built.
+- The board checks are geometric placement checks, not ERC/DRC, and routing comes from tscircuit's autorouter at export time. If the autorouter cannot route a net, the export still exits 0 and the Circuit JSON carries a `pcb_trace_missing_error`; check the Circuit JSON or exported PCB before ordering.
+- No carrier board has been fabricated or tested. Check the Gerbers, BOM, placement CSV and a printed sample before ordering.
