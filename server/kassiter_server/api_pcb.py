@@ -140,6 +140,7 @@ def get_pcb_fit_check(project_id: str, request: Request, view: str = "letter"):
     project, error = _load_project(store, project_id)
     if error is not None:
         return error
+    require_uno(project, "The fit check")
     filename = _download_filename(project_id, f"fit-check-{view}.svg")
     return Response(
         content=render_fit_template(build_board_spec(project), view),

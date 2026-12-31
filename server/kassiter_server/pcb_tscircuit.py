@@ -213,6 +213,20 @@ def render_spec_tsx(spec: dict[str, Any]) -> str:
         f"{_attr('title', title)} placementDrcChecksDisabled>",
     ]
 
+    module = spec.get("module")
+    if isinstance(module, dict) and spec.get("template") == "esp32-carrier":
+        module_w = float(module.get("width_mm", 0))
+        module_h = float(module.get("height_mm", 0))
+        if int(module.get("rotation_deg", 0)) in (90, 270):
+            module_w, module_h = module_h, module_w
+        lines.append(
+            "    <silkscreenrect "
+            f'pcbX="{_format_number(module.get("x_mm", 0))}mm" '
+            f'pcbY="{_format_number(module.get("y_mm", 0))}mm" '
+            f'width="{_format_number(module_w)}mm" '
+            f'height="{_format_number(module_h)}mm" strokeWidth="0.15mm" />'
+        )
+
     for hole in spec.get("mounting_holes", []) or []:
         if not isinstance(hole, dict):
             continue
