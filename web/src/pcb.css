@@ -250,3 +250,286 @@
     min-height: 44px;
   }
 }
+
+.pcb-panel .pcb-carrier {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pcb-panel .pcb-checks {
+  min-width: 0;
+}
+
+.board-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.board-editor-stage {
+  min-width: 0;
+  padding: 6px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-2);
+}
+
+.board-svg {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.board-editor:not(.is-readonly) .board-item {
+  cursor: grab;
+}
+
+.board-editor.is-dragging .board-item {
+  cursor: grabbing;
+}
+
+.board-editor.is-readonly .board-item {
+  cursor: pointer;
+}
+
+.board-item:focus-visible {
+  outline: none;
+}
+
+.board-item:focus-visible .board-module-body,
+.board-item:focus-visible .board-part-body,
+.board-item:focus-visible .board-hole {
+  stroke: var(--ink);
+  stroke-width: 0.7;
+}
+
+.board-outline {
+  fill: var(--panel-3);
+  stroke: var(--good);
+  stroke-width: 0.45;
+}
+
+.board-module-body {
+  fill: rgba(224, 163, 58, 0.08);
+  stroke: var(--muted);
+  stroke-width: 0.32;
+  stroke-dasharray: 1.4 0.8;
+}
+
+.board-item.is-selected .board-module-body,
+.board-item.is-selected .board-part-body {
+  stroke: var(--flux);
+  stroke-width: 0.55;
+  stroke-dasharray: none;
+}
+
+.board-header-strip {
+  fill: rgba(224, 163, 58, 0.14);
+  stroke: var(--line-strong);
+  stroke-width: 0.2;
+}
+
+.board-header-pin {
+  fill: var(--flux);
+  stroke: var(--bg-2);
+  stroke-width: 0.2;
+}
+
+.board-hole {
+  fill: var(--bg-2);
+  stroke: var(--line-strong);
+  stroke-width: 0.4;
+}
+
+.board-hole-item.is-selected .board-hole {
+  stroke: var(--flux);
+  stroke-width: 0.6;
+}
+
+.board-part-body {
+  fill: rgba(111, 196, 154, 0.12);
+  stroke: var(--good);
+  stroke-width: 0.35;
+}
+
+.board-part-pad {
+  fill: var(--good);
+  stroke: var(--bg-2);
+  stroke-width: 0.2;
+}
+
+.board-hit {
+  fill: transparent;
+  stroke: none;
+  pointer-events: all;
+}
+
+.board-net-line {
+  fill: none;
+  stroke-width: 0.3;
+  stroke-dasharray: 1.2 0.8;
+  stroke-linecap: round;
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.board-text {
+  font-family: var(--font-mono);
+  fill: var(--ink);
+  text-anchor: middle;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--panel-3);
+  stroke-width: 0.55;
+  stroke-linejoin: round;
+}
+
+.board-part-ref {
+  font-size: 2.2px;
+  font-weight: 600;
+}
+
+.board-part-value {
+  font-size: 1.8px;
+  fill: var(--muted);
+}
+
+.board-module-label {
+  font-size: 2.6px;
+}
+
+.board-header-label {
+  font-size: 2px;
+  fill: var(--flux);
+  font-weight: 600;
+}
+
+.board-editor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.board-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.board-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--good);
+}
+
+.board-readonly-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.board-selection,
+.board-board-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-2);
+}
+
+.board-selection-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.board-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.board-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.board-field-label {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.board-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.board-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.board-input:focus-visible {
+  outline: 2px solid var(--good);
+  outline-offset: 1px;
+}
+
+.board-editor-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.board-btn {
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+}
+
+@media (max-width: 980px) {
+  .pcb-panel .pcb-download,
+  .pcb-panel .pcb-preview-refresh,
+  .board-editor .board-btn,
+  .board-editor .board-toggle {
+    min-height: 44px;
+  }
+
+  .board-editor .board-input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}

@@ -14,6 +14,8 @@ import {
   type PcbSpec,
 } from '../pcb';
 import { useProject } from '../state/project';
+import { projectBoard } from '../scene/layout';
+import { BoardEditor } from './BoardEditor';
 import '../pcb.css';
 
 function errorText(error: unknown, fallback: string): string {
@@ -50,6 +52,8 @@ export function PcbPanel() {
   const serverRevision = useProject((state) => state.serverRevision);
   const flushSave = useProject((state) => state.flushSave);
   const setNotice = useProject((state) => state.setNotice);
+  const setPcbDesign = useProject((state) => state.setPcbDesign);
+  const resetPcbDesign = useProject((state) => state.resetPcbDesign);
   const headingId = useId();
 
   const projectId = project?.id ?? null;
@@ -247,6 +251,27 @@ export function PcbPanel() {
 
   if (!project) return null;
 
+  const boardTemplate = projectBoard(project).template;
+  const carrierProject =
+    boardTemplate === 'esp32-devkit-v1' || boardTemplate === 'esp32-devkitc-v4';
+  const specIsCurrent = !spec || spec.project.id === project.id || spec.project.id === null;
+  const carrier =
+    carrierProject || (specIsCurrent && spec?.template === 'esp32-carrier');
+  const checks = spec?.checks ?? [];
+  const checkErrors = checks.filter((check) => check.severity === 'error').length;
+  const checkWarnings = checks.filter((check) => check.severity === 'warning').length;
+  const checkInfos = checks.filter((check) => check.severity === 'info').length;
+  const checkSummaryParts = [
+    `${checkErrors} ${checkErrors === 1 ? 'error' : 'errors'}`,
+    `${checkWarnings} ${checkWarnings === 1 ? 'warning' : 'warnings'}`,
+  ];
+  if (checkInfos > 0) {
+    checkSummaryParts.push(`${checkInfos} ${checkInfos === 1 ? 'note' : 'notes'}`);
+  }
+  const checkSummary = checkSummaryParts.join(', ');
+  const design =
+    carrier && spec && specIsCurrent ? project.pcb ?? spec.design ?? null : null;
+
   const busyInfo = busy
     ? busy === 'tsx'
       ? null
@@ -269,9 +294,11 @@ export function PcbPanel() {
       aria-labelledby={headingId}
     >
       <p className="eyebrow">PCB</p>
-      <h3 id={headingId}>Uno R3 shield</h3>
+      <h3 id={headingId}>{carrier ? 'ESP32 carrier board' : 'Uno R3 shield'}</h3>
       <p className="small-note">
-        Board summary and tscircuit exports for the saved project.
+        {carrier
+          ? 'Place parts, holes and the module on the board. Edits save with the project.'
+          : 'Board summary and tscircuit exports for the saved project.'}
       </p>
 
       {isPreview && (
@@ -292,7 +319,43 @@ export function PcbPanel() {
         </p>
       )}
 
-      {spec && projectId && (
+      {spec && carrier && specIsCurrent && (
+        <div className="pcb-carrier">
+          {design ? (
+            <BoardEditor
+              design={design}
+              spec={spec}
+              readOnly={blocked}
+              onChange={setPcbDesign}
+              onReset={resetPcbDesign}
+            />
+          ) : (
+            <p className="small-note">Board design is not available for this project.</p>
+          )}
+          <div className="pcb-group pcb-checks">
+            <p className="pcb-group-title">Board checks</p>
+            {checks.length === 0 ? (
+              <p className="small-note">No board check problems.</p>
+            ) : (
+              <>
+                <p className="small-note">{checkSummary}</p>
+                <ul className="pcb-warning-list">
+                  {checks.map((check, index) => (
+                    <li
+                      key={`${check.code}-${check.part_id ?? check.net_id ?? index}`}
+                      className={`pcb-warning pcb-warning-${check.severity}`}
+                    >
+                      <span className="mono">{check.code}</span> {check.message}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {spec && projectId && !carrier && (
         <div className="pcb-fit">
           <div className="pcb-preview-frame">
             <img
@@ -364,7 +427,9 @@ export function PcbPanel() {
           <div className="pcb-group">
             <p className="pcb-group-title">Parts</p>
             {spec.parts.length === 0 ? (
-              <p className="small-note">No parts on the shield yet.</p>
+              <p className="small-note">
+                {carrier ? 'No parts on the board yet.' : 'No parts on the shield yet.'}
+              </p>
             ) : (
               <ul className="pcb-list">
                 {spec.parts.map((part) => (
@@ -460,9 +525,10 @@ export function PcbPanel() {
         </div>
       )}
       <p className="small-note">
-        TSX download works without the tscircuit CLI. Other exports need tsci
-        on the server. Downloads read the saved project. Kassiter did not run
-        electrical sign-off.
+        TSX download works without the tscircuit CLI.
+        {carrier ? ' BOM CSV and Placement CSV work without the CLI too.' : ''} Other
+        exports need tsci on the server. Downloads read the saved project.
+        Kassiter did not run electrical sign-off.
       </p>
 
       <div className="pcb-preview-head">
