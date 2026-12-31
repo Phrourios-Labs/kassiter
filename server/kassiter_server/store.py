@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import archive, lessons, mechanical
+from . import archive, lessons, mechanical, pcb_design
 from .boards import BOARD_INSTANCES, BOARD_TEMPLATES
 
 __all__ = [
@@ -255,6 +255,11 @@ def _validate_project_shape(project: dict[str, Any]) -> None:
         try:
             mechanical.validate_mechanical_record(project["mechanical"])
         except mechanical.CasingValidationError as exc:
+            raise ProjectValidationError(str(exc)) from exc
+    if "pcb" in project and project["pcb"] is not None:
+        try:
+            pcb_design.validate_pcb_design(project["pcb"])
+        except pcb_design.PcbDesignValidationError as exc:
             raise ProjectValidationError(str(exc)) from exc
 
 

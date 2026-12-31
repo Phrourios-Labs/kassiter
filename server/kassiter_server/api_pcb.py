@@ -14,6 +14,7 @@ from .api_projects import _error, _get_store
 from .boards import require_uno
 from .fit_template import VIEWS, render_fit_template
 from .pcb import build_board_spec
+from .pcb_exports import bom_csv, placement_csv
 from .pcb_tscircuit import (
     EXPORT_FORMATS,
     PcbExportFailed,
@@ -27,6 +28,15 @@ from .store import ProjectNotFound, ProjectStore, ProjectValidationError
 router = APIRouter(prefix="/api")
 
 _FILENAME_UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
+
+# Formats Kassiter builds in Python without the tscircuit CLI.
+_LOCAL_EXPORTS: dict[str, dict[str, str]] = {
+    "bom-csv": {"media_type": "text/csv; charset=utf-8", "suffix": "bom.csv"},
+    "placement-csv": {
+        "media_type": "text/csv; charset=utf-8",
+        "suffix": "placement.csv",
+    },
+}
 
 # Bounded cache keyed by project id, saved revision and export format. The
 # tscircuit CLI takes several seconds per export, so repeat previews and
@@ -140,9 +150,10 @@ def get_pcb_fit_check(project_id: str, request: Request, view: str = "letter"):
 
 @router.get("/projects/{project_id:path}/pcb/export/{export_format}")
 def export_pcb(project_id: str, export_format: str, request: Request):
-    spec = EXPORT_FORMATS.get(export_format)
-    if spec is None:
-        allowed = ", ".join(EXPORT_FORMATS)
+    local = _LOCAL_EXPORTS.get(export_format)
+    spec = None if local is not None else EXPORT_FORMATS.get(export_format)
+    if local is None and spec is None:
+        allowed = ", ".join([*EXPORT_FORMATS, *_LOCAL_EXPORTS])
         return _error(
             400,
             "invalid_format",
@@ -154,7 +165,20 @@ def export_pcb(project_id: str, export_format: str, request: Request):
     project, error = _load_project(store, project_id)
     if error is not None:
         return error
-    require_uno(project, "The shield tool")
+    if local is not None:
+        board_spec = build_board_spec(project)
+        text = (
+            bom_csv(board_spec)
+            if export_format == "bom-csv"
+            else placement_csv(board_spec)
+        )
+        filename = _download_filename(project_id, local["suffix"])
+        return Response(
+            content=text.encode("utf-8"),
+            media_type=local["media_type"],
+            headers=_attachment_headers(filename),
+        )
+    assert spec is not None
     key = (str(project.get("id", project_id)), int(project.get("revision", 0)), export_format)
     data = _cache_get(key)
     if data is None:
