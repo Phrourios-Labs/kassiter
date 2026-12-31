@@ -232,6 +232,9 @@ export default function App() {
   const mode = project?.mode ?? 'learn';
   const board = projectBoard(project);
   const uno = board.template === 'arduino-uno-r3';
+  const esp32 =
+    board.template === 'esp32-devkitc-v4' || board.template === 'esp32-devkit-v1';
+  const showPcbPanel = uno || esp32;
   const projectId = project?.id ?? null;
   const [mobileTab, setMobileTab] = useState<MobileDockTab>('parts');
   const [installAvailable, setInstallAvailable] = useState(false);
@@ -392,16 +395,16 @@ export default function App() {
             <HardwarePanel />
           </div>
           <div className="dock-group" data-group="project">
-            {uno ? (
+            {showPcbPanel ? (
               <>
                 <PcbPanel />
-                <MechanicalPanel />
+                {uno && <MechanicalPanel />}
               </>
             ) : (
               <UnoOnly
                 eyebrow="Build"
                 title="Shield and case"
-                text={`Kassiter makes shields and cases for the Arduino Uno only so far. Nothing here fits the ${board.name}. The netlist, parts list and build sheet in Exports still work.`}
+                text={`Kassiter makes carrier boards for the ESP32 DevKit boards and shields and cases for the Arduino Uno so far. Nothing here fits the ${board.name}. The netlist, parts list and build sheet in Exports still work.`}
               />
             )}
           </div>

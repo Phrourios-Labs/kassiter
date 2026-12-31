@@ -7,15 +7,38 @@ the right and y grows up, matching tscircuit's board coordinates.
 
 from __future__ import annotations
 
+import json
 import re
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
-from .boards import ARDUINO_UNO_R3, BoardTemplate, require_uno
+from .boards import (
+    ARDUINO_UNO_R3,
+    BoardNotSupported,
+    BoardTemplate,
+    project_board,
+    require_uno,
+)
 from .circuit import analyze_project, build_nets
 from .geometry import PIN_POSITIONS_MM, UNO_R3
+from .pcb_checks import check_carrier
+from .pcb_design import (
+    PART_PAD_OFFSETS_MM,
+    resolve_design,
+    rotate_point,
+    round_mm,
+)
 
 PCB_SPEC_VERSION = 1
 CARRIER_TEMPLATE = "uno-r3-shield"
+CUSTOM_CARRIER_TEMPLATE = "esp32-carrier"
+CARRIER_MODULE_FILES: dict[str, str] = {
+    "esp32-devkit-v1": "esp32_devkit_v1.json",
+    "esp32-devkitc-v4": "esp32_devkitc_v4.json",
+}
+CARRIER_HEADER_IDS: tuple[str, str] = ("M1", "M2")
+CARRIER_RESERVED_NAMES = frozenset(CARRIER_HEADER_IDS)
 BOARD_WIDTH_MM: float = UNO_R3["width_mm"]
 BOARD_HEIGHT_MM: float = UNO_R3["height_mm"]
 BOARD_THICKNESS_MM: float = UNO_R3["thickness_mm"]
@@ -169,7 +192,8 @@ def _build_headers(board_id: str) -> list[dict[str, Any]]:
 
 
 def _ordered_parsed_parts(
-    project: dict[str, Any], parsed: dict[str, list[dict[str, Any]]]
+    parsed: dict[str, list[dict[str, Any]]],
+    project: dict[str, Any] | None = None,
 ) -> list[tuple[str, dict[str, Any]]]:
     by_id: dict[str, tuple[str, dict[str, Any]]] = {}
     for kind in ("resistor", "led", "button"):
@@ -177,7 +201,7 @@ def _ordered_parsed_parts(
             by_id[entry["part_id"]] = (kind, entry)
     ordered: list[tuple[str, dict[str, Any]]] = []
     seen: set[str] = set()
-    raw_parts = project.get("parts")
+    raw_parts = (project or {}).get("parts")
     if isinstance(raw_parts, list):
         for part in raw_parts:
             if not isinstance(part, dict):
@@ -232,7 +256,7 @@ def _build_parts(
     parts: list[dict[str, Any]] = []
     used_names = set(_RESERVED_NAMES)
     overflow_warned = False
-    for index, (kind, entry) in enumerate(_ordered_parsed_parts(project, parsed)):
+    for index, (kind, entry) in enumerate(_ordered_parsed_parts(parsed, project)):
         ref = str(entry["name"])
         name = _safe_component_name(ref, kind, entry["part_id"], used_names)
         if name != ref:
@@ -322,10 +346,23 @@ def _net_label(
 
 
 def build_board_spec(project: dict[str, Any]) -> dict[str, Any]:
-    """Build the deterministic Uno R3 shield board spec for a project."""
-    require_uno(project, "The shield tool")
+    """Build the board spec for a project: Uno shield or ESP32 carrier."""
     if not isinstance(project, dict):
         project = {}
+    board = project_board(project)
+    if board is not None and board["id"] in CARRIER_MODULE_FILES:
+        return build_carrier_spec(project, board)
+    if board is not None and board["id"] != ARDUINO_UNO_R3["id"]:
+        raise BoardNotSupported(
+            "PCB design works with the Arduino Uno R3 and the ESP32 boards so "
+            f"far. This project uses the {board['name']}."
+        )
+    return _build_uno_board_spec(project)
+
+
+def _build_uno_board_spec(project: dict[str, Any]) -> dict[str, Any]:
+    """Build the deterministic Uno R3 shield board spec for a project."""
+    require_uno(project, "The shield tool")
     warnings: list[dict[str, Any]] = []
 
     analysis = analyze_project(project)
@@ -516,3 +553,364 @@ def build_board_spec(project: dict[str, Any]) -> dict[str, Any]:
         "connectors": [dict(connector) for connector in CONNECTORS],
         "warnings": warnings,
     }
+
+
+@lru_cache(maxsize=8)
+def _carrier_module_geometry(template_id: str) -> dict[str, Any]:
+    """Read the module outline and pin rows from the board's JSON file."""
+    filename = CARRIER_MODULE_FILES.get(template_id)
+    if filename is None:
+        raise BoardNotSupported(f"{template_id} is not a carrier module.")
+    data = json.loads(
+        (Path(__file__).parent / filename).read_text(encoding="utf-8")
+    )
+    rows: list[dict[str, Any]] = []
+    for row in data["rows"]:
+        rows.append(
+            {
+                "side": str(row["side"]),
+                "x_mm": float(row["x_mm"]),
+                "y_mm": float(row["y_mm"]),
+                "step_mm": float(row["step_mm"]),
+                "pins": [str(pin["name"]) for pin in row["pins"]],
+            }
+        )
+    return {
+        "template": str(data["id"]),
+        "name": str(data["name"]),
+        "instance": str(data["instance"]),
+        "width_mm": float(data["width_mm"]),
+        "height_mm": float(data["height_mm"]),
+        "rows": rows,
+    }
+
+
+def _carrier_abs_point(
+    local_x: float, local_y: float, module: dict[str, Any]
+) -> tuple[float, float]:
+    rotated_x, rotated_y = rotate_point(
+        local_x, local_y, int(module["rotation_deg"])
+    )
+    return (
+        round_mm(float(module["x_mm"]) + rotated_x),
+        round_mm(float(module["y_mm"]) + rotated_y),
+    )
+
+
+def _build_module_headers(
+    geometry: dict[str, Any], module: dict[str, Any], board_id: str
+) -> list[dict[str, Any]]:
+    rows_by_side = {row["side"]: row for row in geometry["rows"]}
+    headers: list[dict[str, Any]] = []
+    module_rotation = int(module["rotation_deg"])
+    for index, (side, header_id) in enumerate(
+        zip(("top", "bottom"), CARRIER_HEADER_IDS)
+    ):
+        row = rows_by_side.get(side)
+        if row is None:
+            raise BoardNotSupported(
+                f"{geometry['name']} has no {side} pin row for a carrier board."
+            )
+        positioned: list[dict[str, Any]] = []
+        for pin_index, pin_name in enumerate(row["pins"]):
+            local_x = float(row["x_mm"]) + pin_index * float(row["step_mm"])
+            x_mm, y_mm = _carrier_abs_point(local_x, float(row["y_mm"]), module)
+            positioned.append(
+                {
+                    "pin": pin_index + 1,
+                    "name": pin_name,
+                    "x_mm": x_mm,
+                    "y_mm": y_mm,
+                    "anchor": f"{board_id}:{pin_name}",
+                }
+            )
+        first = positioned[0]
+        last = positioned[-1]
+        headers.append(
+            {
+                "id": header_id,
+                "name": header_id,
+                "label": f"{geometry['name']} row {index + 1}",
+                "role": "module",
+                "gender": "female",
+                "side": side,
+                "pin_count": len(positioned),
+                "pitch_mm": HEADER_PITCH_MM,
+                "x_mm": round_mm((first["x_mm"] + last["x_mm"]) / 2.0),
+                "y_mm": round_mm((first["y_mm"] + last["y_mm"]) / 2.0),
+                "rotation_deg": (180 + module_rotation) % 360,
+                "pins": positioned,
+            }
+        )
+    return headers
+
+
+def _build_carrier_parts(
+    project: dict[str, Any],
+    parsed: dict[str, list[dict[str, Any]]],
+    net_of: dict[str, str],
+    design: dict[str, Any],
+    warnings: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    parts: list[dict[str, Any]] = []
+    used_names = set(CARRIER_RESERVED_NAMES)
+    for kind, entry in _ordered_parsed_parts(parsed, project):
+        ref = str(entry["name"])
+        name = _safe_component_name(ref, kind, entry["part_id"], used_names)
+        if name != ref:
+            warnings.append(
+                _warning(
+                    "component_renamed",
+                    "warning",
+                    f"Part {ref} uses a name tscircuit cannot select directly; "
+                    f"the PCB component is named {name}.",
+                    part_id=entry["part_id"],
+                )
+            )
+        placement = design["parts"].get(entry["part_id"]) or {
+            "x_mm": 0.0,
+            "y_mm": 0.0,
+            "rotation_deg": 0,
+        }
+        x_mm = round_mm(float(placement["x_mm"]))
+        y_mm = round_mm(float(placement["y_mm"]))
+        rotation = int(placement["rotation_deg"])
+        value, color = _format_part_value(kind, entry)
+        pins: dict[str, str] = {}
+        pin_anchors: dict[str, str] = {}
+        pads: dict[str, dict[str, float]] = {}
+        offsets = PART_PAD_OFFSETS_MM[kind]
+        for pin_name in PART_PIN_NAMES[kind]:
+            anchor = str(entry["pins"][pin_name])
+            pin_anchors[pin_name] = anchor
+            pins[pin_name] = net_of.get(anchor, "")
+            offset_x, offset_y = offsets[pin_name]
+            rotated_x, rotated_y = rotate_point(offset_x, offset_y, rotation)
+            pads[pin_name] = {
+                "x_mm": round_mm(x_mm + rotated_x),
+                "y_mm": round_mm(y_mm + rotated_y),
+            }
+        footprint = PART_FOOTPRINTS[kind]
+        parts.append(
+            {
+                "id": entry["part_id"],
+                "ref": ref,
+                "name": name,
+                "kind": kind,
+                "value": value,
+                "color": color,
+                "pins": pins,
+                "pin_anchors": pin_anchors,
+                "pcb_pins": dict(PART_PCB_PINS[kind]),
+                "footprint": footprint["footprint"],
+                "height_mm": footprint["height_mm"],
+                "x_mm": x_mm,
+                "y_mm": y_mm,
+                "rotation_deg": rotation,
+                "pads": pads,
+            }
+        )
+    return parts
+
+
+def build_carrier_spec(
+    project: dict[str, Any], board: BoardTemplate
+) -> dict[str, Any]:
+    """Build the editable carrier board spec around an ESP32 module."""
+    geometry = _carrier_module_geometry(board["id"])
+    warnings: list[dict[str, Any]] = []
+    analysis = analyze_project(project)
+    (
+        _built_nets,
+        net_of,
+        board_map,
+        board_order,
+        resistors,
+        leds,
+        buttons,
+        _build_warnings,
+    ) = build_nets(project)
+    warnings.extend(
+        dict(warning)
+        for warning in analysis.get("warnings", [])
+        if isinstance(warning, dict)
+    )
+    part_id = project.get("id") if isinstance(project.get("id"), str) else None
+    project_name = (
+        project.get("name") if isinstance(project.get("name"), str) else None
+    )
+    parsed = {"resistor": resistors, "led": leds, "button": buttons}
+    ordered = _ordered_parsed_parts(parsed, project)
+    parts_meta = [
+        {"id": str(entry["part_id"]), "kind": kind} for kind, entry in ordered
+    ]
+    design = resolve_design(
+        project.get("pcb"),
+        module_width=geometry["width_mm"],
+        module_height=geometry["height_mm"],
+        parts_meta=parts_meta,
+    )
+    board_id = board_order[0] if board_order else geometry["instance"]
+    if len(board_order) > 1:
+        warnings.append(
+            _warning(
+                "extra_board_ignored",
+                "warning",
+                f"Only board {board_id} is modeled on the carrier; "
+                f"{len(board_order) - 1} extra board instance(s) are ignored.",
+            )
+        )
+    module = design["module"]
+    headers = _build_module_headers(geometry, module, board_id)
+    parts = _build_carrier_parts(project, parsed, net_of, design, warnings)
+
+    board_pin_lookup: dict[str, dict[str, Any]] = {}
+    board_pin_labels: dict[str, str] = {}
+    nodes_by_anchor: dict[str, list[dict[str, Any]]] = {}
+    for header in headers:
+        for pin in header["pins"]:
+            anchor = pin["anchor"]
+            board_pin_lookup[anchor] = {
+                "ref": header["name"],
+                "pin": pin["name"],
+                "x_mm": pin["x_mm"],
+                "y_mm": pin["y_mm"],
+            }
+            board_pin_labels[anchor] = pin["name"]
+            nodes_by_anchor.setdefault(anchor, []).append(
+                {
+                    "kind": "header",
+                    "ref": header["name"],
+                    "pin": pin["name"],
+                    "anchor": anchor,
+                }
+            )
+    for part in parts:
+        for logical_pin in PART_PIN_NAMES[part["kind"]]:
+            anchor = part["pin_anchors"][logical_pin]
+            nodes_by_anchor.setdefault(anchor, []).append(
+                {
+                    "kind": "part",
+                    "ref": part["name"],
+                    "part_id": part["id"],
+                    "pin": logical_pin,
+                    "pcb_pin": part["pcb_pins"][logical_pin],
+                    "anchor": anchor,
+                }
+            )
+
+    nets: list[dict[str, Any]] = []
+    net_nodes: dict[str, list[dict[str, Any]]] = {}
+    for raw_net in analysis.get("nets", []):
+        if not isinstance(raw_net, dict):
+            continue
+        net_id = raw_net.get("id")
+        raw_anchors = raw_net.get("anchors")
+        if not isinstance(net_id, str) or not isinstance(raw_anchors, list):
+            continue
+        anchors = [str(anchor) for anchor in raw_anchors]
+        nodes: list[dict[str, Any]] = []
+        seen_nodes: set[tuple[Any, ...]] = set()
+        for anchor in anchors:
+            for node in nodes_by_anchor.get(anchor, ()):
+                key = (
+                    node.get("kind"),
+                    node.get("ref"),
+                    node.get("pin"),
+                    node.get("pcb_pin"),
+                    node.get("anchor"),
+                )
+                if key in seen_nodes:
+                    continue
+                seen_nodes.add(key)
+                nodes.append(dict(node))
+        net_nodes[net_id] = nodes
+        board_pins = [anchor for anchor in anchors if anchor in board_pin_lookup]
+        net_board_pin_labels = [
+            board_pin_lookup[anchor]["pin"] for anchor in board_pins
+        ]
+        label = _net_label(anchors, board_map)
+        traceable = len(nodes) >= 2
+        nets.append(
+            {
+                "id": net_id,
+                "label": label,
+                "anchors": anchors,
+                "board_pins": board_pins,
+                "board_pin_labels": net_board_pin_labels,
+                "nodes": nodes,
+                "traceable": traceable,
+            }
+        )
+        if len(anchors) > 1 and not traceable:
+            shown = label or ", ".join(anchors)
+            warnings.append(
+                _warning(
+                    "unrouted_net",
+                    "warning",
+                    f"Net {net_id} ({shown}) has fewer than two part or header "
+                    "pins and is not routed on the PCB.",
+                    net_id=net_id,
+                )
+            )
+
+    for part in parts:
+        connected = False
+        for logical_pin in PART_PIN_NAMES[part["kind"]]:
+            net_id = part["pins"].get(logical_pin, "")
+            for node in net_nodes.get(net_id, ()):
+                if node.get("ref") != part["name"]:
+                    connected = True
+                    break
+            if connected:
+                break
+        if not connected:
+            warnings.append(
+                _warning(
+                    "unconnected_part",
+                    "warning",
+                    f"Part {part['ref']} is not connected to the module header "
+                    "or another part; its pins have no PCB traces.",
+                    part_id=part["id"],
+                )
+            )
+
+    anchor_to_net = {anchor: net_of[anchor] for anchor in sorted(net_of)}
+    module_info = {
+        "board_id": board_id,
+        "template": geometry["template"],
+        "name": geometry["name"],
+        "width_mm": geometry["width_mm"],
+        "height_mm": geometry["height_mm"],
+        "x_mm": module["x_mm"],
+        "y_mm": module["y_mm"],
+        "rotation_deg": module["rotation_deg"],
+        "headers": list(CARRIER_HEADER_IDS),
+    }
+    spec: dict[str, Any] = {
+        "version": PCB_SPEC_VERSION,
+        "project": {"id": part_id, "name": project_name},
+        "template": CUSTOM_CARRIER_TEMPLATE,
+        "editable": True,
+        "board_id": board_id,
+        "module": module_info,
+        "width_mm": design["width_mm"],
+        "height_mm": design["height_mm"],
+        "thickness_mm": design["thickness_mm"],
+        "corner_radius_mm": design["corner_radius_mm"],
+        "units": "mm",
+        "mounting_holes": [dict(hole) for hole in design["mounting_holes"]],
+        "headers": headers,
+        "parts": parts,
+        "nets": nets,
+        "anchor_to_net": anchor_to_net,
+        "board_pin_labels": {
+            anchor: board_pin_labels[anchor]
+            for anchor in sorted(board_pin_labels)
+        },
+        "connectors": [],
+        "warnings": warnings,
+    }
+    spec["checks"] = check_carrier(spec)
+    spec["design"] = design
+    return spec

@@ -118,6 +118,38 @@ export type FirmwareUploadResult = {
   output: string;
 };
 
+export type PcbRotation = 0 | 90 | 180 | 270;
+
+export type PcbDesignModule = {
+  x_mm: number;
+  y_mm: number;
+  rotation_deg: PcbRotation;
+};
+
+export type PcbMountingHoleDesign = {
+  id: string;
+  x_mm: number;
+  y_mm: number;
+  diameter_mm: number;
+};
+
+export type PcbPartPlacement = {
+  x_mm: number;
+  y_mm: number;
+  rotation_deg: PcbRotation;
+};
+
+export type PcbDesign = {
+  version: 1;
+  width_mm: number;
+  height_mm: number;
+  thickness_mm: number;
+  corner_radius_mm: number;
+  mounting_holes: PcbMountingHoleDesign[];
+  module: PcbDesignModule;
+  parts: Record<string, PcbPartPlacement>;
+};
+
 export type Attachment = {
   id: string;
   file: string;
@@ -143,6 +175,7 @@ export type ProjectDoc = {
   wires: Wire[];
   bench: BenchState;
   firmware?: Firmware;
+  pcb?: PcbDesign;
   attachments: Attachment[];
   notes: unknown[];
 };

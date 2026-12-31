@@ -28,6 +28,7 @@ import type {
   Mode,
   OutputState,
   Part,
+  PcbDesign,
   PatchAction,
   PlaceDraft,
   ProjectDoc,
@@ -143,6 +144,8 @@ type ProjectState = {
   setOutput: (pin: string, state: 'high' | 'low' | 'off') => void;
   setRuntimeOutput: (pin: string, state: OutputState) => void;
   updateFirmwareFile: (path: string, content: string) => void;
+  setPcbDesign: (design: PcbDesign) => void;
+  resetPcbDesign: () => void;
 
   sendAgentMessage: (
     message: string,
@@ -1079,6 +1082,18 @@ export const useProject = create<ProjectState>((set, get) => {
         if (!file) throw new Error(`Firmware file ${path} was not found.`);
         file.content = content;
         doc.firmware = firmware;
+      });
+    },
+
+    setPcbDesign(design: PcbDesign) {
+      mutateProject('edit board', (doc) => {
+        doc.pcb = structuredClone(design);
+      });
+    },
+
+    resetPcbDesign() {
+      mutateProject('reset board', (doc) => {
+        delete doc.pcb;
       });
     },
 

@@ -212,9 +212,13 @@ def test_probe_expects_3v3_on_a_high_output(board: str) -> None:
 @pytest.mark.parametrize("board", NEW_BOARDS)
 def test_uno_only_tools_refuse_other_boards(board: str) -> None:
     project = _project(board, firmware={"entry": "main.ino", "files": []})
-    for tool in (build_board_spec, derive_board):
+    with pytest.raises(BoardNotSupported, match=BOARD_TEMPLATES[board]["name"]):
+        derive_board(project)
+    if board in ("esp32-devkitc-v4", "esp32-devkit-v1"):
+        assert build_board_spec(project)["template"] == "esp32-carrier"
+    else:
         with pytest.raises(BoardNotSupported, match=BOARD_TEMPLATES[board]["name"]):
-            tool(project)
+            build_board_spec(project)
 
 
 def test_store_creates_each_board(tmp_path: Path) -> None:
