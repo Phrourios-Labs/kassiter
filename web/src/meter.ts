@@ -1,5 +1,5 @@
 import type { CircuitResult, ProjectDoc } from './types';
-import { BOARDS, anchorLabel } from './scene/layout';
+import { BOARDS, anchorLabel, moduleAnchors } from './scene/layout';
 
 export type MeterMode = 'voltage' | 'current' | 'resistance' | 'continuity';
 
@@ -123,7 +123,7 @@ export function buildAnchorOptions(
     for (const probe of circuit.probes) {
       if (seen.has(probe.anchor)) continue;
       const { pin } = splitAnchor(probe.anchor);
-      const anchorText = anchorLabel(probe.anchor);
+      const anchorText = anchorLabel(probe.anchor, project);
       const label =
         probe.net_label === anchorText
           ? probe.net_label
@@ -140,7 +140,7 @@ export function buildAnchorOptions(
     const addFallback = (anchor: string) => {
       if (!anchor || seen.has(anchor)) return;
       const { pin } = splitAnchor(anchor);
-      const text = anchorLabel(anchor);
+      const text = anchorLabel(anchor, project);
       seen.set(anchor, {
         anchor,
         label: text,
@@ -162,6 +162,7 @@ export function buildAnchorOptions(
         if (typeof anchor === 'string') addFallback(anchor);
       }
     }
+    for (const item of moduleAnchors(project.modules ?? [])) addFallback(item.anchor);
   }
   return [...seen.values()].sort((a, b) => {
     if (a.rank !== b.rank) return a.rank - b.rank;

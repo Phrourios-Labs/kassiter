@@ -415,3 +415,65 @@
     transition: none;
   }
 }
+
+.sch-module-box {
+  fill: #101816;
+  stroke: #33443d;
+  stroke-width: 1.2;
+}
+
+.sch-module-stripe {
+  fill: var(--sch-pcb, #1f6f43);
+}
+
+.sch-module-name {
+  fill: #eae6da;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sch-module-meta {
+  fill: #93a19b;
+  font-size: 11px;
+}
+
+.sch-module-pin {
+  fill: #eae6da;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sch-module-role {
+  fill: #93a19b;
+  font-size: 10px;
+}
+
+.sch-module-net {
+  font-size: 11px;
+}
+
+.sch-module-net-supply {
+  fill: #e0a33a;
+}
+
+.sch-module-net-ground {
+  fill: #93a19b;
+}
+
+.sch-module-net-signal {
+  fill: #6fc49a;
+}
+
+.sch-module-net-net {
+  fill: #93a19b;
+}
+
+.sch-module-net-open {
+  fill: #66746e;
+}
+
+.sch-module-power {
+  fill: #6fc49a;
+  font-size: 10px;
+  font-weight: 600;
+}

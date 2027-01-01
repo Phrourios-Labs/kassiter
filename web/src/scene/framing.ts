@@ -1,15 +1,20 @@
 import * as THREE from 'three';
+import { getModule } from '../modules/catalog';
 import {
   BREADBOARD,
   UNO,
   UNO_BOARD,
   UNO_PIN_MAP,
   UNO_PIN_WIRE_Y,
+  activeBreadboardSize,
+  activeProjectModules,
+  breadboardSpec,
   localBreadboardToWorld,
   unoWorld,
   type UnoPinName,
   type Vec3,
 } from './layout';
+import type { BreadboardSize, ModuleInstance } from '../types';
 
 export const CAMERA_FOV = 33;
 export const FRAME_DIR = new THREE.Vector3(19, 30, 23).normalize();
@@ -21,6 +26,16 @@ const UNO_HALF_W = UNO_BOARD.width / 2;
 const UNO_HALF_D = UNO_BOARD.depth / 2;
 const BB_HALF_W = 8.29;
 const BB_HALF_D = 2.79;
+
+export function sceneSignature(
+  size: BreadboardSize = activeBreadboardSize(),
+  modules: ModuleInstance[] = activeProjectModules(),
+): string {
+  const modulePart = modules
+    .map((item) => `${item.id}@${item.template}:${item.position.join(',')}#${item.rotation}`)
+    .join(';');
+  return `${size}|${modulePart}`;
+}
 
 function pushFootprint(
   points: THREE.Vector3[],
@@ -48,17 +63,23 @@ function pushFootprint(
   }
 }
 
-function buildFramePoints(): THREE.Vector3[] {
+function buildFramePoints(
+  size: BreadboardSize = activeBreadboardSize(),
+  modules: ModuleInstance[] = activeProjectModules(),
+): THREE.Vector3[] {
   const points: THREE.Vector3[] = [];
+  const spec = breadboardSpec(size);
+  const bbHalfW = spec.size === '600' ? BB_HALF_W : spec.width / 2 + 0.04;
+  const bbHalfD = spec.size === '600' ? BB_HALF_D : spec.depth / 2 + 0.04;
 
   pushFootprint(points, UNO.position, UNO.rotationY, UNO_HALF_W, UNO_HALF_D, 1, 0);
   pushFootprint(points, UNO.position, UNO.rotationY, UNO_HALF_W, UNO_HALF_D, 1, 0.2);
   pushFootprint(points, UNO.position, UNO.rotationY, UNO_HALF_W, UNO_HALF_D, 0.72, 1.12);
 
-  pushFootprint(points, BREADBOARD.position, BREADBOARD.rotationY, BB_HALF_W, BB_HALF_D, 1, 0);
-  pushFootprint(points, BREADBOARD.position, BREADBOARD.rotationY, BB_HALF_W, BB_HALF_D, 1, 0.86);
-  pushFootprint(points, BREADBOARD.position, BREADBOARD.rotationY, BB_HALF_W, BB_HALF_D, 0.82, 1.38);
-  pushFootprint(points, BREADBOARD.position, BREADBOARD.rotationY, BB_HALF_W, BB_HALF_D, 0.45, 1.82);
+  pushFootprint(points, BREADBOARD.position, BREADBOARD.rotationY, bbHalfW, bbHalfD, 1, 0);
+  pushFootprint(points, BREADBOARD.position, BREADBOARD.rotationY, bbHalfW, bbHalfD, 1, 0.86);
+  pushFootprint(points, BREADBOARD.position, BREADBOARD.rotationY, bbHalfW, bbHalfD, 0.82, 1.38);
+  pushFootprint(points, BREADBOARD.position, BREADBOARD.rotationY, bbHalfW, bbHalfD, 0.45, 1.82);
 
   // The USB socket sticks out past the left board edge.
   const usbX = UNO_BOARD.usb.x_min_mm * UNO_BOARD.mm;
@@ -73,11 +94,12 @@ function buildFramePoints(): THREE.Vector3[] {
     return unoWorld([pin.x, UNO_PIN_WIRE_Y + 0.3, pin.z]);
   });
   for (const pin of unoPins) points.push(new THREE.Vector3(...pin));
+  const bbEdge = Math.max(1.0, spec.width / 2 - 0.65);
   const bbCorners: Vec3[] = [
-    localBreadboardToWorld([-7.6, 1.1, -2.35]),
-    localBreadboardToWorld([7.6, 1.1, -2.35]),
-    localBreadboardToWorld([-7.6, 1.1, 2.35]),
-    localBreadboardToWorld([7.6, 1.1, 2.35]),
+    localBreadboardToWorld([-bbEdge, 1.1, -2.35]),
+    localBreadboardToWorld([bbEdge, 1.1, -2.35]),
+    localBreadboardToWorld([-bbEdge, 1.1, 2.35]),
+    localBreadboardToWorld([bbEdge, 1.1, 2.35]),
   ];
   // Wire arches between an Uno pin and a breadboard hole peak over the gap
   // between the boards.
@@ -87,18 +109,37 @@ function buildFramePoints(): THREE.Vector3[] {
     }
   }
 
+  for (const module of modules) {
+    const def = getModule(module.template);
+    if (!def) continue;
+    const rotation =
+      module.rotation === 90 || module.rotation === 270
+        ? { halfW: def.height_mm / 20, halfD: def.width_mm / 20 }
+        : { halfW: def.width_mm / 20, halfD: def.height_mm / 20 };
+    const angle = (-module.rotation * Math.PI) / 180;
+    pushFootprint(
+      points,
+      module.position,
+      angle,
+      rotation.halfW + 0.35,
+      rotation.halfD + 0.35,
+      1,
+      0,
+    );
+    pushFootprint(
+      points,
+      module.position,
+      angle,
+      rotation.halfW + 0.35,
+      rotation.halfD + 0.35,
+      1,
+      0.95,
+    );
+  }
   return points;
 }
 
 export const FRAME_POINTS: THREE.Vector3[] = buildFramePoints();
-
-const frameBox = new THREE.Box3().setFromPoints(FRAME_POINTS);
-export const FRAME_CENTER: THREE.Vector3 = frameBox.getCenter(new THREE.Vector3());
-export const FRAME_TARGET: [number, number, number] = [
-  FRAME_CENTER.x,
-  FRAME_CENTER.y,
-  FRAME_CENTER.z,
-];
 
 export type FramePose = {
   target: [number, number, number];
@@ -116,25 +157,58 @@ let probeMinY = 0;
 let probeMaxY = 0;
 
 const poseCache = new Map<string, FramePose>();
+const poseCacheBase = new Map<string, FramePose>();
 
-function placeProbe(aspect: number, fov: number, distance: number): void {
+type SceneFrame = {
+  key: string;
+  points: THREE.Vector3[];
+  center: THREE.Vector3;
+  target: [number, number, number];
+};
+
+let cachedScene: SceneFrame | null = null;
+
+function currentScene(): SceneFrame {
+  const size = activeBreadboardSize();
+  const modules = activeProjectModules();
+  const key = sceneSignature(size, modules);
+  if (cachedScene && cachedScene.key === key) return cachedScene;
+  const points = buildFramePoints(size, modules);
+  const box = new THREE.Box3().setFromPoints(points);
+  const center = box.getCenter(new THREE.Vector3());
+  cachedScene = {
+    key,
+    points,
+    center,
+    target: [center.x, center.y, center.z],
+  };
+  poseCacheBase.clear();
+  return cachedScene;
+}
+
+function placeProbe(
+  scene: SceneFrame,
+  aspect: number,
+  fov: number,
+  distance: number,
+): void {
   probe.fov = fov;
   probe.aspect = aspect;
   probe.near = 0.1;
   probe.far = 500;
   probe.updateProjectionMatrix();
-  tmpPos.copy(FRAME_DIR).multiplyScalar(distance).add(FRAME_CENTER);
+  tmpPos.copy(FRAME_DIR).multiplyScalar(distance).add(scene.center);
   probe.position.copy(tmpPos);
-  probe.lookAt(FRAME_CENTER);
+  probe.lookAt(scene.center);
   probe.updateMatrixWorld(true);
 }
 
-function measure(): void {
+function measure(points: THREE.Vector3[]): void {
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
-  for (const point of FRAME_POINTS) {
+  for (const point of points) {
     tmpProj.copy(point).project(probe);
     if (tmpProj.x < minX) minX = tmpProj.x;
     if (tmpProj.x > maxX) maxX = tmpProj.x;
@@ -152,44 +226,46 @@ export function computeFramePose(
   fov: number = CAMERA_FOV,
   margin: number = FRAME_MARGIN,
 ): FramePose {
+  const scene = currentScene();
   const safeAspect = Number.isFinite(aspect) && aspect > 0.05 ? aspect : 1.5;
   const safeFov = Number.isFinite(fov) && fov > 5 ? fov : CAMERA_FOV;
-  const key = `${safeAspect.toFixed(4)}|${safeFov.toFixed(2)}|${margin.toFixed(3)}`;
-  const cached = poseCache.get(key);
+  const key = `${scene.key}|${safeAspect.toFixed(4)}|${safeFov.toFixed(2)}|${margin.toFixed(3)}`;
+  const cached = poseCache.get(key) ?? poseCacheBase.get(key);
   if (cached) return cached;
 
   const limit = margin * 2;
   let lo = FIT_MIN_DISTANCE;
   let hi = FRAME_MAX_DISTANCE;
-  placeProbe(safeAspect, safeFov, hi);
-  measure();
+  placeProbe(scene, safeAspect, safeFov, hi);
+  measure(scene.points);
   if (probeMaxX - probeMinX > limit || probeMaxY - probeMinY > limit) {
     const pose: FramePose = {
-      target: FRAME_TARGET,
+      target: scene.target,
       distance: hi,
       shiftX: 0,
       shiftY: 0,
     };
-    poseCache.set(key, pose);
+    poseCacheBase.set(key, pose);
     return pose;
   }
   for (let i = 0; i < 24; i += 1) {
     const mid = (lo + hi) / 2;
-    placeProbe(safeAspect, safeFov, mid);
-    measure();
+    placeProbe(scene, safeAspect, safeFov, mid);
+    measure(scene.points);
     if (probeMaxX - probeMinX <= limit && probeMaxY - probeMinY <= limit) hi = mid;
     else lo = mid;
   }
-  placeProbe(safeAspect, safeFov, hi);
-  measure();
+  placeProbe(scene, safeAspect, safeFov, hi);
+  measure(scene.points);
 
   const pose: FramePose = {
-    target: FRAME_TARGET,
+    target: scene.target,
     distance: hi,
     shiftX: (probeMinX + probeMaxX) / 2,
     shiftY: (probeMinY + probeMaxY) / 2,
   };
   if (poseCache.size > 64) poseCache.clear();
   poseCache.set(key, pose);
+  poseCacheBase.set(key, pose);
   return pose;
 }

@@ -5,7 +5,8 @@ import type {
   Part,
   ProjectDoc,
 } from './types';
-import { BOARDS, projectBoard } from './scene/layout';
+import { BOARDS, projectBoard, resolveModuleAnchor } from './scene/layout';
+import { getModule } from './modules/catalog';
 import {
   formatBuzzerValue,
   formatCapacitanceNf,
@@ -85,12 +86,40 @@ export interface SchematicLane {
   wireEndX: number | null;
 }
 
+export interface SchematicModulePin {
+  name: string;
+  label: string;
+  use: string;
+  role: string;
+  netId: string | null;
+  netLabel: string;
+  netKind: TerminalKind;
+  connected: boolean;
+}
+
+export interface SchematicModule {
+  moduleId: string;
+  template: string;
+  name: string;
+  category: string;
+  interface: string;
+  pcbColor: string;
+  powered: boolean | null;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  pins: SchematicModulePin[];
+}
+
 export interface SchematicLayout {
   width: number;
   height: number;
   lanes: SchematicLane[];
+  modules: SchematicModule[];
   isEmpty: boolean;
   partCount: number;
+  moduleCount: number;
   activeNetCount: number;
   extraNetCount: number;
 }
@@ -176,9 +205,12 @@ export function truncateLabel(text: string, maxChars: number): string {
   return `${text.slice(0, Math.max(1, maxChars - 1))}…`;
 }
 
-export function anchorDisplayLabel(anchor: string): string {
+export function anchorDisplayLabel(anchor: string, project?: ProjectDoc | null): string {
   const boardPin = splitBoardPin(anchor);
-  return boardPin ? boardPin.pin : anchor;
+  if (boardPin) return boardPin.pin;
+  const modulePin = project ? resolveModuleAnchor(anchor, project) : null;
+  if (modulePin) return `${modulePin.def.short_name} ${modulePin.label}`;
+  return anchor;
 }
 
 export function buildSchematicLayout(
@@ -410,6 +442,7 @@ export function buildSchematicLayout(
       ? planNetLane(
           lane.anchors,
           lane.netId ? (netMap.get(lane.netId)?.label ?? '') : '',
+          project,
         )
       : null,
   );
@@ -423,11 +456,11 @@ export function buildSchematicLayout(
     if (units > maxUnits) maxUnits = units;
   });
 
-  const width = Math.max(
+  let width = Math.max(
     SCHEMATIC.minWidth,
     SCHEMATIC.pad * 2 + SCHEMATIC.terminalWidth * 2 + maxUnits * SCHEMATIC.partPitch,
   );
-  const height =
+  let height =
     SCHEMATIC.topPad + rawLanes.length * SCHEMATIC.laneHeight + SCHEMATIC.bottomPad;
   const leftPortX = SCHEMATIC.pad + SCHEMATIC.terminalWidth;
   const rightPortX = width - SCHEMATIC.pad - SCHEMATIC.terminalWidth;
@@ -544,12 +577,81 @@ export function buildSchematicLayout(
     };
   });
 
+  const moduleEntries = project.modules
+    .map((instance) => {
+      const def = getModule(instance.template);
+      if (!def) return null;
+      const pins: SchematicModulePin[] = def.pins.map((pin) => {
+        const anchor = `${instance.id}:${pin.name}`;
+        const netId = anchorToNet.get(anchor) ?? null;
+        const info = netId ? netMap.get(netId) : undefined;
+        const connected =
+          Boolean(netId) && (info?.active ?? false);
+        return {
+          name: pin.name,
+          label: pin.label || pin.name,
+          use: pin.use,
+          role: pin.role,
+          netId,
+          netLabel: info?.label ?? (netId ? netId.toUpperCase() : 'open'),
+          netKind: info?.kind ?? 'net',
+          connected,
+        };
+      });
+      const circuitModule = circuit.modules?.find((item) => item.module_id === instance.id);
+      return {
+        instance,
+        def,
+        pins,
+        powered: circuitModule ? circuitModule.powered : null,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  const modules: SchematicModule[] = [];
+  if (moduleEntries.length > 0) {
+    const gap = 16;
+    const columns = moduleEntries.length > 1 && width >= 560 ? 2 : 1;
+    const blockWidth =
+      columns === 2
+        ? Math.floor((width - SCHEMATIC.pad * 2 - gap) / 2)
+        : Math.max(240, width - SCHEMATIC.pad * 2);
+    const pinnedWidth = Math.max(width, blockWidth + SCHEMATIC.pad * 2);
+    width = pinnedWidth;
+    let cursorY = rawLanes.length > 0 ? height + 8 : SCHEMATIC.topPad;
+    for (let start = 0; start < moduleEntries.length; start += columns) {
+      const row = moduleEntries.slice(start, start + columns);
+      const heights = row.map((entry) => 48 + entry.pins.length * 17 + 8);
+      const rowHeight = Math.max(...heights);
+      row.forEach((entry, index) => {
+        modules.push({
+          moduleId: entry.instance.id,
+          template: entry.def.id,
+          name: entry.def.name,
+          category: entry.def.category,
+          interface: entry.def.interface,
+          pcbColor: entry.def.pcb_color,
+          powered: entry.powered,
+          x: SCHEMATIC.pad + index * (blockWidth + gap),
+          y: cursorY,
+          width: blockWidth,
+          height: heights[index],
+          pins: entry.pins,
+        });
+      });
+      cursorY += rowHeight + gap;
+    }
+    height = Math.max(height, cursorY - gap + SCHEMATIC.bottomPad);
+  }
+
   return {
     width,
     height,
     lanes,
-    isEmpty: lanes.length === 0,
+    modules,
+    isEmpty: lanes.length === 0 && modules.length === 0,
     partCount: resolved.length,
+    moduleCount: modules.length,
     activeNetCount: [...netMap.values()].filter((net) => net.active).length,
     extraNetCount: extraNets.length,
   };
@@ -558,6 +660,10 @@ export function buildSchematicLayout(
 export function describeSchematic(layout: SchematicLayout, powered: boolean): string {
   const prefix = powered ? 'Bench powered.' : 'Power off.';
   if (layout.isEmpty) return `${prefix} No parts or wires on the bench yet.`;
+  const moduleTexts = layout.modules.map(
+    (module) =>
+      `${module.name} (${module.pins.filter((pin) => pin.connected).length} of ${module.pins.length} pins wired)`,
+  );
   const laneTexts: string[] = [];
   for (const lane of layout.lanes) {
     if (lane.kind === 'net') {
@@ -573,7 +679,9 @@ export function describeSchematic(layout: SchematicLayout, powered: boolean): st
     const partsText = lane.parts.map(describePart).join(', then ');
     laneTexts.push(`${left} through ${partsText} to ${right}`);
   }
-  return `${prefix} ${laneTexts.join('; ')}.`;
+  const laneText = laneTexts.length > 0 ? laneTexts.join('; ') : 'No routed parts';
+  const moduleText = moduleTexts.length > 0 ? ` Modules: ${moduleTexts.join(', ')}.` : '';
+  return `${prefix} ${laneText}.${moduleText}`;
 }
 
 function describePart(part: PlacedPart): string {
@@ -651,9 +759,12 @@ function buildNetInfo(
   wireAttached: boolean,
 ): NetInfo {
   const boardPins: Array<{ boardId: string; pin: string }> = [];
+  const knownBoard = (boardId: string): boolean =>
+    BOARDS.some((board) => board.instance === boardId) ||
+    (project.boards ?? []).some((board) => board.id === boardId);
   for (const anchor of anchors) {
     const pin = splitBoardPin(anchor);
-    if (!pin) continue;
+    if (!pin || !knownBoard(pin.boardId)) continue;
     if (!boardPins.some((item) => item.boardId === pin.boardId && item.pin === pin.pin)) {
       boardPins.push(pin);
     }
@@ -738,8 +849,14 @@ function pushEdge(map: Map<string, PartEdge[]>, netId: string, edge: PartEdge): 
   }
 }
 
-function planNetLane(anchors: string[], netLabel: string): NetLaneOutline {
-  const allLabels = anchors.map((anchor) => truncateLabel(anchorDisplayLabel(anchor), 9));
+function planNetLane(
+  anchors: string[],
+  netLabel: string,
+  project?: ProjectDoc | null,
+): NetLaneOutline {
+  const allLabels = anchors.map((anchor) =>
+    truncateLabel(anchorDisplayLabel(anchor, project), 9),
+  );
   const deduped = allLabels.filter((label) => label !== netLabel);
   const labels = deduped.length > 0 ? deduped : allLabels;
   if (labels.length <= MAX_ANCHOR_MARKS) {

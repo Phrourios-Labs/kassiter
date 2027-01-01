@@ -13,9 +13,14 @@ import {
   uploadAttachment,
 } from '../api';
 import { normalizeFirmware } from '../firmware';
-import { anchorExists, parseTerminalHole, projectBoard } from '../scene/layout';
+import { anchorExists, parseTerminalHole, projectBoard, setActiveScene } from '../scene/layout';
+import { getModule, nextModuleId } from '../modules/catalog';
 import type {
   BoardTemplateId,
+  BreadboardSize,
+  ModuleInstance,
+  ModuleRotation,
+  Vec3,
   AgentAction,
   AgentChatResponse,
   Attachment,
@@ -44,11 +49,13 @@ import {
   clampCapacitanceNf,
   clampElectrolyticUf,
   clampElectrolyticVoltage,
+  freeModulePosition,
   makeLocalPreviewDoc,
   makePart,
   nextPartId,
   nextWireId,
   normalizeAnnotations,
+  normalizeProjectDoc,
   occupiedHoles,
   partPinKeys,
   pinsAtHole,
@@ -63,7 +70,7 @@ export type Notice = {
 };
 
 export type Highlight = {
-  kind: 'anchor' | 'part' | 'wire' | 'net';
+  kind: 'anchor' | 'part' | 'wire' | 'net' | 'module';
   id: string;
   label?: string;
 };
@@ -115,7 +122,11 @@ type ProjectState = {
   bootstrap: () => Promise<void>;
   refreshProjects: () => Promise<void>;
   openProject: (id: string) => Promise<void>;
-  newProject: (template: 'blink-uno' | 'blank', board?: BoardTemplateId) => Promise<void>;
+  newProject: (
+    template: 'blink-uno' | 'blank',
+    board?: BoardTemplateId,
+    breadboard?: BreadboardSize,
+  ) => Promise<void>;
   importProject: (file: File) => Promise<void>;
   renameProject: (name: string) => void;
   setMode: (mode: Mode) => void;
@@ -139,7 +150,12 @@ type ProjectState = {
   selectPart: (id: string) => void;
   selectWire: (id: string) => void;
   clearSelection: () => void;
-  revealTarget: (kind: Highlight['kind'], id: string, label?: string) => void;
+  revealTarget: (kind: Highlight['kind'], id: string, label?: string, pin?: string) => void;
+  selectModule: (id: string, pin?: string) => void;
+  addModule: (template: string) => void;
+  rotateModule: (id: string) => void;
+  removeModule: (id: string) => void;
+  moveModule: (id: string, position: Vec3) => void;
   removePart: (id: string) => void;
   removeWire: (id: string) => void;
   updateResistorValue: (id: string, value: number) => void;
@@ -317,9 +333,11 @@ export const useProject = create<ProjectState>((set, get) => {
     let highlight: Highlight | null = null;
     if (project?.parts.some((part) => part.id === action.id)) {
       highlight = { kind: 'part', id: action.id, label: action.label };
+    } else if (project?.modules.some((module) => module.id === action.id)) {
+      highlight = { kind: 'module', id: action.id, label: action.label };
     } else if (project?.wires.some((wire) => wire.id === action.id)) {
       highlight = { kind: 'wire', id: action.id, label: action.label };
-    } else if (anchorExists(action.id)) {
+    } else if (anchorExists(action.id, project)) {
       highlight = { kind: 'anchor', id: action.id, label: action.label };
     }
     set({
@@ -469,7 +487,8 @@ export const useProject = create<ProjectState>((set, get) => {
   }
 
   function adoptProject(doc: ProjectDoc, messages: ChatMessage[]) {
-    doc = { ...doc, firmware: normalizeFirmware(doc.firmware) };
+    doc = normalizeProjectDoc({ ...doc, firmware: normalizeFirmware(doc.firmware) });
+    doc.modules = doc.modules ?? [];
     if (circuitTimer) clearTimeout(circuitTimer);
     circuitTimer = null;
     circuitRun += 1;
@@ -612,7 +631,11 @@ export const useProject = create<ProjectState>((set, get) => {
       }
     },
 
-    async newProject(template: 'blink-uno' | 'blank', board?: BoardTemplateId) {
+    async newProject(
+      template: 'blink-uno' | 'blank',
+      board?: BoardTemplateId,
+      breadboard?: BreadboardSize,
+    ) {
       if (!get().serverOnline) {
         set({ notice: { kind: 'error', text: 'The local server is offline.' } });
         return;
@@ -620,7 +643,7 @@ export const useProject = create<ProjectState>((set, get) => {
       set({ loading: true });
       await flushBeforeSwitch();
       try {
-        const doc = await createProject(template, board);
+        const doc = await createProject(template, board, breadboard ?? '600');
         adoptProject(doc, []);
         await get().refreshProjects();
       } catch (error) {
@@ -833,7 +856,7 @@ export const useProject = create<ProjectState>((set, get) => {
       if (!project) return;
 
       if (state.tool === 'wire') {
-        if (!anchorExists(anchor)) {
+        if (!anchorExists(anchor, project)) {
           set({ notice: { kind: 'error', text: 'That connection point does not exist.' } });
           return;
         }
@@ -928,6 +951,20 @@ export const useProject = create<ProjectState>((set, get) => {
         return;
       }
 
+      if (state.tool === 'select' && anchor.includes(':')) {
+        const index = anchor.indexOf(':');
+        const moduleId = anchor.slice(0, index);
+        const module = project.modules.find((item) => item.id === moduleId);
+        if (module) {
+          set({
+            selection: { kind: 'module', id: moduleId, pin: anchor.slice(index + 1) },
+            highlight: null,
+            focus: null,
+            notice: null,
+          });
+          return;
+        }
+      }
       set({ selection: { kind: 'none' } });
     },
 
@@ -960,7 +997,7 @@ export const useProject = create<ProjectState>((set, get) => {
       set({ selection: { kind: 'none' }, focus: null });
     },
 
-    revealTarget(kind, id, label) {
+    revealTarget(kind, id, label, pin) {
       const project = get().project;
       if (!project) return;
       const state = get();
@@ -970,16 +1007,20 @@ export const useProject = create<ProjectState>((set, get) => {
         if (!project.parts.some((part) => part.id === id)) return;
         focus = { id, label };
         selection = { kind: 'part', id };
+      } else if (kind === 'module') {
+        if (!project.modules.some((module) => module.id === id)) return;
+        focus = { id, label };
+        selection = { kind: 'module', id, ...(pin ? { pin } : {}) };
       } else if (kind === 'wire') {
         if (!project.wires.some((wire) => wire.id === id)) return;
         focus = { id, label };
         selection = { kind: 'wire', id };
       } else if (kind === 'anchor') {
-        if (!anchorExists(id)) return;
+        if (!anchorExists(id, project)) return;
         focus = { id, label };
       } else if (kind === 'net') {
         const net = state.circuit?.nets.find((item) => item.id === id);
-        const anchor = net?.anchors.find((item) => anchorExists(item));
+        const anchor = net?.anchors.find((item) => anchorExists(item, project));
         if (anchor) focus = { id: anchor, label: label ?? net?.label ?? id };
       }
       set({
@@ -991,6 +1032,86 @@ export const useProject = create<ProjectState>((set, get) => {
         movePartId: null,
         wireStart: null,
         notice: null,
+      });
+    },
+
+    selectModule(id: string, pin?: string) {
+      const state = get();
+      if (state.tool !== 'select') return;
+      if (!state.project?.modules.some((module) => module.id === id)) return;
+      set({
+        selection: { kind: 'module', id, ...(pin ? { pin } : {}) },
+        highlight: null,
+        focus: null,
+        notice: null,
+      });
+    },
+
+    addModule(template: string) {
+      const def = getModule(template);
+      const current = get().project;
+      if (!def || !current) return;
+      const reserved = [
+        ...current.boards.map((board) => board.id),
+        ...current.modules.map((module) => module.id),
+      ];
+      const id = nextModuleId(def.prefix, current.modules, reserved);
+      const position = freeModulePosition(
+        def.width_mm,
+        def.height_mm,
+        current.modules,
+        current.breadboard ?? '600',
+      );
+      const module: ModuleInstance = { id, template: def.id, position, rotation: 0 };
+      mutateProject(
+        'add module',
+        (doc) => {
+          doc.modules.push(module);
+        },
+        {
+          tool: 'select',
+          placeDraft: null,
+          movePartId: null,
+          wireStart: null,
+          selection: { kind: 'module', id },
+          highlight: null,
+          focus: null,
+          notice: null,
+        },
+      );
+    },
+
+    rotateModule(id: string) {
+      mutateProject('rotate module', (doc) => {
+        const module = doc.modules.find((item) => item.id === id);
+        if (!module) return;
+        module.rotation = ((Number(module.rotation) + 90) % 360) as ModuleRotation;
+      });
+    },
+
+    removeModule(id: string) {
+      if (!get().project?.modules.some((module) => module.id === id)) return;
+      mutateProject('remove module', (doc) => {
+        doc.modules = doc.modules.filter((module) => module.id !== id);
+        doc.wires = doc.wires.filter(
+          (wire) => !wire.from.startsWith(`${id}:`) && !wire.to.startsWith(`${id}:`),
+        );
+      });
+      const selection = get().selection;
+      if (selection.kind === 'module' && selection.id === id) {
+        set({ selection: { kind: 'none' } });
+      }
+      if (get().wireStart?.startsWith(`${id}:`)) set({ wireStart: null });
+    },
+
+    moveModule(id: string, position: Vec3) {
+      if (position.some((value) => !Number.isFinite(value))) return;
+      const x = Math.min(52, Math.max(-50, position[0]));
+      const z = Math.min(40, Math.max(-35, position[2]));
+      mutateProject('move module', (doc) => {
+        const module = doc.modules.find((item) => item.id === id);
+        if (!module) return;
+        module.position = [x, 0, z];
       });
     },
 
@@ -1275,9 +1396,10 @@ export const useProject = create<ProjectState>((set, get) => {
         const snapshot = structuredClone(current);
         const { attachment, project: updated } = await uploadAttachment(current.id, file);
         if (get().project?.id !== current.id) return attachment;
+        const normalized = normalizeProjectDoc(updated);
         set({
-          project: updated,
-          serverRevision: updated.revision,
+          project: normalized,
+          serverRevision: normalized.revision,
           past: [...get().past.slice(-39), snapshot],
           future: [],
           editSeq: get().editSeq + 1,
@@ -1286,7 +1408,7 @@ export const useProject = create<ProjectState>((set, get) => {
           selectedAttachmentId: attachment.id,
           notice: { kind: 'good', text: 'Photo saved to the project.' },
         });
-        applyProjectsSummary(updated);
+        applyProjectsSummary(normalized);
         scheduleCircuit();
         return attachment;
       } catch (error) {
@@ -1308,6 +1430,11 @@ export const useProject = create<ProjectState>((set, get) => {
     },
   };
 });
+
+useProject.subscribe((state) => {
+  setActiveScene(state.project);
+});
+if (useProject.getState().project) setActiveScene(useProject.getState().project);
 
 export function selectedPart(project: ProjectDoc | null, selection: Selection): Part | null {
   if (!project || selection.kind !== 'part') return null;

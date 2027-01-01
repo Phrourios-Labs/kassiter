@@ -5,8 +5,10 @@ import {
   SCHEMATIC,
   buildSchematicLayout,
   describeSchematic,
+  truncateLabel,
   type PlacedPart,
   type SchematicLane,
+  type SchematicModule,
   type TerminalPort,
 } from '../schematic';
 import '../schematic.css';
@@ -62,6 +64,19 @@ const SVG_EXPORT_CSS = `
 .sch-contact{fill:#0b1110}
 .sch-button-bar,.sch-button-stem{fill:none;stroke:#eae6da;stroke-width:2;stroke-linecap:round}
 .sch-part-button.is-pressed .sch-button-bar,.sch-part-button.is-pressed .sch-button-stem{stroke:#e8aa6f}
+.sch-module-box{fill:#101816;stroke:#33443d;stroke-width:1.2}
+.sch-module-stripe{fill:var(--sch-pcb,#1f6f43)}
+.sch-module-name{fill:#eae6da;font-size:12px;font-weight:600}
+.sch-module-meta{fill:#93a19b;font-size:11px}
+.sch-module-pin{fill:#eae6da;font-size:11px;font-weight:600}
+.sch-module-role{fill:#93a19b;font-size:10px}
+.sch-module-net{font-size:11px}
+.sch-module-net-supply{fill:#e0a33a}
+.sch-module-net-ground{fill:#93a19b}
+.sch-module-net-signal{fill:#6fc49a}
+.sch-module-net-net{fill:#93a19b}
+.sch-module-net-open{fill:#66746e}
+.sch-module-power{fill:#6fc49a;font-size:10px;font-weight:600}
 `;
 
 function fileSlug(name: string): string {
@@ -386,6 +401,73 @@ function PartGlyph({ part }: { part: PlacedPart }) {
   );
 }
 
+function ModuleGlyph({ module }: { module: SchematicModule }) {
+  const style = { '--sch-pcb': module.pcbColor } as SvgStyle;
+  const pinStart = module.y + 48;
+  return (
+    <g className="sch-module" style={style}>
+      <rect
+        className="sch-module-box"
+        x={module.x}
+        y={module.y}
+        width={module.width}
+        height={module.height}
+        rx={6}
+      />
+      <rect
+        className="sch-module-stripe"
+        x={module.x}
+        y={module.y}
+        width={module.width}
+        height={5}
+        rx={2}
+      />
+      <text className="sch-module-name" x={module.x + 12} y={module.y + 23}>
+        {truncateLabel(module.name, Math.max(16, Math.floor((module.width - 24) / 7)))}
+      </text>
+      <text className="sch-module-meta" x={module.x + 12} y={module.y + 38}>
+        {truncateLabel(`${module.category} · ${module.interface}`, Math.max(18, Math.floor((module.width - 24) / 6)))}
+      </text>
+      {module.powered && (
+        <text
+          className="sch-module-power"
+          x={module.x + module.width - 12}
+          y={module.y + 23}
+          textAnchor="end"
+        >
+          Powered
+        </text>
+      )}
+      {module.pins.map((pin, index) => {
+        const y = pinStart + index * 17;
+        const netClass = pin.connected ? `sch-module-net-${pin.netKind}` : 'sch-module-net-open';
+        return (
+          <g key={pin.name}>
+            <text className="sch-module-pin" x={module.x + 12} y={y}>
+              {truncateLabel(pin.label, 10)}
+            </text>
+            <text
+              className="sch-module-role"
+              x={module.x + 82}
+              y={y}
+            >
+              {truncateLabel(pin.role, Math.max(8, Math.floor((module.width - 190) / 5.4)))}
+            </text>
+            <text
+              className={`sch-module-net ${netClass}`}
+              x={module.x + module.width - 12}
+              y={y}
+              textAnchor="end"
+            >
+              {pin.connected ? truncateLabel(pin.netLabel, 10) : 'open'}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
 function ChainLane({ lane }: { lane: SchematicLane }) {
   return (
     <g className={`sch-lane sch-lane-${lane.kind}`}>
@@ -540,7 +622,7 @@ export function SchematicPanel() {
         ) : !layout || layout.isEmpty ? (
           <div className="sch-canvas sch-canvas-state">
             <p className="sch-state-title">Empty bench</p>
-            <p className="sch-state-note">Place a part or wire to see its schematic.</p>
+            <p className="sch-state-note">Place a part, module or wire to see its schematic.</p>
           </div>
         ) : (
           <div className="sch-canvas">
@@ -588,6 +670,9 @@ export function SchematicPanel() {
                     <ChainLane key={lane.key} lane={lane} />
                   ),
                 )}
+                {layout.modules.map((module) => (
+                  <ModuleGlyph key={module.moduleId} module={module} />
+                ))}
               </g>
             </svg>
           </div>

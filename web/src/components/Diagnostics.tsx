@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import '../diagnostics.css';
 import { anchorLabel, projectBoard } from '../scene/layout';
+import { getModule } from '../modules/catalog';
 import { useProject } from '../state/project';
 import type { CircuitResult, CircuitWarning, ProjectDoc } from '../types';
 
@@ -17,12 +18,13 @@ const SEVERITY_GROUPS: Array<{ severity: 'error' | 'warning' | 'info'; label: st
   { severity: 'info', label: 'Notes' },
 ];
 
-type RevealKind = 'part' | 'wire' | 'net' | 'anchor';
+type RevealKind = 'part' | 'wire' | 'net' | 'anchor' | 'module';
 
 type IssueTarget = {
   kind: RevealKind;
   id: string;
   label?: string;
+  pin?: string;
 };
 
 function formatCurrent(ma: number): string {
@@ -45,6 +47,37 @@ function netLabelFor(circuit: CircuitResult | null, netId: string | null | undef
   return net?.label ?? netId;
 }
 
+function warningModuleId(issue: CircuitWarning, project: ProjectDoc): string | null {
+  if (issue.module_id && project.modules.some((item) => item.id === issue.module_id)) {
+    return issue.module_id;
+  }
+  if (
+    issue.part_id &&
+    project.modules.some((item) => item.id === issue.part_id)
+  ) {
+    return issue.part_id;
+  }
+  const anchors = issue.anchors ?? [];
+  const moduleAnchor = anchors.find((anchor) => anchor.includes(':'));
+  if (moduleAnchor) {
+    const id = moduleAnchor.slice(0, moduleAnchor.indexOf(':'));
+    if (project.modules.some((item) => item.id === id)) return id;
+  }
+  if (issue.code.startsWith('module_')) {
+    const text = `${issue.title} ${issue.message}`;
+    for (const module of project.modules) {
+      const def = getModule(module.template);
+      if (
+        text.includes(module.id) ||
+        (def && (text.includes(def.short_name) || text.includes(def.name)))
+      ) {
+        return module.id;
+      }
+    }
+  }
+  return null;
+}
+
 function issueTarget(
   issue: CircuitWarning,
   circuit: CircuitResult,
@@ -52,6 +85,19 @@ function issueTarget(
 ): IssueTarget | null {
   const anchors = issue.anchors ?? [];
   const wireIds = issue.wire_ids ?? [];
+  const moduleId = warningModuleId(issue, project);
+  if (moduleId) {
+    const module = project.modules.find((item) => item.id === moduleId);
+    const def = module ? getModule(module.template) : null;
+    const pinAnchor = anchors.find((anchor) => anchor.startsWith(`${moduleId}:`));
+    const pin = pinAnchor ? pinAnchor.slice(moduleId.length + 1) : undefined;
+    return {
+      kind: 'module',
+      id: moduleId,
+      label: def?.name ?? moduleId,
+      ...(pin ? { pin } : {}),
+    };
+  }
   if (issue.code === 'floating_pin' && anchors.length > 0) {
     return { kind: 'anchor', id: anchors[0], label: anchorLabel(anchors[0]) };
   }
@@ -84,6 +130,12 @@ function issueMeta(
   if (issue.part_id) {
     const part = project.parts.find((item) => item.id === issue.part_id);
     if (part) bits.push(part.name);
+  }
+  const metaModuleId = warningModuleId(issue, project);
+  if (metaModuleId) {
+    const module = project.modules.find((item) => item.id === metaModuleId);
+    const def = module ? getModule(module.template) : null;
+    if (def) bits.push(def.short_name);
   }
   if (issue.net_id) {
     bits.push(`net ${netLabelFor(circuit, issue.net_id) ?? issue.net_id}`);
@@ -206,7 +258,14 @@ export function Diagnostics() {
                               disabled={!target}
                               title={target ? 'Show this on the bench' : undefined}
                               onClick={() => {
-                                if (target) revealTarget(target.kind, target.id, target.label);
+                                if (target) {
+                                  revealTarget(
+                                    target.kind,
+                                    target.id,
+                                    target.label,
+                                    target.pin,
+                                  );
+                                }
                               }}
                             >
                               <span className="dx-issue-top">
