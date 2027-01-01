@@ -19,8 +19,10 @@ import type {
   AgentAction,
   AgentChatResponse,
   Attachment,
+  BuzzerRatedV,
   ChatMessage,
   CircuitResult,
+  DiodeModel,
   FocusAction,
   HighlightAction,
   LedColor,
@@ -39,13 +41,18 @@ import type {
 } from '../types';
 import {
   applyPatchOps,
+  clampCapacitanceNf,
+  clampElectrolyticUf,
+  clampElectrolyticVoltage,
   makeLocalPreviewDoc,
   makePart,
   nextPartId,
   nextWireId,
   normalizeAnnotations,
   occupiedHoles,
+  partPinKeys,
   pinsAtHole,
+  swapPartPinAnchors,
 } from './docOps';
 
 export type SaveState = 'idle' | 'saved' | 'dirty' | 'saving' | 'offline' | 'conflict' | 'error';
@@ -137,6 +144,13 @@ type ProjectState = {
   removeWire: (id: string) => void;
   updateResistorValue: (id: string, value: number) => void;
   updateLedColor: (id: string, color: LedColor) => void;
+  updateCapacitor: (id: string, capacitance_nf: number) => void;
+  updateElectrolytic: (
+    id: string,
+    patch: { capacitance_uf?: number; voltage?: number },
+  ) => void;
+  updateDiodeModel: (id: string, model: DiodeModel) => void;
+  updateBuzzerRatedV: (id: string, rated_v: BuzzerRatedV) => void;
   setPartPressed: (id: string, pressed: boolean) => void;
   swapPartPins: (id: string) => void;
   setWireColorById: (id: string, color: string) => void;
@@ -898,11 +912,11 @@ export const useProject = create<ProjectState>((set, get) => {
         mutateProject('move part', (doc) => {
           const target = doc.parts.find((item) => item.id === part.id);
           if (!target) return;
-          if (target.kind === 'led') {
-            target.pins = { anode: pins.anode, cathode: pins.cathode };
-          } else {
-            target.pins = { a: pins.a, b: pins.b };
-          }
+          const [firstPin, secondPin] = partPinKeys(target.kind);
+          (target as unknown as { pins: Record<string, string> }).pins = {
+            [firstPin]: pins[firstPin],
+            [secondPin]: pins[secondPin],
+          };
         });
         set({
           tool: 'select',
@@ -1018,6 +1032,49 @@ export const useProject = create<ProjectState>((set, get) => {
       });
     },
 
+    updateCapacitor(id: string, capacitance_nf: number) {
+      if (!Number.isFinite(capacitance_nf)) return;
+      const clamped = clampCapacitanceNf(capacitance_nf);
+      mutateProject('change capacitor', (doc) => {
+        const part = doc.parts.find((item) => item.id === id);
+        if (part && part.kind === 'capacitor') part.capacitance_nf = clamped;
+      });
+    },
+
+    updateElectrolytic(id: string, patch: { capacitance_uf?: number; voltage?: number }) {
+      const capacitance_uf = patch.capacitance_uf;
+      const voltage = patch.voltage;
+      if (capacitance_uf !== undefined && !Number.isFinite(capacitance_uf)) return;
+      if (voltage !== undefined && !Number.isFinite(voltage)) return;
+      if (capacitance_uf === undefined && voltage === undefined) return;
+      mutateProject('change electrolytic capacitor', (doc) => {
+        const part = doc.parts.find((item) => item.id === id);
+        if (!part || part.kind !== 'electrolytic') return;
+        if (capacitance_uf !== undefined) {
+          part.capacitance_uf = clampElectrolyticUf(capacitance_uf);
+        }
+        if (voltage !== undefined) {
+          part.voltage = clampElectrolyticVoltage(voltage);
+        }
+      });
+    },
+
+    updateDiodeModel(id: string, model: DiodeModel) {
+      if (model !== '1N4148' && model !== '1N4007') return;
+      mutateProject('change diode model', (doc) => {
+        const part = doc.parts.find((item) => item.id === id);
+        if (part && part.kind === 'diode') part.model = model;
+      });
+    },
+
+    updateBuzzerRatedV(id: string, rated_v: BuzzerRatedV) {
+      if (rated_v !== 3.3 && rated_v !== 5 && rated_v !== 12) return;
+      mutateProject('change buzzer rating', (doc) => {
+        const part = doc.parts.find((item) => item.id === id);
+        if (part && part.kind === 'buzzer') part.rated_v = rated_v;
+      });
+    },
+
     setPartPressed(id: string, pressed: boolean) {
       mutateProject('press button', (doc) => {
         const part = doc.parts.find((item) => item.id === id);
@@ -1029,11 +1086,7 @@ export const useProject = create<ProjectState>((set, get) => {
       mutateProject('swap pins', (doc) => {
         const part = doc.parts.find((item) => item.id === id);
         if (!part) return;
-        if (part.kind === 'led') {
-          part.pins = { anode: part.pins.cathode, cathode: part.pins.anode };
-        } else {
-          part.pins = { a: part.pins.b, b: part.pins.a };
-        }
+        swapPartPinAnchors(part);
       });
     },
 

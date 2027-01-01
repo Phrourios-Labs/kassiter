@@ -14,6 +14,8 @@ export function PartsTray() {
     tool === 'place' && placeDraft?.kind === 'resistor' && placeDraft.value === value;
   const isLed = (color: 'red' | 'green') =>
     tool === 'place' && placeDraft?.kind === 'led' && placeDraft.color === color;
+  const isKind = (kind: 'capacitor' | 'electrolytic' | 'diode' | 'buzzer') =>
+    tool === 'place' && placeDraft?.kind === kind;
 
   return (
     <section className="dock-section parts-tray">
@@ -113,6 +115,52 @@ export function PartsTray() {
         >
           <span className="part-glyph button-glyph" aria-hidden="true" />
           <span>Pushbutton</span>
+        </button>
+        <button
+          type="button"
+          className={isKind('capacitor') ? 'part-btn active' : 'part-btn'}
+          aria-pressed={isKind('capacitor')}
+          onClick={() =>
+            isKind('capacitor') ? cancelTool() : beginPlace({ kind: 'capacitor', capacitance_nf: 100 })
+          }
+        >
+          <span className="part-glyph capacitor-glyph" aria-hidden="true" />
+          <span>Capacitor 100 nF</span>
+        </button>
+        <button
+          type="button"
+          className={isKind('electrolytic') ? 'part-btn active' : 'part-btn'}
+          aria-pressed={isKind('electrolytic')}
+          onClick={() =>
+            isKind('electrolytic')
+              ? cancelTool()
+              : beginPlace({ kind: 'electrolytic', capacitance_uf: 10, voltage: 25 })
+          }
+        >
+          <span className="part-glyph electrolytic-glyph" aria-hidden="true" />
+          <span>Electrolytic 10 µF</span>
+        </button>
+        <button
+          type="button"
+          className={isKind('diode') ? 'part-btn active' : 'part-btn'}
+          aria-pressed={isKind('diode')}
+          onClick={() =>
+            isKind('diode') ? cancelTool() : beginPlace({ kind: 'diode', model: '1N4007' })
+          }
+        >
+          <span className="part-glyph diode-glyph" aria-hidden="true" />
+          <span>Diode 1N4007</span>
+        </button>
+        <button
+          type="button"
+          className={isKind('buzzer') ? 'part-btn active' : 'part-btn'}
+          aria-pressed={isKind('buzzer')}
+          onClick={() =>
+            isKind('buzzer') ? cancelTool() : beginPlace({ kind: 'buzzer', rated_v: 5 })
+          }
+        >
+          <span className="part-glyph buzzer-glyph" aria-hidden="true" />
+          <span>Buzzer 5 V</span>
         </button>
       </div>
 

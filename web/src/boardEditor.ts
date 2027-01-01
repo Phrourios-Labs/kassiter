@@ -69,6 +69,16 @@ export function rotatePoint(x: number, y: number, rotation: number): [number, nu
   }
 }
 
+function formatCapValueNf(nf: number): string {
+  if (!Number.isFinite(nf)) return '';
+  if (nf >= 1000) return `${round3(nf / 1000)} µF`;
+  return `${round3(nf)} nF`;
+}
+
+function partValueString(part: PcbPart): string {
+  return typeof part.value === 'string' ? part.value.trim() : '';
+}
+
 export function partValueText(part: PcbPart): string {
   if (part.kind === 'resistor') {
     const value = typeof part.value === 'number' ? part.value : Number(part.value);
@@ -80,6 +90,44 @@ export function partValueText(part: PcbPart): string {
     return color ? `${color} LED` : 'LED';
   }
   if (part.kind === 'button') return 'pushbutton';
+  if (part.kind === 'capacitor') {
+    const label = partValueString(part);
+    if (label) return `capacitor, ${label}`;
+    const nf = part.capacitance_nf ?? (typeof part.value === 'number' ? part.value : null);
+    if (nf !== null) return `capacitor, ${formatCapValueNf(nf)}`;
+    return 'capacitor';
+  }
+  if (part.kind === 'electrolytic') {
+    const label = partValueString(part);
+    if (label) return `capacitor, ${label}`;
+    const capacitance =
+      typeof part.capacitance_uf === 'number'
+        ? part.capacitance_uf
+        : typeof part.value === 'number'
+          ? part.value
+          : null;
+    if (capacitance !== null) {
+      const voltage = typeof part.voltage === 'number' ? ` ${round3(part.voltage)} V` : '';
+      return `capacitor, ${round3(capacitance)} µF${voltage}`;
+    }
+    return 'electrolytic capacitor';
+  }
+  if (part.kind === 'diode') {
+    const model = part.model ?? partValueString(part);
+    return model ? `diode, ${model}` : 'diode';
+  }
+  if (part.kind === 'buzzer') {
+    const label = partValueString(part);
+    if (label) return `buzzer, ${label}`;
+    const rated =
+      typeof part.rated_v === 'number'
+        ? part.rated_v
+        : typeof part.value === 'number'
+          ? part.value
+          : null;
+    if (rated !== null) return `buzzer, ${round3(rated)} V`;
+    return 'buzzer';
+  }
   const value = part.value === null || part.value === '' ? '' : ` ${String(part.value)}`;
   return `${part.kind}${value}`;
 }
@@ -148,6 +196,10 @@ export function partCourtyardHalf(kind: string): { hx: number; hy: number } {
   if (kind === 'resistor') return { hx: 3.6, hy: 1.4 };
   if (kind === 'led') return { hx: 2.6, hy: 2.6 };
   if (kind === 'button') return { hx: 3.3, hy: 3.3 };
+  if (kind === 'capacitor') return { hx: 3.2, hy: 1.7 };
+  if (kind === 'electrolytic') return { hx: 3.3, hy: 3.3 };
+  if (kind === 'diode') return { hx: 6.0, hy: 1.6 };
+  if (kind === 'buzzer') return { hx: 6.2, hy: 6.2 };
   return { hx: 3.0, hy: 2.0 };
 }
 
@@ -174,7 +226,11 @@ export function partCourtyardPoints(
   });
 }
 
-export function padLocalOffset(kind: string, pin: string): [number, number] | null {
+export function padLocalOffset(
+  kind: string,
+  pin: string,
+  part?: PcbPart,
+): [number, number] | null {
   if (kind === 'resistor') {
     if (pin === 'a') return [-1.27, 0];
     if (pin === 'b') return [1.27, 0];
@@ -190,6 +246,28 @@ export function padLocalOffset(kind: string, pin: string): [number, number] | nu
     if (pin === 'b') return [2.25, 0];
     return null;
   }
+  if (kind === 'capacitor') {
+    if (pin === 'a') return [-2.54, 0];
+    if (pin === 'b') return [2.54, 0];
+    return null;
+  }
+  if (kind === 'electrolytic') {
+    if (pin === 'plus') return [-1.25, 0];
+    if (pin === 'minus') return [1.25, 0];
+    return null;
+  }
+  if (kind === 'diode') {
+    const model = `${part?.model ?? ''} ${part?.value ?? ''}`;
+    const pitch = /1N4148/i.test(model) ? 7.62 : 10.16;
+    if (pin === 'anode') return [-pitch / 2, 0];
+    if (pin === 'cathode') return [pitch / 2, 0];
+    return null;
+  }
+  if (kind === 'buzzer') {
+    if (pin === 'plus') return [-3.81, 0];
+    if (pin === 'minus') return [3.81, 0];
+    return null;
+  }
   return null;
 }
 
@@ -201,9 +279,23 @@ export function partPadPoints(
   const pinKeys = new Set<string>([
     ...Object.keys(part.pins ?? {}),
     ...Object.keys(part.pin_anchors ?? {}),
+    ...Object.keys(part.pads ?? {}),
   ]);
   for (const pin of pinKeys) {
-    const offset = padLocalOffset(part.kind, pin);
+    const specPad = part.pads?.[pin];
+    if (specPad) {
+      const dx = specPad.x_mm - part.x_mm;
+      const dy = specPad.y_mm - part.y_mm;
+      const inverse = normalizeRotation(360 - normalizeRotation(part.rotation_deg));
+      const [lx, ly] = rotatePoint(dx, dy, inverse);
+      const [rx, ry] = rotatePoint(lx, ly, placement.rotation_deg);
+      result[pin] = {
+        x: round3(placement.x_mm + rx),
+        y: round3(placement.y_mm + ry),
+      };
+      continue;
+    }
+    const offset = padLocalOffset(part.kind, pin, part);
     if (!offset) continue;
     const [rx, ry] = rotatePoint(offset[0], offset[1], placement.rotation_deg);
     result[pin] = {
@@ -318,20 +410,20 @@ export function anchorPointMap(spec: PcbSpec, design: PcbDesign): Map<string, Po
   const map = new Map<string, Point>();
   const specModule = spec.module;
   if (specModule) {
-    const rows = layoutModuleHeaders(spec.headers, specModule, design.module);
+    const rows = layoutModuleHeaders(spec.headers ?? [], specModule, design.module);
     for (const row of rows) {
       for (const pin of row.pins) {
         if (pin.pin.anchor) map.set(pin.pin.anchor, { x: pin.x, y: pin.y });
       }
     }
   } else {
-    for (const header of spec.headers) {
-      for (const pin of header.pins) {
+    for (const header of spec.headers ?? []) {
+      for (const pin of header.pins ?? []) {
         if (pin.anchor) map.set(pin.anchor, { x: pin.x_mm, y: pin.y_mm });
       }
     }
   }
-  for (const part of spec.parts) {
+  for (const part of spec.parts ?? []) {
     const placement = placementForPart(design, part);
     const pads = partPadPoints(part, placement);
     for (const [pin, anchor] of Object.entries(part.pin_anchors ?? {})) {
@@ -347,7 +439,7 @@ function resolvePartPoint(
   spec: PcbSpec,
   design: PcbDesign,
 ): Point | null {
-  const part = spec.parts.find(
+  const part = (spec.parts ?? []).find(
     (item) =>
       item.id === node.part_id || item.id === node.ref || item.ref === node.ref,
   );
@@ -444,7 +536,7 @@ export function netSegments(spec: PcbSpec, design: PcbDesign): NetLine[] {
   }
   const anchors = anchorPointMap(spec, design);
   const lines: NetLine[] = [];
-  for (const net of spec.nets) {
+  for (const net of spec.nets ?? []) {
     if (!net.traceable) continue;
     const points = net.nodes.map((node) => {
       if (node.kind === 'header') {

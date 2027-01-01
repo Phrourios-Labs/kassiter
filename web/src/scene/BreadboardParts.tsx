@@ -2,8 +2,19 @@ import { RoundedBox } from '@react-three/drei';
 import { ThreeEvent } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import type { LedColor, Part, ResistorPart, LedPart, ButtonPart } from '../types';
+import type {
+  ButtonPart,
+  BuzzerPart,
+  CapacitorPart,
+  DiodePart,
+  ElectrolyticPart,
+  LedColor,
+  LedPart,
+  Part,
+  ResistorPart,
+} from '../types';
 import { useProject } from '../state/project';
+import { partPinKeys } from '../state/docOps';
 import { BB, anchorWorld, type Vec3 } from './layout';
 import { useSceneProfile } from './device';
 
@@ -40,6 +51,10 @@ const LABEL_Y: Record<Part['kind'], number> = {
   resistor: 0.95,
   led: 1.0,
   button: 0.85,
+  capacitor: 0.9,
+  electrolytic: 1.0,
+  diode: 0.78,
+  buzzer: 0.95,
 };
 
 const LABEL_HEIGHT = 0.5;
@@ -146,6 +161,16 @@ function sharedMaterial(color: string, roughness: number, metalness: number): TH
 
 const LEAD_MATERIAL = sharedMaterial(LEAD_COLOR, 0.32, 0.9);
 const RESISTOR_BODY_MATERIAL = sharedMaterial(BODY_COLOR, 0.62, 0.02);
+const CERAMIC_MATERIAL = sharedMaterial('#c98232', 0.58, 0.02);
+const ELECTROLYTIC_CAN_MATERIAL = sharedMaterial('#22303e', 0.36, 0.55);
+const ELECTROLYTIC_TOP_MATERIAL = sharedMaterial('#b9bfc2', 0.28, 0.85);
+const POLARITY_STRIPE_MATERIAL = sharedMaterial('#d9dde0', 0.5, 0.05);
+const DIODE_BODY_MATERIAL = sharedMaterial('#211b18', 0.5, 0.08);
+const DIODE_GLASS_MATERIAL = sharedMaterial('#d9822b', 0.32, 0.05);
+const DIODE_BAND_MATERIAL = sharedMaterial('#c9cdca', 0.35, 0.7);
+const BUZZER_CAN_MATERIAL = sharedMaterial('#171b1d', 0.45, 0.25);
+const BUZZER_TOP_MATERIAL = sharedMaterial('#2a3134', 0.42, 0.3);
+const BUZZER_HOLE_MATERIAL = sharedMaterial('#070908', 0.9, 0);
 
 function bandMaterial(color: string): THREE.MeshStandardMaterial {
   return sharedMaterial(color, 0.42, 0.02);
@@ -365,9 +390,176 @@ function ButtonPartMesh({ part, span }: { part: ButtonPart; span: number }) {
   );
 }
 
+
+function leadPair(span: number, bodyHalf: number, leadY: number) {
+  const half = span / 2;
+  const horizLength = Math.max(0, half - bodyHalf);
+  const horizCenter = bodyHalf + horizLength / 2;
+  return { half, horizLength, horizCenter, leadY };
+}
+
+function CapacitorPartMesh({ span }: { part: CapacitorPart; span: number }) {
+  const { half, horizLength, horizCenter, leadY } = leadPair(span, 0.11, 0.28);
+  return (
+    <group>
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <mesh position={[side * half, 0.12, 0]} material={LEAD_MATERIAL} castShadow>
+            <cylinderGeometry args={[LEAD_RADIUS, LEAD_RADIUS, 0.32, 8]} />
+          </mesh>
+          {horizLength > 0.005 && (
+            <mesh
+              position={[side * horizCenter, leadY, 0]}
+              rotation={[0, 0, Math.PI / 2]}
+              material={LEAD_MATERIAL}
+              castShadow
+            >
+              <cylinderGeometry args={[LEAD_RADIUS, LEAD_RADIUS, horizLength, 8]} />
+            </mesh>
+          )}
+        </group>
+      ))}
+      <mesh
+        position={[0, 0.36, 0]}
+        rotation={[Math.PI / 2, 0, 0]}
+        material={CERAMIC_MATERIAL}
+        castShadow
+        receiveShadow
+      >
+        <cylinderGeometry args={[0.175, 0.175, 0.085, 24]} />
+      </mesh>
+      <mesh position={[0, 0.36, 0.046]} rotation={[Math.PI / 2, 0, 0]} material={CERAMIC_MATERIAL}>
+        <cylinderGeometry args={[0.145, 0.145, 0.008, 20]} />
+      </mesh>
+    </group>
+  );
+}
+
+function ElectrolyticPartMesh({ span }: { part: ElectrolyticPart; span: number }) {
+  const { half, horizLength, horizCenter, leadY } = leadPair(span, 0.16, 0.2);
+  return (
+    <group>
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <mesh position={[side * half, 0.09, 0]} material={LEAD_MATERIAL} castShadow>
+            <cylinderGeometry args={[LEAD_RADIUS, LEAD_RADIUS, 0.26, 8]} />
+          </mesh>
+          {horizLength > 0.005 && (
+            <mesh
+              position={[side * horizCenter, leadY, 0]}
+              rotation={[0, 0, Math.PI / 2]}
+              material={LEAD_MATERIAL}
+              castShadow
+            >
+              <cylinderGeometry args={[LEAD_RADIUS, LEAD_RADIUS, horizLength, 8]} />
+            </mesh>
+          )}
+        </group>
+      ))}
+      <mesh position={[0, 0.36, 0]} material={ELECTROLYTIC_CAN_MATERIAL} castShadow receiveShadow>
+        <cylinderGeometry args={[0.21, 0.21, 0.52, 24]} />
+      </mesh>
+      <mesh position={[0, 0.625, 0]} material={ELECTROLYTIC_TOP_MATERIAL}>
+        <cylinderGeometry args={[0.198, 0.198, 0.02, 24]} />
+      </mesh>
+      <mesh position={[0.208, 0.36, 0]} material={POLARITY_STRIPE_MATERIAL}>
+        <boxGeometry args={[0.022, 0.45, 0.13]} />
+      </mesh>
+      <mesh position={[0, 0.64, 0]} material={POLARITY_STRIPE_MATERIAL}>
+        <boxGeometry args={[0.08, 0.008, 0.03]} />
+      </mesh>
+    </group>
+  );
+}
+
+function DiodePartMesh({ part, span }: { part: DiodePart; span: number }) {
+  const glass = part.model === '1N4148';
+  const bodyRadius = glass ? 0.095 : 0.115;
+  const bodyLength = glass ? 0.3 : 0.4;
+  const bodyHalf = bodyLength / 2;
+  const { half, horizLength, horizCenter, leadY } = leadPair(span, bodyHalf, 0.2);
+  const bodyMaterial = glass ? DIODE_GLASS_MATERIAL : DIODE_BODY_MATERIAL;
+  const bandX = bodyHalf - (glass ? 0.045 : 0.06);
+  return (
+    <group>
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <mesh position={[side * half, 0.09, 0]} material={LEAD_MATERIAL} castShadow>
+            <cylinderGeometry args={[LEAD_RADIUS, LEAD_RADIUS, 0.26, 8]} />
+          </mesh>
+          {horizLength > 0.005 && (
+            <mesh
+              position={[side * horizCenter, leadY, 0]}
+              rotation={[0, 0, Math.PI / 2]}
+              material={LEAD_MATERIAL}
+              castShadow
+            >
+              <cylinderGeometry args={[LEAD_RADIUS, LEAD_RADIUS, horizLength, 8]} />
+            </mesh>
+          )}
+        </group>
+      ))}
+      <mesh
+        position={[0, leadY, 0]}
+        rotation={[0, 0, Math.PI / 2]}
+        material={bodyMaterial}
+        castShadow
+        receiveShadow
+      >
+        <cylinderGeometry args={[bodyRadius, bodyRadius, bodyLength, 18]} />
+      </mesh>
+      <mesh
+        position={[bandX, leadY, 0]}
+        rotation={[0, 0, Math.PI / 2]}
+        material={DIODE_BAND_MATERIAL}
+      >
+        <cylinderGeometry args={[bodyRadius + 0.006, bodyRadius + 0.006, 0.045, 18]} />
+      </mesh>
+    </group>
+  );
+}
+
+function BuzzerPartMesh({ span }: { part: BuzzerPart; span: number }) {
+  const { half, horizLength, horizCenter, leadY } = leadPair(span, 0.2, 0.2);
+  return (
+    <group>
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <mesh position={[side * half, 0.09, 0]} material={LEAD_MATERIAL} castShadow>
+            <cylinderGeometry args={[LEAD_RADIUS, LEAD_RADIUS, 0.26, 8]} />
+          </mesh>
+          {horizLength > 0.005 && (
+            <mesh
+              position={[side * horizCenter, leadY, 0]}
+              rotation={[0, 0, Math.PI / 2]}
+              material={LEAD_MATERIAL}
+              castShadow
+            >
+              <cylinderGeometry args={[LEAD_RADIUS, LEAD_RADIUS, horizLength, 8]} />
+            </mesh>
+          )}
+        </group>
+      ))}
+      <mesh position={[0, 0.33, 0]} material={BUZZER_CAN_MATERIAL} castShadow receiveShadow>
+        <cylinderGeometry args={[0.28, 0.28, 0.44, 26]} />
+      </mesh>
+      <mesh position={[0, 0.555, 0]} material={BUZZER_TOP_MATERIAL}>
+        <cylinderGeometry args={[0.245, 0.245, 0.012, 26]} />
+      </mesh>
+      <mesh position={[0, 0.563, 0]} material={BUZZER_HOLE_MATERIAL}>
+        <cylinderGeometry args={[0.055, 0.055, 0.006, 16]} />
+      </mesh>
+    </group>
+  );
+}
+
 function partHitSize(part: Part, span: number): [number, number, number] {
   if (part.kind === 'button') return [Math.max(span + 0.18, 0.9), 0.46, 0.58];
   if (part.kind === 'led') return [Math.max(span + 0.18, 0.66), 0.52, 0.4];
+  if (part.kind === 'capacitor') return [Math.max(span + 0.18, 0.72), 0.6, 0.42];
+  if (part.kind === 'electrolytic') return [Math.max(span + 0.18, 0.76), 0.74, 0.52];
+  if (part.kind === 'diode') return [Math.max(span + 0.18, 1.05), 0.4, 0.34];
+  if (part.kind === 'buzzer') return [Math.max(span + 0.18, 0.95), 0.64, 0.66];
   return [Math.max(span + 0.18, 1.0), 0.36, 0.3];
 }
 
@@ -391,10 +583,10 @@ function PartMesh({
   const tool = useProject((state) => state.tool);
   const circuit = useProject((state) => state.circuit);
 
-  const firstAnchor = part.kind === 'led' ? part.pins.anode : part.pins.a;
-  const secondAnchor = part.kind === 'led' ? part.pins.cathode : part.pins.b;
-  const pA = anchorWorld(firstAnchor);
-  const pB = anchorWorld(secondAnchor);
+  const [firstPin, secondPin] = partPinKeys(part.kind);
+  const pins = part.pins as unknown as Record<string, string>;
+  const pA = anchorWorld(pins[firstPin]);
+  const pB = anchorWorld(pins[secondPin]);
 
   if (!pA || !pB) return null;
   const dx = pB[0] - pA[0];
@@ -430,6 +622,10 @@ function PartMesh({
         <Led part={part} span={span} lit={Boolean(ledRead?.on)} currentMa={ledRead?.current_ma ?? 0} />
       )}
       {part.kind === 'button' && <ButtonPartMesh part={part} span={span} />}
+      {part.kind === 'capacitor' && <CapacitorPartMesh part={part} span={span} />}
+      {part.kind === 'electrolytic' && <ElectrolyticPartMesh part={part} span={span} />}
+      {part.kind === 'diode' && <DiodePartMesh part={part} span={span} />}
+      {part.kind === 'buzzer' && <BuzzerPartMesh part={part} span={span} />}
 
       {coarse && (
         <mesh position={[0, hit[1] / 2, 0]}>

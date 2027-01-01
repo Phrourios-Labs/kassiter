@@ -54,6 +54,11 @@ export type PcbPart = {
   y_mm: number;
   rotation_deg: number;
   pads?: Record<string, { x_mm: number; y_mm: number }>;
+  capacitance_nf?: number;
+  capacitance_uf?: number;
+  voltage?: number;
+  model?: string;
+  rated_v?: number;
 };
 
 export type PcbNetNode = {
