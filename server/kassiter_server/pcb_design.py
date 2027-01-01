@@ -49,6 +49,10 @@ PART_COURTYARD_MM: dict[str, tuple[float, float]] = {
     "resistor": (3.6, 1.4),
     "led": (2.6, 2.6),
     "button": (3.3, 3.3),
+    "capacitor": (3.2, 1.7),
+    "electrolytic": (3.3, 3.3),
+    "diode": (6.0, 1.6),
+    "buzzer": (6.2, 6.2),
 }
 
 # Pad centre offsets from the part centre before rotation, keyed by logical pin.
@@ -56,12 +60,26 @@ PART_PAD_OFFSETS_MM: dict[str, dict[str, tuple[float, float]]] = {
     "resistor": {"a": (-1.27, 0.0), "b": (1.27, 0.0)},
     "led": {"anode": (-1.27, 0.0), "cathode": (1.27, 0.0)},
     "button": {"a": (-2.25, 0.0), "b": (2.25, 0.0)},
+    "capacitor": {"a": (-2.54, 0.0), "b": (2.54, 0.0)},
+    "electrolytic": {"plus": (-1.25, 0.0), "minus": (1.25, 0.0)},
+    "diode": {"anode": (-5.08, 0.0), "cathode": (5.08, 0.0)},
+    "buzzer": {"plus": (-3.81, 0.0), "minus": (3.81, 0.0)},
+}
+
+# The 1N4148 axial body is shorter than the 1N4007, so its pads sit closer.
+DIODE_PAD_OFFSETS_MM: dict[str, dict[str, tuple[float, float]]] = {
+    "1N4148": {"anode": (-3.81, 0.0), "cathode": (3.81, 0.0)},
+    "1N4007": {"anode": (-5.08, 0.0), "cathode": (5.08, 0.0)},
 }
 
 PART_HOLE_MM: dict[str, float] = {
     "resistor": 0.8,
     "led": 1.2,
     "button": 1.0,
+    "capacitor": 0.8,
+    "electrolytic": 0.8,
+    "diode": 1.0,
+    "buzzer": 1.0,
 }
 
 EDGE_MARGIN_MM = 0.5

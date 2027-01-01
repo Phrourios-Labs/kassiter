@@ -8,6 +8,12 @@ from __future__ import annotations
 
 from typing import Any, Iterable
 
+from .circuit import (
+    format_buzzer_voltage,
+    format_capacitance_nf,
+    format_electrolytic_value,
+)
+
 BOM_HEADER: tuple[str, ...] = (
     "Ref",
     "Value",
@@ -57,6 +63,39 @@ def _part_value(part: dict[str, Any]) -> str:
         return f"{color} LED"
     if kind == "button":
         return "pushbutton"
+    if kind == "capacitor":
+        raw_cap = part.get("capacitance_nf")
+        if raw_cap is None and isinstance(part.get("value"), (int, float)) and not isinstance(part.get("value"), bool):
+            raw_cap = part["value"]
+        if raw_cap is not None:
+            try:
+                return format_capacitance_nf(float(raw_cap))
+            except (TypeError, ValueError):
+                pass
+    if kind == "electrolytic":
+        if (
+            part.get("capacitance_uf") is not None
+            and part.get("voltage") is not None
+        ):
+            try:
+                return format_electrolytic_value(
+                    float(part["capacitance_uf"]), float(part["voltage"])
+                )
+            except (TypeError, ValueError):
+                pass
+    if kind == "diode":
+        model = part.get("model")
+        if model is not None and model != "":
+            return str(model)
+    if kind == "buzzer":
+        raw_rated = part.get("rated_v")
+        if raw_rated is None and isinstance(part.get("value"), (int, float)) and not isinstance(part.get("value"), bool):
+            raw_rated = part["value"]
+        if raw_rated is not None:
+            try:
+                return format_buzzer_voltage(float(raw_rated))
+            except (TypeError, ValueError):
+                pass
     value = part.get("value")
     return "" if value is None else str(value)
 
