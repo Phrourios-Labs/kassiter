@@ -1,0 +1,86 @@
+{
+  "id": "cc1101",
+  "name": "CC1101 433 MHz RF transceiver",
+  "short_name": "CC1101",
+  "prefix": "cc1101",
+  "category": "Radio",
+  "summary": "Sub-1 GHz radio transceiver wired over SPI; 3.3 V only.",
+  "interface": "SPI",
+  "width_mm": 35.0,
+  "height_mm": 16.0,
+  "thickness_mm": 1.6,
+  "pcb_color": "#1f6f43",
+  "logic_v": 3.3,
+  "inputs_5v_tolerant": false,
+  "supply": {
+    "min_v": 3.0,
+    "max_v": 3.6,
+    "nominal_v": 3.3
+  },
+  "current_ma": 30.0,
+  "pins": [
+    {
+      "name": "GND",
+      "x_mm": 24.13,
+      "y_mm": 6.35,
+      "use": "gnd",
+      "role": "Ground"
+    },
+    {
+      "name": "VCC",
+      "x_mm": 26.67,
+      "y_mm": 6.35,
+      "use": "supply",
+      "role": "3.3 V supply; 5 V damages the radio"
+    },
+    {
+      "name": "GDO0",
+      "x_mm": 29.21,
+      "y_mm": 6.35,
+      "use": "output",
+      "role": "General-purpose digital output 0"
+    },
+    {
+      "name": "CSN",
+      "x_mm": 31.75,
+      "y_mm": 6.35,
+      "use": "input",
+      "role": "SPI chip select, active low"
+    },
+    {
+      "name": "SCK",
+      "x_mm": 24.13,
+      "y_mm": 8.89,
+      "use": "input",
+      "role": "SPI clock"
+    },
+    {
+      "name": "MOSI",
+      "x_mm": 26.67,
+      "y_mm": 8.89,
+      "use": "input",
+      "role": "SPI data in"
+    },
+    {
+      "name": "MISO",
+      "x_mm": 29.21,
+      "y_mm": 8.89,
+      "use": "output",
+      "role": "SPI data out"
+    },
+    {
+      "name": "GDO2",
+      "x_mm": 31.75,
+      "y_mm": 8.89,
+      "use": "output",
+      "role": "General-purpose digital output 2"
+    }
+  ],
+  "source": "SEED: pin order from common 8-pin CC1101 module pinout diagrams; catalog agent verifies and corrects with sources.",
+  "source_urls": [
+    "https://www.easybom.com/blog/a/cc1101-module-pinout-datasheet-arduino-examples"
+  ],
+  "notes": [
+    "3.3 V only. 5 V on VCC or logic pins can destroy the module."
+  ]
+}
