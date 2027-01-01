@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.6.0
+
+### Added
+
+- Four bench parts, each with solver readings and checks, 3D models, schematic symbols,
+  Inspector controls, PCB pad positions and footprints, BOM and build-sheet rows:
+  - Ceramic capacitor (`capacitor`, 0.1 nF to 10 mF). Open at DC; the Inspector shows its voltage drop.
+  - Electrolytic capacitor (`electrolytic`, 0.1 to 100000 uF with a 1 to 100 V rating). Open at DC;
+    flags `electrolytic_reversed` and `electrolytic_overvoltage` on a powered bench.
+  - Diode (`diode`, 1N4148 or 1N4007) with a 0.7 V forward drop and `diode_overcurrent` at 0.2 A or
+    1 A.
+  - Active buzzer (`buzzer`, 3.3, 5 or 12 V rated), modelled as a 150 ohm load with a sounding state
+    and `buzzer_reversed` and `buzzer_overvoltage` checks. No audio plays.
+- Arduino Nano board: 30-pin DIP pin map from the Arduino Nano full pinout A000005, 5 V logic, blue
+  3D board, instance `nano-1`, default output D13 and compile target `arduino:avr:nano`.
+- Guided build steps. `GET /api/projects/{id}/build-steps` returns numbered place and wire steps
+  with human anchor labels, part and wire counts and the solver checks. `GET
+  /api/projects/{id}/export/build-steps.md` downloads the same guide as Markdown. The new Build panel
+  lists the steps, ticks them off, shows the check result before the parts list, prints a clean sheet
+  through print CSS and downloads the Markdown.
+- Local read-only MCP endpoint at `POST /mcp` over stateless Streamable HTTP JSON-RPC 2.0. Seven
+  tools: `list_boards`, `list_parts`, `list_projects`, `read_project`, `check_circuit`,
+  `build_steps` and `bom_csv`. Setup and limits are in `docs/MCP.md`.
+
+### Changed
+
+- The circuit solver handles the four new part kinds inside the same nodal analysis and leaves the
+  resistor, LED and button numbers unchanged.
+- `instruments.py` reads current and power for capacitors, diodes and buzzers in the meter.
+- PCB export, board checks and the carrier/shield BOM and placement CSV cover the new parts.
+
 ## 0.5.0
 
 ### Added

@@ -56,6 +56,10 @@ const KIND_LABELS: Record<string, string> = {
   resistor: 'resistor',
   led: 'LED',
   button: 'button',
+  capacitor: 'capacitor',
+  electrolytic: 'electrolytic capacitor',
+  diode: 'diode',
+  buzzer: 'buzzer',
 };
 
 export class MeterRequestError extends Error {

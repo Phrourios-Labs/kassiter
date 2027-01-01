@@ -1,3 +1,4 @@
+import arduinoNano from '../../../server/kassiter_server/arduino_nano.json';
 import esp32DevkitcV4 from '../../../server/kassiter_server/esp32_devkitc_v4.json';
 import esp32DevkitV1 from '../../../server/kassiter_server/esp32_devkit_v1.json';
 import raspberryPiPico from '../../../server/kassiter_server/raspberry_pi_pico.json';
@@ -375,7 +376,11 @@ const UNO_DEF: BoardDef = (() => {
   };
 })();
 
-type BoardFile = typeof raspberryPiPico | typeof esp32DevkitcV4 | typeof esp32DevkitV1;
+type BoardFile =
+  | typeof arduinoNano
+  | typeof raspberryPiPico
+  | typeof esp32DevkitcV4
+  | typeof esp32DevkitV1;
 type PinFile = { name: string; use: string; role?: string; voltage?: number };
 
 /** Two-row boards come from the JSON file the server uses for the circuit check. */
@@ -422,10 +427,16 @@ function loadBoard(file: BoardFile): BoardDef {
 
 export const BOARDS: BoardDef[] = [
   UNO_DEF,
+  loadBoard(arduinoNano),
   loadBoard(raspberryPiPico),
   loadBoard(esp32DevkitcV4),
   loadBoard(esp32DevkitV1),
 ];
+
+/** The Arduino Nano has a blue PCB, unlike the green Pico. */
+export function isNanoBoard(template: BoardTemplateId): boolean {
+  return template === 'arduino-nano';
+}
 
 /** Both ESP32 boards share the dark PCB and radio module look. */
 export function isEsp32Board(template: BoardTemplateId): boolean {

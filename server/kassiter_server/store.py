@@ -62,6 +62,10 @@ void loop() {
 # Same text as blinkSketch() in web/src/firmware.ts.
 _BLINK_BY_BOARD = {
     "arduino-uno-r3": DEFAULT_BLINK_SKETCH,
+    "arduino-nano": DEFAULT_BLINK_SKETCH.replace(
+        "Blink on Uno: toggle the built-in LED on D13",
+        "Blink on Nano: toggle the built-in LED on D13",
+    ),
     "raspberry-pi-pico": DEFAULT_BLINK_SKETCH.replace(
         "Blink on Uno: toggle the built-in LED on D13",
         "Blink on Pico: toggle an LED wired to GP15",

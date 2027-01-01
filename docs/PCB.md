@@ -231,7 +231,7 @@ The existing export route serves Gerbers ZIP, KiCad ZIP, PCB and schematic SVG, 
 
 ### Limits
 
-- Only the ESP32 DevKit V1 and ESP32-DevKitC V4 carrier templates exist. The bench parts (resistor, LED, pushbutton) and the module's two header rows are the only footprints. Custom footprints, SMD parts, extra pin headers, connectors, a schematic editor, multi-layer routing and panelization are not built.
+- Only the ESP32 DevKit V1 and ESP32-DevKitC V4 carrier templates exist. The bench parts (resistor, LED, pushbutton, capacitor, electrolytic capacitor, diode, buzzer) and the module's two header rows are the only footprints. Custom footprints, SMD parts, extra pin headers, connectors, a schematic editor, multi-layer routing and panelization are not built.
 - The board checks are geometric placement checks, not ERC/DRC, and routing comes from tscircuit's autorouter at export time. If the autorouter cannot route a net, the export still exits 0 and the Circuit JSON carries a `pcb_trace_missing_error`; check the Circuit JSON or exported PCB before ordering.
 - No carrier board has been fabricated or tested. Check the Gerbers, BOM, placement CSV and a printed sample before ordering.
 
@@ -242,3 +242,17 @@ The existing export route serves Gerbers ZIP, KiCad ZIP, PCB and schematic SVG, 
 - Real `tsci` export of a three-part ESP32 DevKit V1 carrier (R1, D1, SW1; 64 x 51 mm, four holes, five components): Circuit JSON 139,700 bytes with 6 `pcb_trace` elements (route lengths 2 to 6 points), 0 error elements, 4 `pcb_hole`, 5 `pcb_component`; PCB SVG 78,756 bytes; schematic SVG 85,640 bytes; Gerbers ZIP 100,043 bytes (`F_Cu.gbr`, `B_Cu.gbr`, `F_Mask.gbr`, `B_Mask.gbr`, `F_Paste.gbr`, `B_Paste.gbr`, `F_Silkscreen.gbr`, `B_Silkscreen.gbr`, `F_Fab.gbr`, `Edge_Cuts.gbr`, two drill files, `bom.csv`, `pick_and_place.csv`); KiCad ZIP 3,474,471 bytes; readable netlist 1,789 bytes. Export times were 4.8 to 7.7 seconds per format.
 - Browser (Playwright, Chromium with software WebGL): on a 1536 x 1088 desktop and a 390 x 844 phone viewport the editor fit its column with no horizontal overflow (307 px dock and 358 px sheet). Dragging R1 moved it in 0.5 mm steps and saved; rotating D1 stored 90 degrees; setting SW1 X to 40 mm produced `part_outside_board` in the panel; adding and deleting hole H5 worked; BOM CSV, Placement CSV and TSX downloads matched the saved design; the routed preview and Gerbers ZIP (98,929 bytes) came from the local `tsci`; Reset layout removed `project.pcb` and cleared the checks; the Uno shield panel and the other dock panels did not change. No console errors.
 - Not tested: dragging on a physical touch screen, any fabricated carrier board, or mirrors of the Gerbers at a fabrication house.
+
+## Bench part footprints (built 2026-12-31, v0.6.0)
+
+The four parts added in 0.6.0 carry pads, courtyards and footprints in both the Uno shield and ESP32 carrier specs:
+
+| Part | Footprint | Pads | Courtyard (mm) |
+|---|---|---|---|
+| Ceramic capacitor | `radial_p5.08mm_id0.7mm_od1.4mm` | 2, 5.08 mm pitch | 6.4 x 3.4 |
+| Electrolytic capacitor | `radial_p2.5mm_id0.8mm_od1.6mm_electrolytic` | 2, 2.5 mm pitch | 6.6 x 6.6 |
+| Diode 1N4007 | `axial_p10.16mm_id0.9mm_od1.4mm` | 2, 10.16 mm pitch | 12.0 x 3.2 |
+| Diode 1N4148 | `axial_p7.62mm_id0.7mm_od1.4mm` | 2, 7.62 mm pitch | 12.0 x 3.2 |
+| Buzzer | `radial_p7.62mm_id0.9mm_od1.8mm_electrolytic` | 2, 7.62 mm pitch | 12.4 x 12.4 |
+
+The TSX emits capacitors, electrolytic capacitors and buzzers as `<chip>` with `pinLabels` (`.a/.b`, `.plus/.minus`) and diodes as `<diode>` (`.anode/.cathode`), because tscircuit has no buzzer symbol and `<capacitor>` rejects custom pin labels. Shield placement keeps existing part slots for projects that only use the old three parts and uses the next free slot for new parts. Carrier auto-placement uses the courtyards above. A real `tsci` 0.0.3393 export of an Uno shield and an ESP32 carrier with all four new parts produced 0 error items, 0 missing footprints, 0 missing traces, 10 and 9 `pcb_trace` elements, and Gerbers with copper and drill files.

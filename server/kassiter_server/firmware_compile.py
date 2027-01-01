@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .boards import (
+    ARDUINO_NANO,
     ARDUINO_UNO_R3,
     ESP32_DEVKITC_V4,
     ESP32_DEVKIT_V1,
@@ -119,6 +120,15 @@ BOARD_TARGETS: dict[str, BoardTarget] = {
         False,
         MAX_IMAGE_BYTES,
         240.0,
+    ),
+    ARDUINO_NANO["id"]: BoardTarget(
+        ARDUINO_NANO["id"],
+        "arduino:avr",
+        "arduino:avr:nano",
+        (".hex",),
+        True,
+        MAX_HEX_BYTES,
+        COMPILE_TIMEOUT_S,
     ),
 }
 DEFAULT_TARGET = BOARD_TARGETS[ARDUINO_UNO_R3["id"]]

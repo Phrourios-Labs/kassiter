@@ -1,14 +1,36 @@
 import { useEffect, useMemo, useState } from 'react';
 import '../diagnostics.css';
 import { useProject } from '../state/project';
-import { LED_COLORS, WIRE_COLORS, wireColorValue } from '../state/docOps';
+import {
+  BUZZER_RATED_VALUES,
+  CAPACITOR_NF_MAX,
+  CAPACITOR_NF_MIN,
+  DIODE_MODELS,
+  ELECTROLYTIC_UF_MAX,
+  ELECTROLYTIC_UF_MIN,
+  ELECTROLYTIC_VOLTAGE_MAX,
+  ELECTROLYTIC_VOLTAGE_MIN,
+  LED_COLORS,
+  WIRE_COLORS,
+  formatBuzzerValue,
+  formatCapacitanceNf,
+  formatElectrolyticValue,
+  wireColorValue,
+} from '../state/docOps';
 import { anchorLabel, projectBoard } from '../scene/layout';
 import { formatOhms } from '../scene/BreadboardParts';
 import type {
   ButtonPart,
+  BuzzerPart,
+  BuzzerRatedV,
+  CapacitorPart,
   CircuitProbe,
+  DiodeModel,
+  DiodePart,
+  ElectrolyticPart,
   LedColor,
   LedPart,
+  Part,
   ResistorPart,
   Wire,
 } from '../types';
@@ -82,7 +104,7 @@ function BenchControls() {
   );
 }
 
-function PartActions({ part }: { part: ResistorPart | LedPart | ButtonPart }) {
+function PartActions({ part }: { part: Part }) {
   const beginMove = useProject((state) => state.beginMove);
   const swapPartPins = useProject((state) => state.swapPartPins);
   const removePart = useProject((state) => state.removePart);
@@ -353,6 +375,338 @@ function ButtonEditor({
   );
 }
 
+
+function CapacitorEditor({
+  part,
+  probeByAnchor,
+}: {
+  part: CapacitorPart;
+  probeByAnchor: Map<string, CircuitProbe>;
+}) {
+  const updateCapacitor = useProject((state) => state.updateCapacitor);
+  const reading = useProject((state) =>
+    state.circuit?.capacitors?.find(
+      (item) => item.part_id === part.id && item.kind === 'capacitor',
+    ),
+  );
+  const [draft, setDraft] = useState(String(part.capacitance_nf));
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDraft(String(part.capacitance_nf));
+    setError(null);
+  }, [part.id, part.capacitance_nf]);
+
+  const commit = () => {
+    const parsed = Number(draft);
+    if (
+      !Number.isFinite(parsed) ||
+      parsed < CAPACITOR_NF_MIN ||
+      parsed > CAPACITOR_NF_MAX
+    ) {
+      setError('Use a capacitance from 0.1 nF to 10000000 nF.');
+      return;
+    }
+    setError(null);
+    if (parsed !== part.capacitance_nf) updateCapacitor(part.id, parsed);
+  };
+
+  return (
+    <div className="inspector-editor">
+      <div className="inspector-title">
+        <span className="mono">{part.name}</span>
+        <span className="kind-tag">Capacitor</span>
+      </div>
+      <label className="field-label" htmlFor={`cap-${part.id}`}>
+        Capacitance (nF)
+      </label>
+      <input
+        id={`cap-${part.id}`}
+        className="text-input mono"
+        inputMode="decimal"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur();
+        }}
+      />
+      {error ? (
+        <p className="inline-error">{error}</p>
+      ) : (
+        <p className="small-note">Reads {formatCapacitanceNf(part.capacitance_nf)}.</p>
+      )}
+      {reading ? (
+        <ReadingRows
+          rows={[
+            ['Capacitance', formatCapacitanceNf(part.capacitance_nf)],
+            ['Voltage drop', formatVoltage(reading.voltage_drop_v)],
+          ]}
+        />
+      ) : (
+        <p className="reading-line">No reading yet</p>
+      )}
+      <PinRows
+        rows={[
+          ['Pin a', part.pins.a],
+          ['Pin b', part.pins.b],
+        ]}
+        probeByAnchor={probeByAnchor}
+      />
+      <ConnectionSummary
+        text={`Between ${pinNetText(part.pins.a, probeByAnchor)} and ${pinNetText(part.pins.b, probeByAnchor)}.`}
+      />
+      <p className="small-note">The DC check treats a capacitor as an open circuit.</p>
+      <PartActions part={part} />
+    </div>
+  );
+}
+
+function ElectrolyticEditor({
+  part,
+  probeByAnchor,
+}: {
+  part: ElectrolyticPart;
+  probeByAnchor: Map<string, CircuitProbe>;
+}) {
+  const updateElectrolytic = useProject((state) => state.updateElectrolytic);
+  const reading = useProject((state) =>
+    state.circuit?.capacitors?.find(
+      (item) => item.part_id === part.id && item.kind === 'electrolytic',
+    ),
+  );
+  const [capDraft, setCapDraft] = useState(String(part.capacitance_uf));
+  const [voltageDraft, setVoltageDraft] = useState(String(part.voltage));
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setCapDraft(String(part.capacitance_uf));
+    setVoltageDraft(String(part.voltage));
+    setError(null);
+  }, [part.id, part.capacitance_uf, part.voltage]);
+
+  const commit = () => {
+    const capacitance = Number(capDraft);
+    const voltage = Number(voltageDraft);
+    if (
+      !Number.isFinite(capacitance) ||
+      capacitance < ELECTROLYTIC_UF_MIN ||
+      capacitance > ELECTROLYTIC_UF_MAX
+    ) {
+      setError('Use a capacitance from 0.1 µF to 100000 µF.');
+      return;
+    }
+    if (
+      !Number.isFinite(voltage) ||
+      voltage < ELECTROLYTIC_VOLTAGE_MIN ||
+      voltage > ELECTROLYTIC_VOLTAGE_MAX
+    ) {
+      setError('Use a voltage rating from 1 V to 100 V.');
+      return;
+    }
+    setError(null);
+    const patch: { capacitance_uf?: number; voltage?: number } = {};
+    if (capacitance !== part.capacitance_uf) patch.capacitance_uf = capacitance;
+    if (voltage !== part.voltage) patch.voltage = voltage;
+    if (patch.capacitance_uf !== undefined || patch.voltage !== undefined) {
+      updateElectrolytic(part.id, patch);
+    }
+  };
+
+  return (
+    <div className="inspector-editor">
+      <div className="inspector-title">
+        <span className="mono">{part.name}</span>
+        <span className="kind-tag">Electrolytic</span>
+      </div>
+      <label className="field-label" htmlFor={`ecap-${part.id}`}>
+        Capacitance (µF)
+      </label>
+      <input
+        id={`ecap-${part.id}`}
+        className="text-input mono"
+        inputMode="decimal"
+        value={capDraft}
+        onChange={(event) => setCapDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur();
+        }}
+      />
+      <label className="field-label" htmlFor={`evolt-${part.id}`}>
+        Voltage rating (V)
+      </label>
+      <input
+        id={`evolt-${part.id}`}
+        className="text-input mono"
+        inputMode="decimal"
+        value={voltageDraft}
+        onChange={(event) => setVoltageDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur();
+        }}
+      />
+      {error ? (
+        <p className="inline-error">{error}</p>
+      ) : (
+        <p className="small-note">
+          Reads {formatElectrolyticValue(part.capacitance_uf, part.voltage)}.
+        </p>
+      )}
+      {reading ? (
+        <ReadingRows
+          rows={[
+            ['Voltage drop', formatVoltage(reading.voltage_drop_v)],
+            ['Reversed', reading.reverse ? 'Yes' : 'No'],
+            ['Over voltage', reading.overvoltage ? 'Yes' : 'No'],
+          ]}
+        />
+      ) : (
+        <p className="reading-line">No reading yet</p>
+      )}
+      <PinRows
+        rows={[
+          ['Plus +', part.pins.plus],
+          ['Minus −', part.pins.minus],
+        ]}
+        probeByAnchor={probeByAnchor}
+      />
+      <ConnectionSummary
+        text={`Plus on ${pinNetText(part.pins.plus, probeByAnchor)}; minus on ${pinNetText(part.pins.minus, probeByAnchor)}.`}
+      />
+      <p className="small-note">
+        The stripe marks the minus lead. The DC check treats it as open and flags
+        reverse polarity or over voltage.
+      </p>
+      <PartActions part={part} />
+    </div>
+  );
+}
+
+function DiodeEditor({
+  part,
+  probeByAnchor,
+}: {
+  part: DiodePart;
+  probeByAnchor: Map<string, CircuitProbe>;
+}) {
+  const updateDiodeModel = useProject((state) => state.updateDiodeModel);
+  const reading = useProject((state) =>
+    state.circuit?.diodes?.find((item) => item.part_id === part.id),
+  );
+  const limit = part.model === '1N4148' ? '0.2 A' : '1 A';
+  return (
+    <div className="inspector-editor">
+      <div className="inspector-title">
+        <span className="mono">{part.name}</span>
+        <span className="kind-tag">Diode</span>
+      </div>
+      <label className="field-label" htmlFor={`model-${part.id}`}>
+        Model
+      </label>
+      <select
+        id={`model-${part.id}`}
+        className="select-input"
+        value={part.model}
+        onChange={(event) => updateDiodeModel(part.id, event.target.value as DiodeModel)}
+      >
+        {DIODE_MODELS.map((model) => (
+          <option key={model} value={model}>
+            {model}
+          </option>
+        ))}
+      </select>
+      {reading ? (
+        <ReadingRows
+          rows={[
+            ['State', reading.forward ? 'Forward' : 'Blocked'],
+            ['Current', formatCurrent(reading.current_ma)],
+            ['Forward drop', formatVoltage(reading.voltage_drop_v)],
+          ]}
+        />
+      ) : (
+        <p className="reading-line">No reading yet</p>
+      )}
+      <PinRows
+        rows={[
+          ['Anode +', part.pins.anode],
+          ['Cathode −', part.pins.cathode],
+        ]}
+        probeByAnchor={probeByAnchor}
+      />
+      <ConnectionSummary
+        text={`Anode on ${pinNetText(part.pins.anode, probeByAnchor)}; cathode on ${pinNetText(part.pins.cathode, probeByAnchor)}.`}
+      />
+      <p className="small-note">
+        The band marks the cathode. Forward current limit {limit}.
+      </p>
+      <PartActions part={part} />
+    </div>
+  );
+}
+
+function BuzzerEditor({
+  part,
+  probeByAnchor,
+}: {
+  part: BuzzerPart;
+  probeByAnchor: Map<string, CircuitProbe>;
+}) {
+  const updateBuzzerRatedV = useProject((state) => state.updateBuzzerRatedV);
+  const reading = useProject((state) =>
+    state.circuit?.buzzers?.find((item) => item.part_id === part.id),
+  );
+  return (
+    <div className="inspector-editor">
+      <div className="inspector-title">
+        <span className="mono">{part.name}</span>
+        <span className="kind-tag">Buzzer</span>
+      </div>
+      <label className="field-label" htmlFor={`rated-${part.id}`}>
+        Rated voltage
+      </label>
+      <select
+        id={`rated-${part.id}`}
+        className="select-input"
+        value={String(part.rated_v)}
+        onChange={(event) =>
+          updateBuzzerRatedV(part.id, Number(event.target.value) as BuzzerRatedV)
+        }
+      >
+        {BUZZER_RATED_VALUES.map((value) => (
+          <option key={value} value={String(value)}>
+            {formatBuzzerValue(value)}
+          </option>
+        ))}
+      </select>
+      {reading ? (
+        <ReadingRows
+          rows={[
+            ['State', reading.sounding ? 'Sounding' : 'Silent'],
+            ['Voltage', formatVoltage(reading.voltage_v)],
+            ['Current', formatCurrent(reading.current_ma)],
+          ]}
+        />
+      ) : (
+        <p className="reading-line">No reading yet</p>
+      )}
+      <PinRows
+        rows={[
+          ['Plus +', part.pins.plus],
+          ['Minus −', part.pins.minus],
+        ]}
+        probeByAnchor={probeByAnchor}
+      />
+      <ConnectionSummary
+        text={`Plus on ${pinNetText(part.pins.plus, probeByAnchor)}; minus on ${pinNetText(part.pins.minus, probeByAnchor)}.`}
+      />
+      <p className="small-note">Bench reading only. Kassiter plays no audio.</p>
+      <PartActions part={part} />
+    </div>
+  );
+}
+
 function WireEditor({
   wire,
   probeByAnchor,
@@ -435,6 +789,14 @@ export function Inspector() {
       )}
       {part?.kind === 'led' && <LedEditor part={part} probeByAnchor={probeByAnchor} />}
       {part?.kind === 'button' && <ButtonEditor part={part} probeByAnchor={probeByAnchor} />}
+      {part?.kind === 'capacitor' && (
+        <CapacitorEditor part={part} probeByAnchor={probeByAnchor} />
+      )}
+      {part?.kind === 'electrolytic' && (
+        <ElectrolyticEditor part={part} probeByAnchor={probeByAnchor} />
+      )}
+      {part?.kind === 'diode' && <DiodeEditor part={part} probeByAnchor={probeByAnchor} />}
+      {part?.kind === 'buzzer' && <BuzzerEditor part={part} probeByAnchor={probeByAnchor} />}
       {wire && <WireEditor wire={wire} probeByAnchor={probeByAnchor} />}
       {!part && !wire && (
         <div className="insp-empty">

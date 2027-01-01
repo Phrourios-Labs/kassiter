@@ -15,6 +15,9 @@ import type { Firmware, FirmwareFile } from './types';
 /** Built-in Blink for a board. The server keeps the same text in store.py. */
 export function blinkSketch(board: BoardDef): string {
   if (board.template === 'arduino-uno-r3') return DEFAULT_BLINK_SKETCH;
+  if (board.template === 'arduino-nano') {
+    return DEFAULT_BLINK_SKETCH.replace('Blink on Uno:', 'Blink on Nano:');
+  }
   const pin = board.defaultOutput;
   return DEFAULT_BLINK_SKETCH.replace(
     'Blink on Uno: toggle the built-in LED on D13',

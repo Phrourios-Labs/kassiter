@@ -30,6 +30,10 @@ const SVG_EXPORT_CSS = `
 .sch-wire{fill:none;stroke:#d98a54;stroke-width:1.6;stroke-linecap:round}
 .sch-root.is-unpowered .sch-wire{stroke:#7c8a84}
 .sch-glyph{fill:none;stroke:#eae6da;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sch-cap-plate{stroke-width:2}
+.sch-diode-body{fill:#0b1110}
+.sch-buzzer-body{fill:#0b1110}
+.sch-polarity{fill:#e0a33a;font-size:12px;font-weight:600}
 .sch-led-body{fill:#0b1110}
 .sch-part-led.is-lit .sch-led-body{fill:var(--sch-led,#df6b5f);stroke:var(--sch-led,#df6b5f)}
 .sch-led-halo{fill:var(--sch-led,#df6b5f);opacity:.10}
@@ -233,6 +237,131 @@ function PartGlyph({ part }: { part: PlacedPart }) {
             {part.currentLabel}
           </text>
         )}
+      </g>
+    );
+  }
+
+  if (part.kind === 'capacitor') {
+    const plateHalf = 12;
+    const gap = 5;
+    return (
+      <g className="sch-part sch-part-capacitor">
+        <line className="sch-wire" x1={leadStart} y1={y} x2={x - gap} y2={y} />
+        <line className="sch-wire" x1={x + gap} y1={y} x2={leadEnd} y2={y} />
+        <line
+          className="sch-glyph sch-cap-plate"
+          x1={x - gap}
+          y1={y - plateHalf}
+          x2={x - gap}
+          y2={y + plateHalf}
+        />
+        <line
+          className="sch-glyph sch-cap-plate"
+          x1={x + gap}
+          y1={y - plateHalf}
+          x2={x + gap}
+          y2={y + plateHalf}
+        />
+        <text className="sch-ref" x={x} y={refY} textAnchor="middle">
+          {part.ref}
+        </text>
+        <text className="sch-value" x={x} y={valueY} textAnchor="middle">
+          {part.valueLabel ?? 'capacitor'}
+        </text>
+      </g>
+    );
+  }
+
+  if (part.kind === 'electrolytic') {
+    const plateHalf = 12;
+    const gap = 5;
+    const plusOnLeft = !part.mirrored;
+    const plusX = plusOnLeft ? x - gap : x + gap;
+    const minusX = plusOnLeft ? x + gap : x - gap;
+    const curve = plusOnLeft ? 9 : -9;
+    return (
+      <g className="sch-part sch-part-electrolytic">
+        <line className="sch-wire" x1={leadStart} y1={y} x2={x - gap} y2={y} />
+        <line className="sch-wire" x1={x + gap} y1={y} x2={leadEnd} y2={y} />
+        <line
+          className="sch-glyph sch-cap-plate"
+          x1={plusX}
+          y1={y - plateHalf}
+          x2={plusX}
+          y2={y + plateHalf}
+        />
+        <path
+          className="sch-glyph"
+          d={`M ${minusX} ${y - plateHalf} Q ${minusX + curve} ${y} ${minusX} ${y + plateHalf}`}
+        />
+        <text
+          className="sch-polarity"
+          x={plusX + (plusOnLeft ? -7 : 7)}
+          y={y - 16}
+          textAnchor="middle"
+        >
+          +
+        </text>
+        <text className="sch-ref" x={x} y={refY} textAnchor="middle">
+          {part.ref}
+        </text>
+        <text className="sch-value" x={x} y={valueY} textAnchor="middle">
+          {part.valueLabel ?? 'capacitor'}
+        </text>
+      </g>
+    );
+  }
+
+  if (part.kind === 'diode') {
+    const baseX = part.mirrored ? x + 12 : x - 12;
+    const tipX = part.mirrored ? x - 10 : x + 10;
+    const leftConnect = Math.min(baseX, tipX);
+    const rightConnect = Math.max(baseX, tipX);
+    return (
+      <g className="sch-part sch-part-diode">
+        <line className="sch-wire" x1={leadStart} y1={y} x2={leftConnect} y2={y} />
+        <line className="sch-wire" x1={rightConnect} y1={y} x2={leadEnd} y2={y} />
+        <polygon
+          className="sch-glyph sch-diode-body"
+          points={`${baseX},${y - 11} ${baseX},${y + 11} ${tipX},${y}`}
+        />
+        <line className="sch-glyph" x1={tipX} y1={y - 11} x2={tipX} y2={y + 11} />
+        <text className="sch-ref" x={x} y={refY} textAnchor="middle">
+          {part.ref}
+        </text>
+        <text className="sch-value" x={x} y={valueY} textAnchor="middle">
+          {part.valueLabel ?? 'diode'}
+        </text>
+      </g>
+    );
+  }
+
+  if (part.kind === 'buzzer') {
+    const radius = 13;
+    const plusOnLeft = !part.mirrored;
+    return (
+      <g className="sch-part sch-part-buzzer">
+        <line className="sch-wire" x1={leadStart} y1={y} x2={x - radius} y2={y} />
+        <line className="sch-wire" x1={x + radius} y1={y} x2={leadEnd} y2={y} />
+        <circle className="sch-glyph sch-buzzer-body" cx={x} cy={y} r={radius} />
+        <polygon
+          className="sch-glyph"
+          points={`${x - 4},${y - 5} ${x - 4},${y + 5} ${x + 4},${y + 8} ${x + 4},${y - 8}`}
+        />
+        <text
+          className="sch-polarity"
+          x={x + (plusOnLeft ? -19 : 19)}
+          y={y - 14}
+          textAnchor="middle"
+        >
+          +
+        </text>
+        <text className="sch-ref" x={x} y={refY} textAnchor="middle">
+          {part.ref}
+        </text>
+        <text className="sch-value" x={x} y={valueY} textAnchor="middle">
+          {part.valueLabel ?? 'buzzer'}
+        </text>
       </g>
     );
   }

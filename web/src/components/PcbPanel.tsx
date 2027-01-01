@@ -23,6 +23,12 @@ function errorText(error: unknown, fallback: string): string {
   return fallback;
 }
 
+function capValueNf(nf: number): string {
+  if (!Number.isFinite(nf)) return '';
+  if (nf >= 1000) return `${Number((nf / 1000).toPrecision(3))} µF`;
+  return `${Number(nf.toPrecision(3))} nF`;
+}
+
 function partValueLabel(part: PcbPart): string {
   if (part.kind === 'resistor') {
     const value = typeof part.value === 'number' ? part.value : Number(part.value);
@@ -34,6 +40,43 @@ function partValueLabel(part: PcbPart): string {
     return color ? `LED, ${String(color)}` : 'LED';
   }
   if (part.kind === 'button') return 'pushbutton';
+  const text = typeof part.value === 'string' ? part.value.trim() : '';
+  if (part.kind === 'capacitor') {
+    if (text) return `capacitor, ${text}`;
+    const nf = part.capacitance_nf ?? (typeof part.value === 'number' ? part.value : null);
+    if (nf !== null) return `capacitor, ${capValueNf(nf)}`;
+    return 'capacitor';
+  }
+  if (part.kind === 'electrolytic') {
+    if (text) return `capacitor, ${text}`;
+    const capacitance =
+      typeof part.capacitance_uf === 'number'
+        ? part.capacitance_uf
+        : typeof part.value === 'number'
+          ? part.value
+          : null;
+    if (capacitance !== null) {
+      const voltage =
+        typeof part.voltage === 'number' ? ` ${Number(part.voltage.toPrecision(3))} V` : '';
+      return `capacitor, ${Number(capacitance.toPrecision(3))} µF${voltage}`;
+    }
+    return 'electrolytic capacitor';
+  }
+  if (part.kind === 'diode') {
+    const model = part.model ?? text;
+    return model ? `diode, ${model}` : 'diode';
+  }
+  if (part.kind === 'buzzer') {
+    if (text) return `buzzer, ${text}`;
+    const rated =
+      typeof part.rated_v === 'number'
+        ? part.rated_v
+        : typeof part.value === 'number'
+          ? part.value
+          : null;
+    if (rated !== null) return `buzzer, ${Number(rated.toPrecision(3))} V`;
+    return 'buzzer';
+  }
   const value = part.value === null || part.value === '' ? '' : `, ${String(part.value)}`;
   return `${part.kind}${value}`;
 }
@@ -176,7 +219,7 @@ export function PcbPanel() {
 
   const routedNets = useMemo(() => {
     if (!spec) return [];
-    return spec.nets.filter((net) => net.traceable);
+    return (spec.nets ?? []).filter((net) => net.traceable);
   }, [spec]);
 
   const showExportError = (err: unknown) => {
@@ -258,6 +301,11 @@ export function PcbPanel() {
   const carrier =
     carrierProject || (specIsCurrent && spec?.template === 'esp32-carrier');
   const checks = spec?.checks ?? [];
+  const specParts = spec?.parts ?? [];
+  const specHeaders = spec?.headers ?? [];
+  const specHoles = spec?.mounting_holes ?? [];
+  const specNets = spec?.nets ?? [];
+  const specWarnings = spec?.warnings ?? [];
   const checkErrors = checks.filter((check) => check.severity === 'error').length;
   const checkWarnings = checks.filter((check) => check.severity === 'warning').length;
   const checkInfos = checks.filter((check) => check.severity === 'info').length;
@@ -360,7 +408,7 @@ export function PcbPanel() {
           <div className="pcb-preview-frame">
             <img
               src={pcbFitCheckUrl(projectId, 'board', serverRevision)}
-              alt={`True-scale shield layout with ${spec.parts.length} parts, four screw holes and the Uno sockets`}
+              alt={`True-scale shield layout with ${specParts.length} parts, four screw holes and the Uno sockets`}
             />
           </div>
           <p className="small-note">
@@ -405,8 +453,8 @@ export function PcbPanel() {
             <div>
               <dt>Mounting holes</dt>
               <dd className="mono">
-                {spec.mounting_holes.length} x{' '}
-                {spec.mounting_holes[0]?.diameter_mm ?? 3.2} mm
+                {specHoles.length} x{' '}
+                {specHoles[0]?.diameter_mm ?? 3.2} mm
               </dd>
             </div>
           </dl>
@@ -414,7 +462,7 @@ export function PcbPanel() {
           <div className="pcb-group">
             <p className="pcb-group-title">Headers</p>
             <ul className="pcb-list">
-              {spec.headers.map((header) => (
+              {specHeaders.map((header) => (
                 <li key={header.id}>
                   <span className="mono">{header.id}</span>
                   <span>{header.pin_count} pins</span>
@@ -426,13 +474,13 @@ export function PcbPanel() {
 
           <div className="pcb-group">
             <p className="pcb-group-title">Parts</p>
-            {spec.parts.length === 0 ? (
+            {specParts.length === 0 ? (
               <p className="small-note">
                 {carrier ? 'No parts on the board yet.' : 'No parts on the shield yet.'}
               </p>
             ) : (
               <ul className="pcb-list">
-                {spec.parts.map((part) => (
+                {specParts.map((part) => (
                   <li
                     key={part.id}
                     title={`${part.footprint}; placed at ${part.x_mm}, ${part.y_mm} mm; ${part.height_mm} mm high`}
@@ -448,7 +496,7 @@ export function PcbPanel() {
           <div className="pcb-group">
             <p className="pcb-group-title">Nets</p>
             <p className="small-note">
-              {routedNets.length} routed of {spec.nets.length} nets.
+              {routedNets.length} routed of {specNets.length} nets.
             </p>
             {routedNets.length > 0 && (
               <ul className="pcb-list">
@@ -464,11 +512,11 @@ export function PcbPanel() {
 
           <div className="pcb-group">
             <p className="pcb-group-title">Warnings</p>
-            {spec.warnings.length === 0 ? (
+            {specWarnings.length === 0 ? (
               <p className="small-note">No warnings.</p>
             ) : (
               <ul className="pcb-warning-list">
-                {spec.warnings.map((warning, index) => (
+                {specWarnings.map((warning, index) => (
                   <li
                     key={`${warning.code}-${index}`}
                     className={`pcb-warning pcb-warning-${warning.severity}`}

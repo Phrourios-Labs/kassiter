@@ -4,7 +4,7 @@ __pycache__/
 .venv/
 server/.venv/
 server/*.egg-info/
-web/node_modules/
+web/node_modules
 web/dist/
 dist/
 *.tsbuildinfo

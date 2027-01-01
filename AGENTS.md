@@ -34,6 +34,8 @@ On the server copy `deploy/kassiter.env.example` to `deploy/kassiter.env` and in
 | `server/kassiter_server/lessons.py` | five solver-graded DC lessons |
 | `server/kassiter_server/instruments.py`, `api_instruments.py` | voltage, current, power, resistance, continuity API |
 | `server/kassiter_server/fabrication.py`, `api_fabrication.py` | deterministic netlist, BOM CSV and build-sheet Markdown |
+| `server/kassiter_server/build_steps.py`, `api_build.py` | guided build steps JSON, Markdown export and routes |
+| `server/kassiter_server/mcp_server.py` | read-only MCP endpoint at `POST /mcp` |
 | `server/kassiter_server/firmware_compile.py`, `api_firmware.py` | arduino-cli compile endpoint |
 | `server/kassiter_server/pcb.py`, `pcb_tscircuit.py`, `api_pcb.py` | Uno shield spec, tscircuit TSX and cached tsci exports |
 | `server/kassiter_server/mechanical.py`, `api_mechanical.py` | Replicator BuildProgram, casing package validation, fit review |
@@ -56,7 +58,7 @@ On the server copy `deploy/kassiter.env.example` to `deploy/kassiter.env` and in
 | `docs/ARCHITECTURE.md` | system boundaries and decisions |
 | `docs/PLAN.md` | phases and proof checks |
 | `docs/PHASE1_SPEC.md` | Phase 1 contract: document shape, anchors, store API, solver output, agent API |
-| `docs/PCB.md`, `docs/CASING.md`, `docs/HARDWARE.md` | board export, casing package, bench-probe protocol and limits |
+| `docs/PCB.md`, `docs/CASING.md`, `docs/HARDWARE.md`, `docs/MCP.md` | board export, casing package, bench-probe protocol, MCP tools and limits |
 | `docs/REFERENCES.md`, `docs/RESEARCH.md` | prior art, licences, annotated research and design implications |
 | `docs/BRAND.md` | name, tokens, visual rules |
 
@@ -75,6 +77,6 @@ The project is Apache-2.0. Work on a feature branch and open a pull request; do 
 7. **Procedural geometry first.** Parts and boards are built in code. No downloaded model files, textures or remote assets.
 8. **Check every claim.** Run `./scripts/check.sh` and report the real output. If a feature is not wired, the UI says so.
 
-## Current state (working build, 2026-12-29)
+## Current state (working build, 2026-12-31)
 
-The interactive bench, project store with undo and autosave, structured DC diagnostics, virtual meter, five solver-graded lessons, live schematic, firmware source compile with `arduino-cli` and Blink simulation in `avr8js`, local agent tool loop, camera frame request, push-to-talk STT, Kokoro TTS endpoint, photo upload with annotations, project archives, Uno shield PCB exports through `tscircuit`, Replicator casing generation and import review, build readiness, serial bench probe, PWA and tailnet deployment exist. Automated tests and headless browser checks cover desktop and phone layouts. Physical touch, camera and microphone hardware, live model turns, ESP32 bench-probe hardware and test prints remain unverified. KiCad ERC/DRC, live Replicator MCP editing, RP2040 and ESP32 emulation are not built, and the UI does not claim they are.
+The interactive bench, project store with undo and autosave, structured DC diagnostics, virtual meter, five solver-graded lessons, live schematic, firmware source compile with `arduino-cli` and Blink simulation in `avr8js`, local agent tool loop, camera frame request, push-to-talk STT, Kokoro TTS endpoint, photo upload with annotations, project archives, Uno shield PCB exports through `tscircuit`, Replicator casing generation and import review, build readiness, serial bench probe, PWA and tailnet deployment exist. Version 0.6.0 adds the Arduino Nano board, four bench parts (ceramic and electrolytic capacitors, diodes, buzzers), guided build steps with a printable Build panel, and a read-only local MCP endpoint. Automated tests and headless browser checks cover desktop and phone layouts. Physical touch, camera and microphone hardware, live model turns, ESP32 bench-probe hardware and test prints remain unverified. KiCad ERC/DRC, live Replicator MCP editing, RP2040 and ESP32 emulation are not built, and the UI does not claim they are.

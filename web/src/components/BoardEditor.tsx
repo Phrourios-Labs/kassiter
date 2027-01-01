@@ -120,7 +120,7 @@ function itemPosition(
     const hole = design.mounting_holes.find((item) => item.id === id);
     return hole ? { x: hole.x_mm, y: hole.y_mm } : null;
   }
-  const part = spec.parts.find((item) => item.id === id);
+  const part = (spec.parts ?? []).find((item) => item.id === id);
   if (!part) return null;
   const placement = design.parts[id] ?? fallbackPlacement(part);
   return { x: placement.x_mm, y: placement.y_mm };
@@ -136,7 +136,7 @@ function moveItem(
 ): PcbDesign {
   if (kind === 'module') return updateModulePlacement(design, { x_mm: x, y_mm: y });
   if (kind === 'hole') return updateHole(design, id, { x_mm: x, y_mm: y });
-  const part = spec.parts.find((item) => item.id === id);
+  const part = (spec.parts ?? []).find((item) => item.id === id);
   return updatePartPlacement(
     design,
     id,
@@ -306,7 +306,7 @@ export function BoardEditor({
   const headerLayouts = useMemo(
     () =>
       moduleInfo
-        ? layoutModuleHeaders(spec.headers, moduleInfo, local.module)
+        ? layoutModuleHeaders(spec.headers ?? [], moduleInfo, local.module)
         : [],
     [spec.headers, moduleInfo, local.module],
   );
@@ -315,13 +315,13 @@ export function BoardEditor({
     [showNets, spec, local],
   );
   const traceableNetIds = useMemo(
-    () => spec.nets.filter((net) => net.traceable).map((net) => net.id),
+    () => (spec.nets ?? []).filter((net) => net.traceable).map((net) => net.id),
     [spec.nets],
   );
 
   const partViews = useMemo(
     () =>
-      spec.parts.map((part) => {
+      (spec.parts ?? []).map((part) => {
         const placement = placementForPart(local, part);
         return {
           part,
@@ -491,7 +491,7 @@ export function BoardEditor({
 
   const selectedPart =
     selection?.kind === 'part'
-      ? spec.parts.find((part) => part.id === selection.id) ?? null
+      ? (spec.parts ?? []).find((part) => part.id === selection.id) ?? null
       : null;
   const selectedHole =
     selection?.kind === 'hole'

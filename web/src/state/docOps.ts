@@ -1,6 +1,12 @@
 import type {
   Annotation,
   ButtonPart,
+  BuzzerPart,
+  BuzzerRatedV,
+  CapacitorPart,
+  DiodeModel,
+  DiodePart,
+  ElectrolyticPart,
   LedColor,
   LedPart,
   Part,
@@ -28,6 +34,96 @@ export const RESISTOR_VALUES = [
   { value: 1000, label: '1 kΩ' },
 ] as const;
 
+export const CAPACITOR_NF_MIN = 0.1;
+export const CAPACITOR_NF_MAX = 10_000_000;
+export const ELECTROLYTIC_UF_MIN = 0.1;
+export const ELECTROLYTIC_UF_MAX = 100_000;
+export const ELECTROLYTIC_VOLTAGE_MIN = 1;
+export const ELECTROLYTIC_VOLTAGE_MAX = 100;
+export const DIODE_MODELS: DiodeModel[] = ['1N4148', '1N4007'];
+export const BUZZER_RATED_VALUES: BuzzerRatedV[] = [3.3, 5, 12];
+export const PART_KINDS: PartKind[] = [
+  'resistor',
+  'led',
+  'button',
+  'capacitor',
+  'electrolytic',
+  'diode',
+  'buzzer',
+];
+
+function clampFinite(value: unknown, min: number, max: number, fallback: number): number {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(max, Math.max(min, number));
+}
+
+export function clampCapacitanceNf(value: unknown): number {
+  return clampFinite(value, CAPACITOR_NF_MIN, CAPACITOR_NF_MAX, 100);
+}
+
+export function clampElectrolyticUf(value: unknown): number {
+  return clampFinite(value, ELECTROLYTIC_UF_MIN, ELECTROLYTIC_UF_MAX, 10);
+}
+
+export function clampElectrolyticVoltage(value: unknown): number {
+  return clampFinite(
+    value,
+    ELECTROLYTIC_VOLTAGE_MIN,
+    ELECTROLYTIC_VOLTAGE_MAX,
+    25,
+  );
+}
+
+export function normalizeDiodeModel(value: unknown): DiodeModel {
+  return value === '1N4148' ? '1N4148' : '1N4007';
+}
+
+export function normalizeBuzzerRatedV(value: unknown): BuzzerRatedV {
+  const number = Number(value);
+  if (number === 3.3 || number === 5 || number === 12) return number;
+  return 5;
+}
+
+function trimNumber(value: number, significant = 3): string {
+  if (!Number.isFinite(value)) return '0';
+  const rounded = Number(value.toPrecision(significant));
+  return String(rounded);
+}
+
+export function formatCapacitanceNf(nf: number): string {
+  if (!Number.isFinite(nf)) return 'capacitor';
+  if (nf < 1000) return `${trimNumber(nf)} nF`;
+  return `${trimNumber(nf / 1000)} µF`;
+}
+
+export function formatCapacitanceUf(uf: number): string {
+  if (!Number.isFinite(uf)) return 'capacitor';
+  return `${trimNumber(uf)} µF`;
+}
+
+export function formatElectrolyticValue(capacitance_uf: number, voltage: number): string {
+  return `${formatCapacitanceUf(capacitance_uf)} ${trimNumber(voltage)} V`;
+}
+
+export function formatBuzzerValue(rated_v: number): string {
+  return `${trimNumber(rated_v)} V`;
+}
+
+export function partPinKeys(kind: PartKind): [string, string] {
+  if (kind === 'led' || kind === 'diode') return ['anode', 'cathode'];
+  if (kind === 'electrolytic' || kind === 'buzzer') return ['plus', 'minus'];
+  return ['a', 'b'];
+}
+
+export function swapPartPinAnchors(part: Part): void {
+  const [first, second] = partPinKeys(part.kind);
+  const pins = part.pins as unknown as Record<string, string>;
+  const held = pins[first];
+  pins[first] = pins[second];
+  pins[second] = held;
+}
+
 export const WIRE_COLORS = [
   { name: 'amber', value: '#e0a33a' },
   { name: 'red', value: '#d65b4d' },
@@ -42,9 +138,18 @@ export function wireColorValue(color: string): string {
   return match ? match.value : color;
 }
 
+const PART_ID_PREFIX: Record<PartKind, { prefix: string; upper: string }> = {
+  resistor: { prefix: 'r', upper: 'R' },
+  led: { prefix: 'd', upper: 'D' },
+  button: { prefix: 'sw', upper: 'SW' },
+  capacitor: { prefix: 'c', upper: 'C' },
+  electrolytic: { prefix: 'c', upper: 'C' },
+  diode: { prefix: 'd', upper: 'D' },
+  buzzer: { prefix: 'ls', upper: 'LS' },
+};
+
 export function nextPartId(parts: Part[], kind: PartKind): { id: string; name: string } {
-  const prefix = kind === 'resistor' ? 'r' : kind === 'led' ? 'd' : 'sw';
-  const upper = prefix === 'sw' ? 'SW' : prefix.toUpperCase();
+  const { prefix, upper } = PART_ID_PREFIX[kind] ?? PART_ID_PREFIX.resistor;
   const used = new Set(parts.map((part) => part.id));
   for (let n = 1; n < 1000; n += 1) {
     const id = `${prefix}${n}`;
@@ -62,17 +167,27 @@ export function nextWireId(wires: Wire[]): string {
   return `w${Date.now()}`;
 }
 
+const PLACEMENT_SPAN: Record<PartKind, number> = {
+  resistor: 4,
+  led: 2,
+  button: 3,
+  capacitor: 2,
+  electrolytic: 2,
+  diode: 4,
+  buzzer: 3,
+};
+
 export function pinsAtHole(kind: PartKind, holeId: string): Record<string, string> | null {
   const terminal = parseTerminalHole(holeId);
   if (!terminal) return null;
-  const span = kind === 'resistor' ? 4 : kind === 'led' ? 2 : 3;
+  const span = PLACEMENT_SPAN[kind] ?? 3;
   const { row, col } = terminal;
   const forward = col + span <= 60;
   const other = forward ? col + span : col - span;
   if (other < 1 || other > 60) return null;
   const second = `${row}${other}`;
-  if (kind === 'led') return { anode: holeId, cathode: second };
-  return { a: holeId, b: second };
+  const [firstPin, secondPin] = partPinKeys(kind);
+  return { [firstPin]: holeId, [secondPin]: second };
 }
 
 export function partPins(part: Part): string[] {
@@ -92,35 +207,93 @@ export function pinHoleForPart(part: Part, pin: string): string | undefined {
   return (part.pins as Record<string, string>)[pin];
 }
 
+function buildPart(
+  kind: PartKind,
+  id: string,
+  name: string,
+  pins: Record<string, string>,
+  fields: Record<string, unknown>,
+): Part {
+  switch (kind) {
+    case 'resistor': {
+      const part: ResistorPart = {
+        id,
+        kind: 'resistor',
+        name,
+        value: clampFinite(fields.value, 1, 10_000_000, 220),
+        pins: { a: pins.a, b: pins.b },
+      };
+      return part;
+    }
+    case 'led': {
+      const color = LED_COLORS.includes(fields.color as LedColor)
+        ? (fields.color as LedColor)
+        : 'red';
+      const part: LedPart = {
+        id,
+        kind: 'led',
+        name,
+        color,
+        pins: { anode: pins.anode, cathode: pins.cathode },
+      };
+      return part;
+    }
+    case 'button': {
+      const part: ButtonPart = {
+        id,
+        kind: 'button',
+        name,
+        pins: { a: pins.a, b: pins.b },
+        pressed: Boolean(fields.pressed),
+      };
+      return part;
+    }
+    case 'capacitor': {
+      const part: CapacitorPart = {
+        id,
+        kind: 'capacitor',
+        name,
+        capacitance_nf: clampCapacitanceNf(fields.capacitance_nf ?? 100),
+        pins: { a: pins.a, b: pins.b },
+      };
+      return part;
+    }
+    case 'electrolytic': {
+      const part: ElectrolyticPart = {
+        id,
+        kind: 'electrolytic',
+        name,
+        capacitance_uf: clampElectrolyticUf(fields.capacitance_uf ?? 10),
+        voltage: clampElectrolyticVoltage(fields.voltage ?? 25),
+        pins: { plus: pins.plus, minus: pins.minus },
+      };
+      return part;
+    }
+    case 'diode': {
+      const part: DiodePart = {
+        id,
+        kind: 'diode',
+        name,
+        model: normalizeDiodeModel(fields.model ?? '1N4007'),
+        pins: { anode: pins.anode, cathode: pins.cathode },
+      };
+      return part;
+    }
+    default: {
+      const part: BuzzerPart = {
+        id,
+        kind: 'buzzer',
+        name,
+        rated_v: normalizeBuzzerRatedV(fields.rated_v ?? 5),
+        pins: { plus: pins.plus, minus: pins.minus },
+      };
+      return part;
+    }
+  }
+}
+
 export function makePart(draft: PlaceDraft, id: string, name: string, pins: Record<string, string>): Part {
-  if (draft.kind === 'resistor') {
-    const part: ResistorPart = {
-      id,
-      kind: 'resistor',
-      name,
-      value: draft.value && draft.value > 0 ? draft.value : 220,
-      pins: { a: pins.a, b: pins.b },
-    };
-    return part;
-  }
-  if (draft.kind === 'led') {
-    const part: LedPart = {
-      id,
-      kind: 'led',
-      name,
-      color: draft.color ?? 'red',
-      pins: { anode: pins.anode, cathode: pins.cathode },
-    };
-    return part;
-  }
-  const part: ButtonPart = {
-    id,
-    kind: 'button',
-    name,
-    pins: { a: pins.a, b: pins.b },
-    pressed: false,
-  };
-  return part;
+  return buildPart(draft.kind, id, name, pins, draft as Record<string, unknown>);
 }
 
 export function makeLocalPreviewDoc(): ProjectDoc {
@@ -223,55 +396,48 @@ export function applyPatchOps(doc: ProjectDoc, ops: PatchOp[]): { applied: numbe
     }
     if (op.op === 'add_part') {
       const draft = op.part;
-      if (!draft || typeof draft !== 'object' || (draft.kind !== 'resistor' && draft.kind !== 'led' && draft.kind !== 'button')) {
+      const kind = (draft as { kind?: unknown } | null)?.kind;
+      if (
+        !draft ||
+        typeof draft !== 'object' ||
+        typeof kind !== 'string' ||
+        !PART_KINDS.includes(kind as PartKind)
+      ) {
         errors.push('add_part: invalid part kind.');
         continue;
       }
+      const partKind = kind as PartKind;
       const pins = (draft as { pins?: Record<string, string> }).pins;
       if (!pins || typeof pins !== 'object') {
         errors.push('add_part: missing pins.');
         continue;
       }
-      const idName = draft.id && !doc.parts.some((part) => part.id === draft.id)
-        ? { id: draft.id, name: draft.name || draft.id.toUpperCase() }
-        : nextPartId(doc.parts, draft.kind);
+      const [firstPin, secondPin] = partPinKeys(partKind);
       const pinsOk =
-        draft.kind === 'led'
-          ? typeof pins.anode === 'string' && typeof pins.cathode === 'string'
-          : typeof pins.a === 'string' && typeof pins.b === 'string';
+        typeof pins[firstPin] === 'string' && typeof pins[secondPin] === 'string';
       if (!pinsOk) {
         errors.push('add_part: missing pins.');
         continue;
       }
+      const normalizedPins = {
+        [firstPin]: pins[firstPin],
+        [secondPin]: pins[secondPin],
+      };
+      const idName = draft.id && !doc.parts.some((part) => part.id === draft.id)
+        ? { id: draft.id, name: draft.name || draft.id.toUpperCase() }
+        : nextPartId(doc.parts, partKind);
       const occupied = occupiedHoles(doc.parts);
-      if (Object.values(pins).some((hole) => occupied.has(hole))) {
+      if (Object.values(normalizedPins).some((hole) => occupied.has(hole))) {
         errors.push(`add_part: ${idName.name} overlaps an existing part.`);
         continue;
       }
-      const part: Part =
-        draft.kind === 'resistor'
-          ? {
-              id: idName.id,
-              kind: 'resistor',
-              name: draft.name || idName.name,
-              value: Math.min(10_000_000, Math.max(1, Number(draft.value ?? 220))),
-              pins: { a: pins.a, b: pins.b },
-            }
-          : draft.kind === 'led'
-            ? {
-                id: idName.id,
-                kind: 'led',
-                name: draft.name || idName.name,
-                color: LED_COLORS.includes(draft.color as LedColor) ? (draft.color as LedColor) : 'red',
-                pins: { anode: pins.anode, cathode: pins.cathode },
-              }
-            : {
-                id: idName.id,
-                kind: 'button',
-                name: draft.name || idName.name,
-                pins: { a: pins.a, b: pins.b },
-                pressed: Boolean((draft as { pressed?: boolean }).pressed),
-              };
+      const part = buildPart(
+        partKind,
+        idName.id,
+        draft.name || idName.name,
+        normalizedPins,
+        draft as Record<string, unknown>,
+      );
       doc.parts.push(part);
       applied += 1;
       continue;
@@ -284,17 +450,16 @@ export function applyPatchOps(doc: ProjectDoc, ops: PatchOp[]): { applied: numbe
       }
       const pins = op.pins ?? {};
       const occupied = occupiedHoles(doc.parts, part.id);
-      const expectedKeys = part.kind === 'led' ? ['anode', 'cathode'] : ['a', 'b'];
+      const expectedKeys = partPinKeys(part.kind);
       const values = expectedKeys.map((key) => pins[key]);
       if (values.some((hole) => typeof hole !== 'string' || !hole) || values.some((hole) => occupied.has(hole))) {
         errors.push(`move_part: invalid pins for ${part.name}.`);
         continue;
       }
-      if (part.kind === 'led') {
-        part.pins = { anode: pins.anode, cathode: pins.cathode };
-      } else {
-        part.pins = { a: pins.a, b: pins.b };
-      }
+      (part as unknown as { pins: Record<string, string> }).pins = {
+        [expectedKeys[0]]: pins[expectedKeys[0]],
+        [expectedKeys[1]]: pins[expectedKeys[1]],
+      };
       applied += 1;
       continue;
     }
@@ -361,8 +526,7 @@ export function applyPatchOps(doc: ProjectDoc, ops: PatchOp[]): { applied: numbe
         errors.push(`swap_led_pins: LED ${op.part_id} not found.`);
         continue;
       }
-      const anode = part.pins.anode;
-      part.pins = { anode: part.pins.cathode, cathode: anode };
+      swapPartPinAnchors(part);
       applied += 1;
       continue;
     }

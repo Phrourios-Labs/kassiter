@@ -245,6 +245,22 @@ def _measure_part(project: dict[str, Any], part_id: str, mode: str) -> dict[str,
             (item for item in result["buttons"] if item["part_id"] == part_id),
             None,
         )
+        capacitor = next(
+            (
+                item
+                for item in result.get("capacitors", [])
+                if item["part_id"] == part_id
+            ),
+            None,
+        )
+        diode = next(
+            (item for item in result.get("diodes", []) if item["part_id"] == part_id),
+            None,
+        )
+        buzzer = next(
+            (item for item in result.get("buzzers", []) if item["part_id"] == part_id),
+            None,
+        )
         if resistor is not None:
             name = resistor["name"]
             kind = "resistor"
@@ -278,6 +294,28 @@ def _measure_part(project: dict[str, Any], part_id: str, mode: str) -> dict[str,
                 note = "The button is open."
             else:
                 note = "The button is closed."
+        elif capacitor is not None:
+            name = capacitor["name"]
+            kind = str(capacitor.get("kind", "capacitor"))
+            ma = 0.0
+            volts = float(capacitor.get("voltage_drop_v", 0.0))
+            note = "A capacitor is open at DC, so its current is zero."
+            if capacitor.get("reverse"):
+                note += " It is reversed."
+            if capacitor.get("overvoltage"):
+                note += " It is over its voltage rating."
+        elif diode is not None:
+            name = diode["name"]
+            kind = "diode"
+            ma = float(diode.get("current_ma", 0.0))
+            volts = float(diode.get("voltage_drop_v", 0.0))
+            note = "The diode conducts." if diode.get("forward") else "The diode blocks."
+        elif buzzer is not None:
+            name = buzzer["name"]
+            kind = "buzzer"
+            ma = float(buzzer.get("current_ma", 0.0))
+            volts = float(buzzer.get("voltage_v", 0.0))
+            note = "The buzzer is sounding." if buzzer.get("sounding") else "The buzzer is silent."
         else:
             return _invalid(mode, f"Part {part_id} is not in the circuit.")
 

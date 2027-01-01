@@ -4,43 +4,45 @@
 
 <p align="center"><sub>An ESP32-DevKitC V4 drives an LED from IO23. The circuit check solves 5.95 mA at 3.3 V.</sub></p>
 
-Kassiter is an open electronics workshop in your browser for ESP32, Raspberry Pi Pico and Arduino boards. Pick a board, wire it on a 3D breadboard and let the circuit check catch mistakes before you touch real parts. It runs on your machine or tailnet, with no cloud account.
+Kassiter is an open electronics workshop in your browser for Arduino Uno and Nano, ESP32 and Raspberry Pi Pico boards. Pick a board, wire it on a 3D breadboard and let the circuit check catch mistakes before you touch real parts. It runs on your machine or tailnet, with no cloud account.
 
-Status: December 2026, v0.5.0. A [Phrourios Labs](https://labs.phrourios.com/) project.
+Status: December 2026, v0.6.0. A [Phrourios Labs](https://labs.phrourios.com/) project.
 
 ## Boards
 
-| | ESP32-DevKitC V4 | ESP32 DevKit V1 | Raspberry Pi Pico | Arduino Uno R3 |
-| --- | :-: | :-: | :-: | :-: |
-| 3D bench, wiring and pin names | yes | yes | yes | yes |
-| Circuit check, meter and schematic | yes, 3.3 V | yes, 3.3 V | yes, 3.3 V | yes, 5 V |
-| Warns when 5 V reaches a 3.3 V pin | yes | yes | yes | not needed |
-| Netlist, parts list and build sheet | yes | yes | yes | yes |
-| Sketch editor | yes | yes | yes | yes |
-| Compile the sketch | yes | yes | yes | yes |
-| Upload to a real board | yes | yes | yes | yes |
-| Carrier board design and exports | yes | yes | shield only | shield only |
-| Simulate the sketch on the bench | not yet | not yet | not yet | yes |
-| Case and guided lessons | not yet | not yet | not yet | yes |
+| | ESP32-DevKitC V4 | ESP32 DevKit V1 | Raspberry Pi Pico | Arduino Uno R3 | Arduino Nano |
+| --- | :-: | :-: | :-: | :-: | :-: |
+| 3D bench, wiring and pin names | yes | yes | yes | yes | yes |
+| Circuit check, meter and schematic | yes, 3.3 V | yes, 3.3 V | yes, 3.3 V | yes, 5 V | yes, 5 V |
+| Warns when 5 V reaches a 3.3 V pin | yes | yes | yes | not needed | not needed |
+| Netlist, parts list and build sheet | yes | yes | yes | yes | yes |
+| Sketch editor | yes | yes | yes | yes | yes |
+| Compile the sketch | yes | yes | yes | yes | yes |
+| Upload to a real board | yes | yes | yes | yes | yes |
+| Carrier board design and exports | yes | yes | shield only | shield only | not yet |
+| Simulate the sketch on the bench | not yet | not yet | not yet | yes | not yet |
+| Case and guided lessons | not yet | not yet | not yet | yes | not yet |
 
 Upload runs on the computer that runs the server: plug the board into that computer. On Linux your user needs access to its serial port (usually the `dialout` group). A Pico resets into BOOTSEL mode and uploads through the RPI-RP2 drive, which must mount on that computer. No upload has been tried on real hardware yet, so tell us what worked.
 
-The ESP32 DevKit V1 is the common 30-pin DOIT board with the CP2102 or CH340 USB-serial chip, which many kits (including Elegoo's) ship as their ESP32 board. Other ESP32 boards, ESP32-S3 included, need their own pin map.
+The Arduino Nano uses its 30-pin DIP layout and 5 V logic. Compile uses `arduino:avr:nano` for the newer bootloader; many Nano clones ship the older bootloader (`cpu=atmega328old`) and the upload panel does not switch it yet. The ESP32 DevKit V1 is the common 30-pin DOIT board with the CP2102 or CH340 USB-serial chip, which many kits (including Elegoo's) ship as their ESP32 board. Other ESP32 boards, ESP32-S3 included, need their own pin map.
 
-Next: more footprints and headers for carrier boards (USB-C, SMD parts, sensor breakouts), ESP32-S3 and Pico carrier boards, a 3D board preview, cases for the ESP32, and more boards. A new two-row board starts with one JSON file: see [CONTRIBUTING.md](CONTRIBUTING.md).
+Next: more footprints and headers for carrier boards (USB-C, SMD parts, sensor breakouts), ESP32-S3 and Pico carrier boards, a 3D board preview, cases for the ESP32, and more boards and modules (sensors, servos, small displays). A new two-row board starts with one JSON file: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What it does
 
-- **Breadboard bench.** Three boards and a 600-hole breadboard in Three.js. Place resistors, LEDs and buttons, route wires to holes, rails and pins, rotate the camera and select parts. No model files or remote assets.
-- **Circuit check.** DC nodal solver for board supplies, output pins at the board's own logic voltage, resistors, LEDs and buttons, with labeled nets, node voltages, part currents, supply current and probes. Detects 5 V on a 3.3 V pin, wires on the ESP32 flash pins, supply shorts, output shorts, reversed LEDs, missing current limiting, floating pins, orphan wires and overcurrent. Click an issue to reveal it on the bench.
+- **Breadboard bench.** Five boards and a 600-hole breadboard in Three.js. Place resistors, ceramic and electrolytic capacitors, diodes, buzzers, LEDs and pushbuttons, route wires to holes, rails and pins, rotate the camera and select parts. No model files or remote assets.
+- **Circuit check.** DC nodal solver for board supplies, output pins at the board's own logic voltage, resistors, capacitors, electrolytic capacitors, diodes, buzzers, LEDs and buttons, with labeled nets, node voltages, part currents, supply current and probes. Detects 5 V on a 3.3 V pin, wires on the ESP32 flash pins, supply shorts, output shorts, reversed LEDs, electrolytic capacitors and buzzers, over voltage on electrolytic capacitors and buzzers, diode overcurrent, missing current limiting, floating pins, orphan wires and overcurrent. Capacitors are open at DC; diodes use a 0.7 V silicon drop. Click an issue to reveal it on the bench.
 - **Virtual meter.** Probe any two anchors for voltage, resistance or continuity, or select a part for current and power. Resistance measurements require bench power off and state their limits.
 - **Guided lessons (Uno).** Five solver-graded lessons: Blink on Uno, Ohm's law, series resistors, parallel resistors and LED current. Each step checks the real circuit and offers a hint.
-- **Live schematic.** Generates an SVG schematic from the solved netlist with ANSI resistor, LED, pushbutton, supply and ground symbols, current labels and SVG download.
-- **Firmware (all boards; simulation on the Uno).** Edit `main.ino`, compile on the server with `arduino-cli` for the project's board (`arduino:avr:uno`, `esp32:esp32:esp32`, `esp32:esp32:esp32doit-devkit-v1` or `rp2040:rp2040:rpipico`), and upload the result to a board over USB. On the Uno the returned Intel HEX also runs in `avr8js` with Timer0/1/2; PB5 drives D13 on the bench. Compiler errors show in the panel. A built-in Blink image works on the Uno without the toolchain.
+- **Live schematic.** Generates an SVG schematic from the solved netlist with resistor, capacitor, electrolytic capacitor, diode, buzzer, LED, pushbutton, supply and ground symbols, value labels, current labels and SVG download.
+- **Firmware (all boards; simulation on the Uno).** Edit `main.ino`, compile on the server with `arduino-cli` for the project's board (`arduino:avr:uno`, `arduino:avr:nano`, `esp32:esp32:esp32`, `esp32:esp32:esp32doit-devkit-v1` or `rp2040:rp2040:rpipico`), and upload the result to a board over USB. On the Uno the returned Intel HEX also runs in `avr8js` with Timer0/1/2; PB5 drives D13 on the bench. Compiler errors show in the panel. A built-in Blink image works on the Uno without the toolchain.
 - **Carrier board design (ESP32).** Turns the bench circuit into a custom carrier board around the ESP32-DevKitC V4 or ESP32 DevKit V1. The design saves with the project: outline size, thickness, corner radius, mounting holes, module position and rotation, and each part's position and rotation. Drag parts, the module and holes in the PCB panel, rotate in 90 degree steps, add holes and watch the board checks for overlaps, overhangs and holes under the module. Exports tscircuit TSX, Gerbers, KiCad project, PCB and schematic SVG, Circuit JSON, readable netlist, BOM CSV and placement CSV.
 - **Carrier PCB (Uno).** Builds an Uno R3 shield spec from the project parts, headers and nets with fixed header positions. Same exports as the ESP32 carrier board, plus a true-scale fit check that prints on Letter or A4 paper to compare with your real board.
 - **Casing (Uno) and build review.** Generates a two-part Replicator BuildProgram with standoffs, M3 screw holes and port openings. Import a `kassiter-casing/v1` package from Replicator to check fit, alignment, openings, component clearance and print report. Build review combines circuit, firmware compile, casing, print and export checks into one Ready, Review warnings or Not ready result.
 - **Hardware probe.** Scans serial ports and compares live bench-probe readings with the saved project's expected voltages through a read-only JSON-lines protocol. The ESP32 sketch documents 3.3 V limits and divider requirements.
+- **Build guide.** The Build panel turns the saved project into numbered steps: place each part at its breadboard holes, then run each wire by color and anchor. Tick steps off as you go, print the sheet or download it as Markdown. Checks run before the parts list, and the guide says when the circuit check is clear.
+- **Local MCP endpoint.** `POST /mcp` speaks read-only MCP over Streamable HTTP for an AI chat: board and part catalog, saved projects, circuit check, build steps and BOM CSV. See [docs/MCP.md](docs/MCP.md).
 - **Local agent, camera, voice and photos.** A bounded local tool loop reads the project, checks the circuit, highlights parts, proposes patches for Apply, requests camera frames and annotates photos. Push-to-talk uses `whisper-cli`; responses can speak through local Kokoro.
 - **Local-first PWA.** Phone layout keeps the bench above a tabbed dock sheet with 44px targets and 16px inputs. A WebGL failure shows a readable fallback. Archive download and import cover the project, chat, firmware and assets.
 
@@ -51,6 +53,8 @@ Next: more footprints and headers for carrier boards (USB-C, SMD parts, sensor b
 | ![Imported casing that passes 11 fit checks, next to a Ready build review](docs/images/casing.webp) | ![Uno R3 shield layout at true scale with the printable fit check](docs/images/pcb.webp) |
 
 <p align="center"><img src="docs/images/carrier.webp" width="760" alt="ESP32 carrier board editor with a rounded outline, module socket, placed parts and board checks"></p>
+
+<p align="center"><img src="docs/images/parts-build-0.6.webp" width="760" alt="Arduino Nano bench with all seven part types, the live schematic and the step-by-step Build guide"></p>
 
 <p align="center"><img src="docs/images/mobile.webp" width="300" alt="Kassiter phone layout with a fixed bench, tabbed dock sheet and lesson selector"></p>
 
@@ -73,7 +77,7 @@ python -m kassiter_server
 Optional local toolchains:
 
 ```sh
-# Firmware compile and upload for the Uno, ESP32 and Pico
+# Firmware compile and upload for the Uno, Nano, ESP32 and Pico
 arduino-cli config add board_manager.additional_urls \
   https://espressif.github.io/arduino-esp32/package_esp32_index.json \
   https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
