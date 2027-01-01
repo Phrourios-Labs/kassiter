@@ -9,6 +9,7 @@ import {
   breadboardHolePositions,
   holeColumnX,
   isEsp32Board,
+  isNanoBoard,
   type BoardDef,
 } from './layout';
 import { UNO_CHIP } from './unoParts';
@@ -510,11 +511,12 @@ export function makeModuleTexture(board: BoardDef): THREE.CanvasTexture | null {
   const px = (x: number) => (x + board.width / 2) * scale;
   const pz = (z: number) => (z + board.depth / 2) * scale;
   const esp32 = isEsp32Board(board.template);
+  const nano = isNanoBoard(board.template);
   return makeCanvasTexture(
     Math.round(board.width * scale),
     Math.round(board.depth * scale),
     (ctx, w, h) => {
-      ctx.fillStyle = esp32 ? '#151b1a' : '#1e6a49';
+      ctx.fillStyle = esp32 ? '#151b1a' : nano ? '#2463a8' : '#1e6a49';
       ctx.fillRect(0, 0, w, h);
       ctx.textBaseline = 'middle';
       ctx.font = `600 38px ${MONO}`;

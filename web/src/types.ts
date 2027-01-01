@@ -9,6 +9,7 @@ export type LessonId =
 
 export type BoardTemplateId =
   | 'arduino-uno-r3'
+  | 'arduino-nano'
   | 'raspberry-pi-pico'
   | 'esp32-devkitc-v4'
   | 'esp32-devkit-v1';
@@ -353,4 +354,50 @@ export type PlaceDraft = {
 export type HoverAnchor = {
   id: string;
   label: string;
+};
+
+export type BuildCheckWarning = {
+  code: string;
+  severity: 'error' | 'warning' | 'info';
+  title: string;
+  message: string;
+};
+
+export type BuildAnchorRef = {
+  anchor: string;
+  label: string;
+};
+
+export type BuildPartStep = {
+  number: number;
+  kind: 'part';
+  part_id: string;
+  ref: string;
+  title: string;
+  detail: string;
+  anchors: string[];
+};
+
+export type BuildWireStep = {
+  number: number;
+  kind: 'wire';
+  wire_id: string;
+  color: string;
+  title: string;
+  detail: string;
+  from: BuildAnchorRef;
+  to: BuildAnchorRef;
+};
+
+export type BuildStep = BuildPartStep | BuildWireStep;
+
+export type BuildSteps = {
+  project_id: string;
+  project_name: string;
+  revision: number;
+  board: { template: string; name: string; instance: string };
+  counts: { parts: number; wires: number; steps: number };
+  checks: { status: CircuitStatus; warnings: BuildCheckWarning[] };
+  steps: BuildStep[];
+  markdown_filename: string;
 };

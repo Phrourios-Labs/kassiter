@@ -12,6 +12,7 @@ import kassiter_server
 from kassiter_server.boards import (
     BOARD_INSTANCES,
     BOARD_TEMPLATES,
+    ARDUINO_NANO,
     ESP32_DEVKITC_V4,
     ESP32_DEVKIT_V1,
     RASPBERRY_PI_PICO,
@@ -28,6 +29,7 @@ from kassiter_server.readiness import assess_project
 from kassiter_server.store import ProjectStore, ProjectValidationError
 
 DATA = Path(kassiter_server.__file__).parent
+NANO = "arduino-nano"
 PICO = "raspberry-pi-pico"
 ESP32 = "esp32-devkitc-v4"
 ESP32_V1 = "esp32-devkit-v1"
@@ -258,3 +260,43 @@ def test_api_answers_409_instead_of_an_uno_file(tmp_path: Path) -> None:
     compiled = client.post(base + "/firmware/compile")
     if compiled.status_code != 200:
         assert compiled.json()["error"] != "board_not_supported"
+
+
+# Both rows from the USB end, from the Arduino Nano full pinout A000005 (30/06/2021).
+NANO_TOP = "D12 D11 D10 D9 D8 D7 D6 D5 D4 D3 D2 GND RESET2 D0 D1".split()
+NANO_BOTTOM = "D13 3V3 AREF A0 A1 A2 A3 A4 A5 A6 A7 5V RESET1 GND VIN".split()
+
+
+def test_nano_pin_rows_match_the_arduino_pinout() -> None:
+    rows = _rows("arduino_nano.json")
+    assert _plain(rows["top"]["pins"]) == NANO_TOP
+    assert _plain(rows["bottom"]["pins"]) == NANO_BOTTOM
+    template = BOARD_TEMPLATES[NANO]
+    assert len(template["pins"]) == 30
+    assert BOARD_INSTANCES[NANO] == "nano-1"
+    assert template["default_output"] == "D13"
+    assert template["logic_v"] == 5.0
+    assert set(template["input_pins"]) == {"A6", "A7"}
+    assert template["supply_pins"]["5V"] == {"voltage": 5.0, "resistance": 0.1}
+
+
+def test_nano_runs_at_5v_and_refuses_uno_only_tools() -> None:
+    project = _project(NANO)
+    result = analyze_project(project)
+    assert result["status"] == "ok"
+    assert result["leds"][0]["on"]
+    assert result["leds"][0]["current_ma"] == pytest.approx(12.96, abs=0.01)
+    with pytest.raises(BoardNotSupported, match="Arduino Nano"):
+        derive_board(project)
+    with pytest.raises(BoardNotSupported, match="Arduino Nano"):
+        build_board_spec(project)
+    assert not analyze_project(_project(NANO, pin="A6"))["leds"][0]["on"]
+
+
+def test_nano_compiles_with_the_nano_target() -> None:
+    from kassiter_server.firmware_compile import BOARD_TARGETS
+
+    target = BOARD_TARGETS[NANO]
+    assert target.fqbn == "arduino:avr:nano"
+    assert target.outputs == (".hex",)
+    assert target.core == "arduino:avr"

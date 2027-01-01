@@ -2,7 +2,7 @@ import { RoundedBox } from '@react-three/drei';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { BoardPins } from './BoardPins';
-import { isEsp32Board, MODULE_SOCKET_HEIGHT, type BoardDef } from './layout';
+import { isEsp32Board, isNanoBoard, MODULE_SOCKET_HEIGHT, type BoardDef } from './layout';
 import { makeModuleTexture, moduleOutlineShape, moduleTopGeometry } from './textures';
 import { useProject } from '../state/project';
 
@@ -128,10 +128,11 @@ export function ModuleBoard({ board, position, rotation }: Props) {
   }, [board]);
 
   const esp32 = isEsp32Board(board.template);
+  const nano = isNanoBoard(board.template);
   return (
     <group position={position} rotation={rotation}>
       <mesh geometry={boardGeometry} rotation={[-Math.PI / 2, 0, 0]} castShadow receiveShadow>
-        <meshStandardMaterial color={esp32 ? '#0f1413' : '#17583c'} roughness={0.52} metalness={0.08} />
+        <meshStandardMaterial color={esp32 ? '#0f1413' : nano ? '#1c5b9c' : '#17583c'} roughness={0.52} metalness={0.08} />
       </mesh>
       <mesh
         position={[0, board.top + 0.0014, 0]}

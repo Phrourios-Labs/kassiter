@@ -1,0 +1,182 @@
+{
+  "id": "arduino-nano",
+  "instance": "nano-1",
+  "name": "Arduino Nano",
+  "short_name": "Nano",
+  "units": "mm",
+  "origin": "Board centre, seen from above with the USB socket on the left. +x points away from the USB socket, +y points to the top row.",
+  "source": "Pin rows from the Arduino Nano full pinout (A000005-full-pinout, last update 30/06/2021, top view with the USB socket at the top): left row from the USB end D13, 3V3, AREF, A0 to A7, 5V, RESET, GND, VIN; right row from the USB end D12 to D2, GND, RESET, D0/RX, D1/TX. Board outline 45 x 18 mm from the Arduino Nano documentation (the A000005 user manual gives 43.2 x 18 mm); pin rows 15.24 mm apart and 2.54 mm pitch from the user manual mechanical dimensions. Pin names D0 and D1 are the printed D0/RX and D1/TX. A6 and A7 are analog inputs only on the TQFP package and have no digital port.",
+  "logic_v": 5.0,
+  "drive_ohms": 25.0,
+  "drive_note": "Model estimate from the ATmega328P, not a datasheet value.",
+  "default_output": "D13",
+  "width_mm": 45.0,
+  "height_mm": 18.0,
+  "thickness_mm": 1.6,
+  "mounting_holes": [],
+  "rows": [
+    {
+      "side": "top",
+      "x_mm": -17.78,
+      "y_mm": 7.62,
+      "step_mm": 2.54,
+      "pins": [
+        {
+          "name": "D12",
+          "use": "gpio"
+        },
+        {
+          "name": "D11",
+          "use": "gpio",
+          "role": "PWM"
+        },
+        {
+          "name": "D10",
+          "use": "gpio",
+          "role": "PWM"
+        },
+        {
+          "name": "D9",
+          "use": "gpio",
+          "role": "PWM"
+        },
+        {
+          "name": "D8",
+          "use": "gpio"
+        },
+        {
+          "name": "D7",
+          "use": "gpio"
+        },
+        {
+          "name": "D6",
+          "use": "gpio",
+          "role": "PWM"
+        },
+        {
+          "name": "D5",
+          "use": "gpio",
+          "role": "PWM"
+        },
+        {
+          "name": "D4",
+          "use": "gpio"
+        },
+        {
+          "name": "D3",
+          "use": "gpio",
+          "role": "PWM"
+        },
+        {
+          "name": "D2",
+          "use": "gpio"
+        },
+        {
+          "name": "GND1",
+          "use": "gnd"
+        },
+        {
+          "name": "RESET2",
+          "use": "other",
+          "role": "pull low to restart"
+        },
+        {
+          "name": "D0",
+          "use": "gpio",
+          "role": "serial RX"
+        },
+        {
+          "name": "D1",
+          "use": "gpio",
+          "role": "serial TX"
+        }
+      ]
+    },
+    {
+      "side": "bottom",
+      "x_mm": -17.78,
+      "y_mm": -7.62,
+      "step_mm": 2.54,
+      "pins": [
+        {
+          "name": "D13",
+          "use": "gpio",
+          "role": "built-in LED"
+        },
+        {
+          "name": "3V3",
+          "use": "supply",
+          "voltage": 3.3,
+          "resistance": 0.5,
+          "role": "3.3 V supply, keep under 50 mA"
+        },
+        {
+          "name": "AREF",
+          "use": "other",
+          "role": "analog reference"
+        },
+        {
+          "name": "A0",
+          "use": "gpio",
+          "role": "analog in 0"
+        },
+        {
+          "name": "A1",
+          "use": "gpio",
+          "role": "analog in 1"
+        },
+        {
+          "name": "A2",
+          "use": "gpio",
+          "role": "analog in 2"
+        },
+        {
+          "name": "A3",
+          "use": "gpio",
+          "role": "analog in 3"
+        },
+        {
+          "name": "A4",
+          "use": "gpio",
+          "role": "analog in 4, I2C SDA"
+        },
+        {
+          "name": "A5",
+          "use": "gpio",
+          "role": "analog in 5, I2C SCL"
+        },
+        {
+          "name": "A6",
+          "use": "input",
+          "role": "analog in 6 only (TQFP ADC6)"
+        },
+        {
+          "name": "A7",
+          "use": "input",
+          "role": "analog in 7 only (TQFP ADC7)"
+        },
+        {
+          "name": "5V",
+          "use": "supply",
+          "voltage": 5.0,
+          "resistance": 0.1,
+          "role": "5 V supply"
+        },
+        {
+          "name": "RESET1",
+          "use": "other",
+          "role": "pull low to restart"
+        },
+        {
+          "name": "GND2",
+          "use": "gnd"
+        },
+        {
+          "name": "VIN",
+          "use": "other",
+          "role": "raw supply input, 7 to 12 V"
+        }
+      ]
+    }
+  ]
+}

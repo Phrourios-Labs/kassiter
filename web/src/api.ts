@@ -1,5 +1,6 @@
 import type {
   BoardTemplateId,
+  BuildSteps,
   AgentChatRequest,
   AgentChatResponse,
   Annotation,
@@ -25,6 +26,14 @@ export function projectExportUrl(projectId: string, file: ProjectExportFile): st
 
 export function projectArchiveUrl(projectId: string): string {
   return `/api/projects/${encodeURIComponent(projectId)}/archive.zip`;
+}
+
+export function buildStepsMarkdownUrl(projectId: string): string {
+  return `/api/projects/${encodeURIComponent(projectId)}/export/build-steps.md`;
+}
+
+export async function getBuildSteps(projectId: string): Promise<BuildSteps> {
+  return jsonRequest<BuildSteps>(`/api/projects/${encodeURIComponent(projectId)}/build-steps`);
 }
 
 export type Health = {

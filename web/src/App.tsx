@@ -14,6 +14,7 @@ import { MobileDockTabs, type MobileDockTab } from './components/MobileDockTabs'
 import { PartsTray } from './components/PartsTray';
 import { PcbPanel } from './components/PcbPanel';
 import { PhotoPanel } from './components/PhotoPanel';
+import { BuildPanel } from './components/BuildPanel';
 import { ProjectList } from './components/ProjectList';
 import { ReadinessPanel } from './components/ReadinessPanel';
 import { SchematicPanel } from './components/SchematicPanel';
@@ -360,6 +361,7 @@ export default function App() {
             <ProjectList />
             <ExportsPanel />
             <ReadinessPanel />
+            <BuildPanel />
           </div>
           <div className="dock-group" data-group="guide">
             {mode === 'learn' && (uno ? <LearnPanel /> : <UnoOnly eyebrow="Guided lesson" title="Lessons" text="The five guided lessons use the Arduino Uno. Start a Blink lesson from Projects." />)}
