@@ -1,0 +1,62 @@
+{
+  "id": "hc-sr04",
+  "name": "HC-SR04 ultrasonic distance sensor",
+  "short_name": "HC-SR04",
+  "prefix": "hc-sr04",
+  "category": "Sensors",
+  "summary": "40 kHz ultrasonic rangefinder for 2-400 cm with 5 V supply and 5 V echo output.",
+  "interface": "GPIO (trigger/echo pulses)",
+  "width_mm": 45.0,
+  "height_mm": 20.0,
+  "thickness_mm": 15.0,
+  "pcb_color": "#1b4d8a",
+  "logic_v": 5.0,
+  "inputs_5v_tolerant": true,
+  "supply": {
+    "min_v": 4.5,
+    "max_v": 5.5,
+    "nominal_v": 5.0
+  },
+  "current_ma": 15.0,
+  "pins": [
+    {
+      "name": "VCC",
+      "x_mm": 17.78,
+      "y_mm": 17.46,
+      "use": "supply",
+      "role": "5 V supply"
+    },
+    {
+      "name": "TRIG",
+      "x_mm": 20.32,
+      "y_mm": 17.46,
+      "use": "input",
+      "role": "Trigger input; send a 10 us high pulse"
+    },
+    {
+      "name": "ECHO",
+      "x_mm": 22.86,
+      "y_mm": 17.46,
+      "use": "output",
+      "role": "Echo output; pulse width is round-trip time, 5 V"
+    },
+    {
+      "name": "GND",
+      "x_mm": 25.4,
+      "y_mm": 17.46,
+      "use": "gnd",
+      "role": "Ground"
+    }
+  ],
+  "source": "ElecFreaks HC-SR04 datasheet (SparkFun copy), Tinkered HC-SR04 page and CircuitLens HC-SR04 pinout checked for the 4-pin order (VCC, TRIG, ECHO, GND), 5 V supply, 15 mA current, 45 x 20 x 15 mm board, 2-400 cm range and 5 V echo output. Pin offsets estimated from the board photo.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/hc-sr04",
+    "https://cdn.sparkfun.com/datasheets/Sensors/Proximity/HCSR04.pdf",
+    "https://circuitlens.app/pinouts/hc-sr04-ultrasonic-distance-sensor-4-pin"
+  ],
+  "notes": [
+    "VCC must be 5 V; the module is unreliable at 3.3 V.",
+    "ECHO outputs a 5 V pulse. Use a 1 kOhm/2 kOhm divider (or level shifter) before a 3.3 V GPIO.",
+    "TRIG is a 10 us high pulse; distance in cm is echo pulse width in microseconds divided by 58."
+  ]
+}

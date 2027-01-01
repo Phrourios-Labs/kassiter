@@ -1,0 +1,60 @@
+{
+  "id": "ldr",
+  "name": "LM393 photoresistor light sensor module",
+  "short_name": "LDR",
+  "prefix": "ldr",
+  "category": "Sensors",
+  "summary": "Light-dependent resistor with an LM393 comparator giving analog and threshold digital outputs, 3.3-5 V.",
+  "interface": "Analog + digital (GPIO)",
+  "width_mm": 32.0,
+  "height_mm": 14.0,
+  "thickness_mm": 1.6,
+  "pcb_color": "#1b4d8a",
+  "logic_v": 5.0,
+  "inputs_5v_tolerant": false,
+  "supply": {
+    "min_v": 3.0,
+    "max_v": 5.5,
+    "nominal_v": 5.0
+  },
+  "current_ma": null,
+  "pins": [
+    {
+      "name": "VCC",
+      "x_mm": 10.16,
+      "y_mm": 11.46,
+      "use": "supply",
+      "role": "Supply 3.3-5 V"
+    },
+    {
+      "name": "GND",
+      "x_mm": 12.7,
+      "y_mm": 11.46,
+      "use": "gnd",
+      "role": "Ground"
+    },
+    {
+      "name": "DO",
+      "x_mm": 15.24,
+      "y_mm": 11.46,
+      "use": "output",
+      "role": "Digital comparator output from the LM393; threshold set by the trimmer"
+    },
+    {
+      "name": "AO",
+      "x_mm": 17.78,
+      "y_mm": 11.46,
+      "use": "output",
+      "role": "Analog light-level voltage, 0 to VCC"
+    }
+  ],
+  "source": "FlashReady LDR LM393 module page checked for the 4-pin order (VCC, GND, DO, AO), 3.3-5 V supply, analog AO and comparator DO outputs; board outline 32 x 14 mm and pin offsets estimated from common module photos. No manufacturer datasheet covers this generic breakout; the LM393 comparator and output behaviour are described by the module guides.",
+  "source_urls": [
+    "https://flashready.in/components/ldr-module"
+  ],
+  "notes": [
+    "No manufacturer document exists for this generic LM393 LDR breakout; sources are module guides and seller photos. Board size and pin offsets are estimated.",
+    "AO and DO swing to VCC. On a 3.3 V board power the module from 3.3 V so both outputs stay within the ADC and GPIO limits.",
+    "The blue trimmer sets the DO threshold; some boards label the outputs AO/DO, others reverse the order. Check the silkscreen. Direction of DO and AO versus brightness varies between clones."
+  ]
+}

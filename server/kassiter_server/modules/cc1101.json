@@ -13,7 +13,7 @@
   "logic_v": 3.3,
   "inputs_5v_tolerant": false,
   "supply": {
-    "min_v": 3.0,
+    "min_v": 1.9,
     "max_v": 3.6,
     "nominal_v": 3.3
   },
@@ -38,7 +38,7 @@
       "x_mm": 29.21,
       "y_mm": 6.35,
       "use": "output",
-      "role": "General-purpose digital output 0"
+      "role": "General-purpose digital output 0 (also TX data input)"
     },
     {
       "name": "CSN",
@@ -59,14 +59,14 @@
       "x_mm": 26.67,
       "y_mm": 8.89,
       "use": "input",
-      "role": "SPI data in"
+      "role": "SPI data in (SI)"
     },
     {
       "name": "MISO",
       "x_mm": 29.21,
       "y_mm": 8.89,
       "use": "output",
-      "role": "SPI data out"
+      "role": "SPI data out (SO/GDO1)"
     },
     {
       "name": "GDO2",
@@ -76,11 +76,14 @@
       "role": "General-purpose digital output 2"
     }
   ],
-  "source": "SEED: pin order from common 8-pin CC1101 module pinout diagrams; catalog agent verifies and corrects with sources.",
+  "source": "Pin order and 2x4 header layout checked against the Zaitronics CC1101 module guide and TI CC1101 datasheet; supply limit 1.9-3.6 V from the Elechouse CC1101 module manual and TI datasheet. Board size 35 x 16 mm is the common module outline; pin offsets estimated from module photos.",
   "source_urls": [
-    "https://www.easybom.com/blog/a/cc1101-module-pinout-datasheet-arduino-examples"
+    "https://www.elechouse.com/elechouse/images/product/CC1101%20Wirless%20Data%20Transmittion%20Module/CC1101%20Module%20Manual.pdf",
+    "https://zaitronics.com.au/blogs/guides/cc1101-guide-instruction-manual",
+    "https://www.ti.com/lit/ds/symlink/cc1101.pdf"
   ],
   "notes": [
-    "3.3 V only. 5 V on VCC or logic pins can destroy the module."
+    "3.3 V only. The CC1101 chip and module are rated to 3.6 V maximum; 5 V on VCC or logic pins can destroy the radio.",
+    "Use a 3.3 V regulator and level shifters on a 5 V board. GDO0 and GDO2 are 3.3 V outputs."
   ]
 }

@@ -1,0 +1,68 @@
+{
+  "id": "bh1750",
+  "name": "GY-302 BH1750 light sensor module",
+  "short_name": "BH1750",
+  "prefix": "bh1750",
+  "category": "Sensors",
+  "summary": "ROHM BH1750 I2C ambient light sensor reporting lux on a GY-302 breakout with 3.3-5 V supply.",
+  "interface": "I2C",
+  "width_mm": 13.5,
+  "height_mm": 18.5,
+  "thickness_mm": 1.6,
+  "pcb_color": "#6b3fa0",
+  "logic_v": 3.3,
+  "inputs_5v_tolerant": false,
+  "supply": {
+    "min_v": 3.0,
+    "max_v": 5.5,
+    "nominal_v": 3.3
+  },
+  "current_ma": 0.12,
+  "pins": [
+    {
+      "name": "VCC",
+      "x_mm": 1.27,
+      "y_mm": 15.96,
+      "use": "supply",
+      "role": "Supply 3.0-5 V into the onboard 3.3 V regulator"
+    },
+    {
+      "name": "GND",
+      "x_mm": 3.81,
+      "y_mm": 15.96,
+      "use": "gnd",
+      "role": "Ground"
+    },
+    {
+      "name": "SCL",
+      "x_mm": 6.35,
+      "y_mm": 15.96,
+      "use": "bidirectional",
+      "role": "I2C clock; onboard 4.7 kOhm pull-up to 3.3 V"
+    },
+    {
+      "name": "SDA",
+      "x_mm": 8.89,
+      "y_mm": 15.96,
+      "use": "bidirectional",
+      "role": "I2C data; onboard 4.7 kOhm pull-up to 3.3 V"
+    },
+    {
+      "name": "ADDR",
+      "x_mm": 11.43,
+      "y_mm": 15.96,
+      "use": "input",
+      "role": "Address select: low 0x23, high 0x5C (tie to 3.3 V only)"
+    }
+  ],
+  "source": "Tinkered BH1750 page, ROHM BH1750FVI datasheet and CircuitLens/Olerast module data checked for the GY-302 5-pin order (VCC, GND, SCL, SDA, ADDR), 3.3 V regulator, 4.7 kOhm pull-ups, 1-65535 lx range, 13.5 x 18.5 mm board and 120 uA measuring current. Pin offsets estimated from board photos.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/bh1750",
+    "https://www.mouser.com/datasheet/2/348/bh1750fvi-e-186247.pdf"
+  ],
+  "notes": [
+    "VCC accepts 3.3-5 V through the onboard regulator, but the I2C pull-ups go to the regulated 3.3 V rail. I2C idles at 3.3 V and the chip is not 5 V tolerant (4.5 V absolute maximum).",
+    "I2C address 0x23 with ADDR low or open; 0x5C with ADDR tied to 3.3 V. Never tie ADDR to 5 V.",
+    "On a 5 V Uno the 3.3 V I2C high can be marginal; a level shifter gives margin."
+  ]
+}

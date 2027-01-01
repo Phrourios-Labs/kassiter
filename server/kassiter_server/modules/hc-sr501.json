@@ -1,0 +1,55 @@
+{
+  "id": "hc-sr501",
+  "name": "HC-SR501 PIR motion sensor",
+  "short_name": "HC-SR501",
+  "prefix": "hc-sr501",
+  "category": "Sensors",
+  "summary": "Passive infrared motion sensor module with 4.5-20 V supply and 3.3 V digital output.",
+  "interface": "GPIO (digital output)",
+  "width_mm": 32.0,
+  "height_mm": 24.0,
+  "thickness_mm": 18.0,
+  "pcb_color": "#1f6f43",
+  "logic_v": 3.3,
+  "inputs_5v_tolerant": false,
+  "supply": {
+    "min_v": 4.5,
+    "max_v": 20.0,
+    "nominal_v": 5.0
+  },
+  "current_ma": 0.05,
+  "pins": [
+    {
+      "name": "VCC",
+      "x_mm": 12.7,
+      "y_mm": 21.46,
+      "use": "supply",
+      "role": "Supply 4.5-20 V into the onboard 3.3 V regulator"
+    },
+    {
+      "name": "OUT",
+      "x_mm": 15.24,
+      "y_mm": 21.46,
+      "use": "output",
+      "role": "Digital motion output, 3.3 V high"
+    },
+    {
+      "name": "GND",
+      "x_mm": 17.78,
+      "y_mm": 21.46,
+      "use": "gnd",
+      "role": "Ground"
+    }
+  ],
+  "source": "Tinkered HC-SR501 page, HC-SR501 module datasheet (Rapid/Handsontec), CircuitLens PIR HC-SR501 pinout and Studiopieters guide checked for the 3-pin order (VCC, OUT, GND), 4.5-20 V supply, 3.3 V output, <50 uA quiescent current and 32 x 24 x 18 mm board. Pin offsets estimated from the board photo.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/pir-hc-sr501",
+    "https://static.rapidonline.com/pdf/74-1108_v2.pdf",
+    "https://circuitlens.app/pinouts/pir-motion-sensor-hc-sr501-3-pin"
+  ],
+  "notes": [
+    "VCC needs 4.5-20 V for the onboard regulator. A 3.3 V rail alone under-powers the module even though OUT is 3.3 V.",
+    "OUT is actively driven 0 V to 3.3 V; no level shifter or pull-up is needed on 3.3 V or 5 V boards.",
+    "Allow about 60 s after power-up for the module to settle; it can pulse HIGH up to three times during warm-up. The two trimmers set sensitivity and delay; jumper H is repeatable, L is single-shot."
+  ]
+}

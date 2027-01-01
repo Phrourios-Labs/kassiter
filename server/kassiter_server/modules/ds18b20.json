@@ -1,0 +1,57 @@
+{
+  "id": "ds18b20",
+  "name": "DS18B20 1-Wire temperature module (KY-001)",
+  "short_name": "DS18B20",
+  "prefix": "ds18b20",
+  "category": "Sensors",
+  "summary": "1-Wire digital temperature sensor on a 3-pin breakout; 3.0-5.5 V supply.",
+  "interface": "1-Wire",
+  "width_mm": 15.0,
+  "height_mm": 18.5,
+  "thickness_mm": 1.6,
+  "pcb_color": "#1b4d8a",
+  "logic_v": 5.0,
+  "inputs_5v_tolerant": true,
+  "supply": {
+    "min_v": 3.0,
+    "max_v": 5.5,
+    "nominal_v": 5.0
+  },
+  "current_ma": 1.5,
+  "pins": [
+    {
+      "name": "GND",
+      "x_mm": 5.08,
+      "y_mm": 15.96,
+      "use": "gnd",
+      "role": "Ground"
+    },
+    {
+      "name": "VCC",
+      "x_mm": 7.62,
+      "y_mm": 15.96,
+      "use": "supply",
+      "role": "Supply 3.0-5.5 V"
+    },
+    {
+      "name": "DQ",
+      "x_mm": 10.16,
+      "y_mm": 15.96,
+      "use": "bidirectional",
+      "role": "1-Wire data; needs 4.7 kOhm pull-up to VCC if not on the board"
+    }
+  ],
+  "source": "Maxim DS18B20 datasheet, Tinkered waterproof DS18B20 page, Olerast KY-001 module pinout and ESPboards KY-001 page checked for the 15 x 18.5 mm KY-001 board, 3-pin order (GND, VCC, DQ left to right), 3.0-5.5 V supply, 4.7 kOhm DQ pull-up, -55 to 125 C and 750 ms 12-bit conversion. Pin offsets estimated from the board drawing.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/ds18b20-waterproof",
+    "https://olerast.com/en/tools/pinout/ds18b20-module",
+    "https://www.espboards.dev/sensors/ky-001/",
+    "https://www.analog.com/media/en/technical-documentation/data-sheets/ds18b20.pdf"
+  ],
+  "notes": [
+    "A 4.7 kOhm pull-up resistor from DQ to VCC is required for the 1-Wire bus on a bare TO-92 sensor or waterproof probe. KY-001 breakouts usually carry the resistor and an LED; some clones omit it, so check the board.",
+    "The waterproof probe version has three flying leads: red VDD, black or blue GND, yellow or white DQ. Wire colours vary by batch.",
+    "Several DS18B20 sensors can share one DQ line; each has a unique 64-bit ROM code. A 12-bit conversion takes up to 750 ms.",
+    "Power from 3.3 V and pull DQ to 3.3 V on a 3.3 V board."
+  ]
+}

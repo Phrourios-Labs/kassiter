@@ -1,0 +1,61 @@
+{
+  "id": "ssd1306",
+  "name": "SSD1306 0.96 inch I2C OLED 128x64",
+  "short_name": "SSD1306",
+  "prefix": "ssd1306",
+  "category": "Displays",
+  "summary": "0.96 inch 128x64 monochrome OLED display on SSD1306 with a 4-pin I2C header and 3.3-5 V supply.",
+  "interface": "I2C",
+  "width_mm": 27.3,
+  "height_mm": 27.8,
+  "thickness_mm": 3.5,
+  "pcb_color": "#1b4d8a",
+  "logic_v": 3.3,
+  "inputs_5v_tolerant": false,
+  "supply": {
+    "min_v": 3.0,
+    "max_v": 5.5,
+    "nominal_v": 3.3
+  },
+  "current_ma": null,
+  "pins": [
+    {
+      "name": "GND",
+      "x_mm": 10.16,
+      "y_mm": 2.54,
+      "use": "gnd",
+      "role": "Ground"
+    },
+    {
+      "name": "VCC",
+      "x_mm": 12.7,
+      "y_mm": 2.54,
+      "use": "supply",
+      "role": "Supply 3.3-5 V into the onboard 3.3 V regulator"
+    },
+    {
+      "name": "SCL",
+      "x_mm": 15.24,
+      "y_mm": 2.54,
+      "use": "bidirectional",
+      "role": "I2C clock; onboard pull-up to 3.3 V"
+    },
+    {
+      "name": "SDA",
+      "x_mm": 17.78,
+      "y_mm": 2.54,
+      "use": "bidirectional",
+      "role": "I2C data; onboard pull-up to 3.3 V"
+    }
+  ],
+  "source": "Tinkered OLED 128x64 page, SSD1306 datasheet and common 0.96 inch module pinout checked for the 4-pin order (GND, VCC, SCL, SDA), 3.3-5 V supply via onboard regulator, 3.3 V I2C pull-ups, I2C address 0x3C/0x3D and 27.3 x 27.8 mm module size. Pin offsets estimated from board photos.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/oled-128x64",
+    "https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf"
+  ],
+  "notes": [
+    "Onboard regulator and pull-ups: VCC accepts 3.3-5 V, but SDA/SCL idle at 3.3 V and the SSD1306 I/O absolute maximum is 3.6 V. Do not add external pull-ups to 5 V.",
+    "I2C address 0x3C by default, 0x3D with SA0 high. Some modules have address solder pads.",
+    "Pin order varies between clones (GND-VCC-SCL-SDA or VCC-GND-SCL-SDA). Check the silkscreen; reversed power destroys the module."
+  ]
+}

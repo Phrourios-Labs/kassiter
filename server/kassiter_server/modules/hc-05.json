@@ -1,0 +1,77 @@
+{
+  "id": "hc-05",
+  "name": "HC-05 Bluetooth serial module",
+  "short_name": "HC-05",
+  "prefix": "hc-05",
+  "category": "Wireless",
+  "summary": "Bluetooth 2.0 serial port module (ZS-040 carrier) with 3.6-6 V supply and 3.3 V UART logic.",
+  "interface": "UART",
+  "width_mm": 16.51,
+  "height_mm": 36.83,
+  "thickness_mm": 1.6,
+  "pcb_color": "#1b4d8a",
+  "logic_v": 3.3,
+  "inputs_5v_tolerant": false,
+  "supply": {
+    "min_v": 3.6,
+    "max_v": 6.0,
+    "nominal_v": 5.0
+  },
+  "current_ma": 30.0,
+  "pins": [
+    {
+      "name": "STATE",
+      "x_mm": 2.54,
+      "y_mm": 34.29,
+      "use": "output",
+      "role": "High when paired/connected (3.3 V)"
+    },
+    {
+      "name": "RXD",
+      "x_mm": 5.08,
+      "y_mm": 34.29,
+      "use": "input",
+      "role": "UART receive; 3.3 V only, divide a 5 V TX"
+    },
+    {
+      "name": "TXD",
+      "x_mm": 7.62,
+      "y_mm": 34.29,
+      "use": "output",
+      "role": "UART transmit, 3.3 V"
+    },
+    {
+      "name": "GND",
+      "x_mm": 10.16,
+      "y_mm": 34.29,
+      "use": "gnd",
+      "role": "Ground"
+    },
+    {
+      "name": "VCC",
+      "x_mm": 12.7,
+      "y_mm": 34.29,
+      "use": "supply",
+      "role": "Supply 3.6-6 V into the onboard regulator"
+    },
+    {
+      "name": "EN",
+      "x_mm": 15.24,
+      "y_mm": 34.29,
+      "use": "input",
+      "role": "EN/KEY: high at power-up enters AT mode"
+    }
+  ],
+  "source": "Olerast HC-05 ZS-040 pinout and Tinkered HC-05 page checked for the 16.51 x 36.83 mm board, 6-pin header order (STATE, RXD, TXD, GND, VCC, EN left to right with the antenna at the top), 3.6-6 V supply, 3.3 V UART logic, default 9600 baud data and 38400 baud AT mode. Pin offsets estimated from the board drawing.",
+  "source_urls": [
+    "https://olerast.com/en/tools/pinout/hc-05-zs-040",
+    "https://www.tinkered.ai/components/hc-05",
+    "https://components101.com/sites/default/files/component_datasheet/HC-05%20Datasheet.pdf"
+  ],
+  "notes": [
+    "Supply 3.6-6 V on the ZS-040 carrier. Do not power VCC from 3.3 V.",
+    "UART pins are 3.3 V logic. Put a 1 kOhm/2 kOhm divider on RXD when driving from a 5 V board; TXD at 3.3 V reads as high on a 5 V board.",
+    "Default pairing PIN 1234. Hold EN high while powering up for AT command mode at 38400 baud; data mode is 9600 baud.",
+    "The bare HC-05 chip module is 3.0-4.2 V; this entry models the common ZS-040 carrier."
+  ]
+}

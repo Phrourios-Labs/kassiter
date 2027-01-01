@@ -1,0 +1,64 @@
+{
+  "id": "ds3231",
+  "name": "DS3231 precision RTC module (ZS-042)",
+  "short_name": "DS3231",
+  "prefix": "ds3231",
+  "category": "Storage & time",
+  "summary": "Temperature-compensated I2C real-time clock module with backup battery holder, 3.3-5 V supply.",
+  "interface": "I2C",
+  "width_mm": 38.5,
+  "height_mm": 22.0,
+  "thickness_mm": 13.0,
+  "pcb_color": "#1b4d8a",
+  "logic_v": 5.0,
+  "inputs_5v_tolerant": true,
+  "supply": {
+    "min_v": 3.0,
+    "max_v": 5.5,
+    "nominal_v": 5.0
+  },
+  "current_ma": 0.3,
+  "pins": [
+    {
+      "name": "VCC",
+      "x_mm": 12.7,
+      "y_mm": 19.46,
+      "use": "supply",
+      "role": "Supply 3.3-5 V"
+    },
+    {
+      "name": "GND",
+      "x_mm": 15.24,
+      "y_mm": 19.46,
+      "use": "gnd",
+      "role": "Ground"
+    },
+    {
+      "name": "SDA",
+      "x_mm": 17.78,
+      "y_mm": 19.46,
+      "use": "bidirectional",
+      "role": "I2C data; onboard pull-ups"
+    },
+    {
+      "name": "SCL",
+      "x_mm": 20.32,
+      "y_mm": 19.46,
+      "use": "bidirectional",
+      "role": "I2C clock; onboard pull-ups"
+    }
+  ],
+  "source": "Analog Devices DS3231 datasheet, Tinkered DS3231 RTC page, MCU Atlas ZS-042 dimensions and SolderHub/LME pinout guides checked for 2.3-5.5 V operation, fixed I2C address 0x68, onboard pull-ups, 38.5 x 22 mm board (13 mm over the coin-cell holder) and the 4-pin I2C header (VCC, GND, SDA, SCL). Pin offsets estimated from board photos.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/ds3231-rtc",
+    "https://www.analog.com/media/en/technical-documentation/data-sheets/ds3231.pdf",
+    "https://mcuatlas.com/parts/ds3231-rtc/",
+    "https://lastminuteengineers.com/ds3231-rtc-arduino-tutorial/"
+  ],
+  "notes": [
+    "The common ZS-042 also has a 6-pin header carrying 32K, SQW, SCL, SDA, VCC and GND, and a 4-pin pass-through I2C header at the other end. Only the 4-pin I2C header (VCC, GND, SDA, SCL) is modelled here; 32K and SQW are optional outputs on the 6-pin header.",
+    "ZS-042 boards include a charging resistor and diode for a rechargeable LIR2032. Fitting a non-rechargeable CR2032 without removing the resistor is a fire and leak hazard.",
+    "The DS3231 runs from 2.3 to 5.5 V and SDA/SCL tolerate pull-ups to 5.5 V, so the module works with 3.3 V and 5 V boards. Onboard pull-ups are fitted; do not add external ones.",
+    "I2C address 0x68 (fixed). Many boards also carry an AT24C32 EEPROM at 0x57."
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "id": "dht22",
+  "name": "DHT22 / AM2302 temperature and humidity module",
+  "short_name": "DHT22",
+  "prefix": "dht22",
+  "category": "Sensors",
+  "summary": "Calibrated digital temperature and humidity sensor on a 3-pin module; 3.3-5.5 V supply.",
+  "interface": "1-Wire (DHT single-wire)",
+  "width_mm": 20.0,
+  "height_mm": 31.5,
+  "thickness_mm": 1.6,
+  "pcb_color": "#1b4d8a",
+  "logic_v": 5.0,
+  "inputs_5v_tolerant": true,
+  "supply": {
+    "min_v": 3.3,
+    "max_v": 5.5,
+    "nominal_v": 5.0
+  },
+  "current_ma": 1.5,
+  "pins": [
+    {
+      "name": "VCC",
+      "x_mm": 7.62,
+      "y_mm": 28.96,
+      "use": "supply",
+      "role": "Supply 3.3-5.5 V",
+      "label": "+"
+    },
+    {
+      "name": "DATA",
+      "x_mm": 10.16,
+      "y_mm": 28.96,
+      "use": "bidirectional",
+      "role": "Single-wire data; onboard pull-up to VCC",
+      "label": "OUT"
+    },
+    {
+      "name": "GND",
+      "x_mm": 12.7,
+      "y_mm": 28.96,
+      "use": "gnd",
+      "role": "Ground",
+      "label": "-"
+    }
+  ],
+  "source": "Aosong AM2302/DHT22 datasheet, Tinkered DHT22 page and Olerast DHT22 module pinout checked for the 3-pin module order (+, out, - left to right), 3.3-5.5 V supply, 0-100% RH, -40 to 80 C, 2 s minimum read interval, and 1-1.5 mA measuring current. Board size 20 x 31.5 mm and pin offsets are from Olerast's board drawing (approximate).",
+  "source_urls": [
+    "https://www.tinkered.ai/components/dht22",
+    "https://olerast.com/en/tools/pinout/dht22-module",
+    "https://solderhub.com/sensors/dht22"
+  ],
+  "notes": [
+    "The 3-pin module includes the pull-up resistor (and usually a capacitor); the bare 4-pin sensor needs a 4.7-10 kOhm pull-up from DATA to VCC.",
+    "Pin order on 3-pin modules varies between sellers and may be labelled S/+/-, VCC/DATA/GND or +/OUT/-; check the silkscreen. Swapping VCC and GND destroys the sensor.",
+    "Power from 3.3 V on a 3.3 V board so the DATA pull-up never drives 5 V into a 3.3 V GPIO.",
+    "Poll no more than once every 2 seconds. DHT single-wire is not Dallas 1-Wire."
+  ]
+}

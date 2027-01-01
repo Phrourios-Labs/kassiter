@@ -1,0 +1,90 @@
+{
+  "id": "rc522",
+  "name": "RC522 13.56 MHz RFID reader",
+  "short_name": "RC522",
+  "prefix": "rc522",
+  "category": "NFC/RFID",
+  "summary": "13.56 MHz MIFARE reader/writer on SPI; 3.3 V only.",
+  "interface": "SPI",
+  "width_mm": 60.0,
+  "height_mm": 40.0,
+  "thickness_mm": 1.6,
+  "pcb_color": "#1b4d8a",
+  "logic_v": 3.3,
+  "inputs_5v_tolerant": false,
+  "supply": {
+    "min_v": 2.5,
+    "max_v": 3.6,
+    "nominal_v": 3.3
+  },
+  "current_ma": null,
+  "pins": [
+    {
+      "name": "SDA",
+      "x_mm": 20.32,
+      "y_mm": 2.54,
+      "use": "input",
+      "role": "SPI chip select (SS), active low; also I2C data in other modes"
+    },
+    {
+      "name": "SCK",
+      "x_mm": 22.86,
+      "y_mm": 2.54,
+      "use": "input",
+      "role": "SPI clock"
+    },
+    {
+      "name": "MOSI",
+      "x_mm": 25.4,
+      "y_mm": 2.54,
+      "use": "input",
+      "role": "SPI data in"
+    },
+    {
+      "name": "MISO",
+      "x_mm": 27.94,
+      "y_mm": 2.54,
+      "use": "output",
+      "role": "SPI data out"
+    },
+    {
+      "name": "IRQ",
+      "x_mm": 30.48,
+      "y_mm": 2.54,
+      "use": "output",
+      "role": "Interrupt output, optional"
+    },
+    {
+      "name": "GND",
+      "x_mm": 33.02,
+      "y_mm": 2.54,
+      "use": "gnd",
+      "role": "Ground"
+    },
+    {
+      "name": "RST",
+      "x_mm": 35.56,
+      "y_mm": 2.54,
+      "use": "input",
+      "role": "Reset input, active low"
+    },
+    {
+      "name": "3V3",
+      "x_mm": 38.1,
+      "y_mm": 2.54,
+      "use": "supply",
+      "role": "3.3 V supply (max 3.6 V)",
+      "label": "3V3"
+    }
+  ],
+  "source": "Tinkered RC522 page and CircuitLens RFID-RC522 pinout checked for the 8-pin header order (SDA, SCK, MOSI, MISO, IRQ, GND, RST, 3V3), 2.5-3.6 V supply and 3.3 V logic; board size 39.7 x 59.9 mm from Tinkered and about 60 x 40 mm from CircuitLens. Header offsets estimated from board photos.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/rfid-rc522",
+    "https://circuitlens.app/pinouts/rfid-rc522-reader-spi"
+  ],
+  "notes": [
+    "3.3 V only. The MFRC522 inputs are rated to I/O supply plus 0.5 V; use level shifting on SDA, SCK, MOSI and RST with a 5 V Arduino.",
+    "The SDA pin is the SPI chip select, not I2C data, in the usual SPI wiring.",
+    "IRQ is optional and can stay unwired for polled reads."
+  ]
+}

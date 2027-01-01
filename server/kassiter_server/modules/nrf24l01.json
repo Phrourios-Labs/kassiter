@@ -1,0 +1,91 @@
+{
+  "id": "nrf24l01",
+  "name": "NRF24L01+ PA/LNA 2.4 GHz transceiver",
+  "short_name": "NRF24L01+",
+  "prefix": "nrf24l01",
+  "category": "Radio",
+  "summary": "2.4 GHz SPI radio module with power amplifier, low-noise amplifier and SMA antenna; 3.3 V only.",
+  "interface": "SPI",
+  "width_mm": 15.5,
+  "height_mm": 41.0,
+  "thickness_mm": 1.6,
+  "pcb_color": "#1f5f8f",
+  "logic_v": 3.3,
+  "inputs_5v_tolerant": true,
+  "supply": {
+    "min_v": 1.9,
+    "max_v": 3.6,
+    "nominal_v": 3.3
+  },
+  "current_ma": 115.0,
+  "pins": [
+    {
+      "name": "GND",
+      "x_mm": 2.54,
+      "y_mm": 2.54,
+      "use": "gnd",
+      "role": "Ground (pin 1, square pad)"
+    },
+    {
+      "name": "CE",
+      "x_mm": 5.08,
+      "y_mm": 2.54,
+      "use": "input",
+      "role": "Chip enable, transmit/receive control (pin 3)"
+    },
+    {
+      "name": "SCK",
+      "x_mm": 7.62,
+      "y_mm": 2.54,
+      "use": "input",
+      "role": "SPI clock (pin 5)"
+    },
+    {
+      "name": "MISO",
+      "x_mm": 10.16,
+      "y_mm": 2.54,
+      "use": "output",
+      "role": "SPI data out (pin 7)"
+    },
+    {
+      "name": "VCC",
+      "x_mm": 2.54,
+      "y_mm": 5.08,
+      "use": "supply",
+      "role": "3.3 V supply, max 3.6 V (pin 2)"
+    },
+    {
+      "name": "CSN",
+      "x_mm": 5.08,
+      "y_mm": 5.08,
+      "use": "input",
+      "role": "SPI chip select, active low (pin 4)"
+    },
+    {
+      "name": "MOSI",
+      "x_mm": 7.62,
+      "y_mm": 5.08,
+      "use": "input",
+      "role": "SPI data in (pin 6)"
+    },
+    {
+      "name": "IRQ",
+      "x_mm": 10.16,
+      "y_mm": 5.08,
+      "use": "output",
+      "role": "Interrupt output, active low (pin 8)"
+    }
+  ],
+  "source": "Tinkered nRF24L01+ PA+LNA page, CircuitLens nRF24L01 2x4 header pinout and Olerast nRF24L01+PA+LNA board pinout checked for the 15.5 x 41 mm board, 2x4 header pin order (GND, VCC, CE, CSN, SCK, MOSI, MISO, IRQ), 1.9-3.6 V supply, 5 V tolerant inputs when VDD is 2.7-3.3 V, and 90-115 mA peak transmit current. Pin offsets estimated from the board drawing.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/nrf24l01-pa-lna",
+    "https://circuitlens.app/pinouts/nrf24l01-2-4ghz-radio-2x4-header",
+    "https://olerast.com/en/tools/pinout/nrf24l01-pa-lna"
+  ],
+  "notes": [
+    "3.3 V only. VCC is rated 1.9-3.6 V; 5 V destroys the radio. Put a 10 uF capacitor across VCC and GND at the module.",
+    "The PA/LNA draws about 90-115 mA in transmit bursts, more than an Uno 3.3 V pin is rated for; use a separate 3.3 V regulator.",
+    "nRF24L01+ inputs are 5 V tolerant while VDD is 2.7-3.3 V. MISO and IRQ swing to 3.3 V.",
+    "Use a 2.54 mm 2x4 header or adapter; the module does not straddle a breadboard centre channel."
+  ]
+}
