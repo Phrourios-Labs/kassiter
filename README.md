@@ -54,6 +54,8 @@ Next: more footprints and headers for carrier boards (USB-C, SMD parts, sensor b
 
 <p align="center"><img src="docs/images/carrier.webp" width="760" alt="ESP32 carrier board editor with a rounded outline, module socket, placed parts and board checks"></p>
 
+<p align="center"><img src="docs/images/parts-build-0.6.webp" width="760" alt="Arduino Nano bench with all seven part types, the live schematic and the step-by-step Build guide"></p>
+
 <p align="center"><img src="docs/images/mobile.webp" width="300" alt="Kassiter phone layout with a fixed bench, tabbed dock sheet and lesson selector"></p>
 
 ## Quick start
