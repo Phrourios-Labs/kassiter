@@ -15,6 +15,7 @@ Checked 2026-12-28; updated 2026-12-29. Kassiter takes behaviour and architectur
 | `RephilStudios/Breadboard-3D` | 0 | none | Single-page breadboard with a local Ollama circuit prompt. | No licence. |
 | `GeneralElectrician/interactive-circuit-simulator` | 0 | none | Three.js breadboard with modified nodal analysis and LED current lighting. | No licence. |
 | `ShafinRME/robosim-studio` | 1 | MIT | Early circuit lab with a broad roadmap. | Very early. |
+| `boraiks/circuitplan.com` | 447 | AGPL-3.0 | Schematic photo, KiCad, LTspice and SPICE import into a step-by-step breadboard build; a catalog of 466 datasheet-checked parts and 48 modules; checks before power; sharing and MCP. | Do not copy code, catalog files or text: the licence is AGPL-3.0. Kassiter writes its own solver, parts and build guide and offers them local-first, with a 3D bench, firmware, PCB and casing it does not have. |
 | `wokwi/wokwi-elements` | 278 | MIT | Web components for electronics part visuals. Wokwi simulator itself is closed. | 2D part visuals, not a 3D bench. |
 | `tscircuit/tscircuit` | 3.2k | MIT | Electronics as code with a 3D PCB viewer. | PCB-first, not breadboard-first. |
 
