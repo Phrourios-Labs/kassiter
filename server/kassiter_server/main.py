@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict
 from . import __version__
 from .agent import AgentRuntime
 from .api_agent import router as agent_router
+from .api_build import router as build_router
 from .api_fabrication import router as fabrication_router
 from .api_firmware import router as firmware_router
 from .api_hardware import router as hardware_router
@@ -23,6 +24,7 @@ from .api_readiness import router as readiness_router
 from .boards import BoardNotSupported
 from .circuit import analyze_project
 from .config import Settings
+from .mcp_server import router as mcp_router
 from .origin_guard import OriginGuard
 from .store import ProjectStore
 
@@ -95,6 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content={"error": "board_not_supported", "message": str(exc)},
         )
 
+    app.include_router(build_router)
     app.include_router(fabrication_router)
     app.include_router(firmware_router)
     app.include_router(hardware_router)
@@ -104,6 +107,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(mechanical_router)
     app.include_router(projects_router)
     app.include_router(agent_router)
+    app.include_router(mcp_router)
 
     if settings.web_dist.is_dir():
         app.mount("/", StaticFiles(directory=settings.web_dist, html=True), name="web")
