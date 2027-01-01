@@ -17,6 +17,7 @@ from kassiter_server.main import create_app
 TOOL_NAMES = [
     "list_boards",
     "list_parts",
+    "list_modules",
     "list_projects",
     "read_project",
     "check_circuit",
@@ -192,7 +193,7 @@ def test_tools_list_definitions(client: TestClient) -> None:
     by_name = {tool["name"]: tool for tool in tools}
     for name in ("read_project", "check_circuit", "build_steps", "bom_csv"):
         assert by_name[name]["inputSchema"]["required"] == ["project_id"]
-    for name in ("list_boards", "list_parts", "list_projects"):
+    for name in ("list_boards", "list_parts", "list_modules", "list_projects"):
         assert "required" not in by_name[name]["inputSchema"]
 
 
@@ -284,6 +285,7 @@ def test_tool_check_circuit(client: TestClient) -> None:
         "capacitors",
         "diodes",
         "buzzers",
+        "modules",
         "probes",
     }
     assert data["status"] == "off"
@@ -434,6 +436,7 @@ def test_no_tool_mutates_a_stored_project(client: TestClient) -> None:
     calls = [
         ("list_boards", None),
         ("list_parts", None),
+        ("list_modules", None),
         ("list_projects", None),
         ("read_project", {"project_id": project_id}),
         ("check_circuit", {"project_id": project_id}),

@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import archive, lessons, mechanical, pcb_design
+from . import archive, breadboards, lessons, mechanical, modules, pcb_design
 from .boards import BOARD_INSTANCES, BOARD_TEMPLATES
 
 __all__ = [
@@ -263,6 +263,24 @@ def _validate_project_shape(project: dict[str, Any]) -> None:
     for key in ("boards", "parts", "wires", "attachments", "notes"):
         if key not in project or not isinstance(project[key], list):
             raise ProjectValidationError(f"Project {key} must be a list.")
+    breadboard = project.get("breadboard", breadboards.DEFAULT_BREADBOARD)
+    if not isinstance(breadboard, str) or breadboard not in breadboards.GEOMETRY:
+        raise ProjectValidationError("Project breadboard must be '600' or '400'.")
+    project["breadboard"] = breadboard
+    board_ids = {
+        board["id"]
+        for board in project["boards"]
+        if isinstance(board, dict) and isinstance(board.get("id"), str)
+    }
+    if "modules" in project:
+        try:
+            modules.validate_module_instances(
+                project["modules"], board_ids=board_ids
+            )
+        except modules.ModuleValidationError as exc:
+            raise ProjectValidationError(str(exc)) from exc
+    else:
+        project["modules"] = []
     if not isinstance(project.get("bench"), dict):
         raise ProjectValidationError("Project bench must be an object.")
     if "firmware" in project:
@@ -480,6 +498,7 @@ class ProjectStore:
         name: str | None = None,
         template: str = "blink-uno",
         board: str = DEFAULT_BOARD,
+        breadboard: str = breadboards.DEFAULT_BREADBOARD,
     ) -> dict[str, Any]:
         if not isinstance(template, str) or template not in _TEMPLATES:
             raise ProjectValidationError(f"Unknown template: {template!r}")
@@ -487,6 +506,14 @@ class ProjectStore:
             raise ProjectValidationError(f"Unknown board: {board!r}")
         if template == "blink-uno" and board != DEFAULT_BOARD:
             raise ProjectValidationError("The Blink lesson uses the Arduino Uno R3.")
+        try:
+            breadboard = breadboards.normalize_size(breadboard)
+        except ValueError as exc:
+            raise ProjectValidationError(str(exc)) from exc
+        if template == "blink-uno" and breadboard != breadboards.DEFAULT_BREADBOARD:
+            raise ProjectValidationError(
+                "The Blink lesson uses the 600-point breadboard."
+            )
         if name is not None and not isinstance(name, str):
             raise ProjectValidationError("Project name must be a string.")
         spec = _TEMPLATES[template]
@@ -517,6 +544,8 @@ class ProjectStore:
                 "updated_at": now,
                 "revision": 1,
                 "boards": [_board_entry(board)],
+                "breadboard": breadboard,
+                "modules": [],
                 "parts": [],
                 "wires": [],
                 "bench": copy.deepcopy(spec["bench"]),

@@ -20,11 +20,11 @@ import math
 import re
 from typing import Any
 
+from . import breadboards
 from .boards import BOARD_TEMPLATES, BoardTemplate
 from .circuit import LED_VF, analyze_project
+from .modules import MODULES, pin_label
 
-_HOLE_RE = re.compile(r"^([a-j])([1-9]|[1-5][0-9]|60)$")
-_RAIL_RE = re.compile(r"^(TR|TB|BR|BN)([1-9]|[1-4][0-9]|50)$")
 _PART_ID_RE = re.compile(r"^[a-z0-9-]+$")
 
 REQUIRED_PINS: dict[str, tuple[str, ...]] = {
@@ -259,15 +259,60 @@ def _board_info(project: dict[str, Any]) -> dict[str, Any]:
     return {"template": template_id, "name": name, "instance": instance}
 
 
-def _is_valid_anchor(anchor: Any, board_map: dict[str, BoardTemplate]) -> bool:
+def _module_context(
+    project: dict[str, Any],
+) -> tuple[dict[str, dict[str, Any]], set[str]]:
+    """Return valid module instances by id and board ids on the project."""
+    board_ids: set[str] = set()
+    raw_boards = project.get("boards")
+    if isinstance(raw_boards, list):
+        for entry in raw_boards:
+            if isinstance(entry, dict) and isinstance(entry.get("id"), str):
+                board_ids.add(entry["id"])
+    modules: dict[str, dict[str, Any]] = {}
+    raw_modules = project.get("modules")
+    if isinstance(raw_modules, list):
+        for entry in raw_modules:
+            if not isinstance(entry, dict):
+                continue
+            module_id = entry.get("id")
+            template_id = entry.get("template")
+            if (
+                not isinstance(module_id, str)
+                or _PART_ID_RE.fullmatch(module_id) is None
+            ):
+                continue
+            if module_id in board_ids or module_id in modules:
+                continue
+            if not isinstance(template_id, str) or template_id not in MODULES:
+                continue
+            template = MODULES[template_id]
+            modules[module_id] = {
+                "id": module_id,
+                "template_id": template_id,
+                "template": template,
+                "pins": {pin["name"]: pin for pin in template["pins"]},
+            }
+    return modules, board_ids
+
+
+def _is_valid_anchor(
+    anchor: Any,
+    board_map: dict[str, BoardTemplate],
+    modules: dict[str, dict[str, Any]],
+    size: str,
+) -> bool:
     if not isinstance(anchor, str):
         return False
-    if _HOLE_RE.match(anchor) is not None or _RAIL_RE.match(anchor) is not None:
+    if breadboards.is_grid_anchor(anchor, size):
         return True
     if ":" in anchor:
         board_id, _, pin = anchor.partition(":")
         template = board_map.get(board_id)
         if template is not None and pin in template["pins"]:
+            return True
+        module = modules.get(board_id)
+        if module is not None and pin in module["pins"]:
             return True
     return False
 
@@ -276,10 +321,12 @@ def _anchor_label(
     anchor: str,
     labels: dict[str, str],
     pins_by_instance: dict[str, tuple[str, ...]],
+    modules: dict[str, dict[str, Any]],
+    size: str,
 ) -> str:
-    if _HOLE_RE.match(anchor) is not None:
+    if breadboards.is_hole(anchor, size):
         return f"breadboard hole {anchor}"
-    rail = _RAIL_RE.match(anchor)
+    rail = breadboards.rail_match(anchor, size)
     if rail is not None:
         return f"{_RAIL_LABELS[rail.group(1)]} {rail.group(2)}"
     if ":" in anchor:
@@ -288,6 +335,10 @@ def _anchor_label(
             known_pins = pins_by_instance.get(instance)
             if known_pins is None or pin in known_pins:
                 return f"{labels[instance]} pin {pin}"
+        module = modules.get(instance)
+        if module is not None and pin in module["pins"]:
+            template = module["template"]
+            return f"{template['short_name']} {pin_label(module['pins'][pin])}"
     return anchor
 
 
@@ -349,12 +400,15 @@ def _part_detail(
     anchors: list[str],
     labels: dict[str, str],
     pins_by_instance: dict[str, tuple[str, ...]],
+    modules: dict[str, dict[str, Any]],
+    size: str,
 ) -> str:
-    if all(_HOLE_RE.match(anchor) is not None for anchor in anchors):
+    if all(breadboards.is_hole(anchor, size) for anchor in anchors):
         word = "hole" if len(anchors) == 1 else "holes"
         return f"Breadboard {word} {' and '.join(anchors)}."
     text = " and ".join(
-        _anchor_label(anchor, labels, pins_by_instance) for anchor in anchors
+        _anchor_label(anchor, labels, pins_by_instance, modules, size)
+        for anchor in anchors
     )
     return f"{text[0].upper()}{text[1:]}."
 
@@ -364,6 +418,8 @@ def _part_steps(
     board_map: dict[str, BoardTemplate],
     labels: dict[str, str],
     pins_by_instance: dict[str, tuple[str, ...]],
+    modules: dict[str, dict[str, Any]],
+    size: str,
 ) -> list[dict[str, Any]]:
     steps: list[dict[str, Any]] = []
     raw_parts = project.get("parts")
@@ -389,7 +445,7 @@ def _part_steps(
         anchors: list[str] = []
         for pin_name in REQUIRED_PINS[part["kind"]]:
             anchor = pins.get(pin_name)
-            if _is_valid_anchor(anchor, board_map):
+            if _is_valid_anchor(anchor, board_map, modules, size):
                 anchors.append(anchor)
         if not anchors:
             continue
@@ -402,8 +458,37 @@ def _part_steps(
                 "part_id": part_id,
                 "ref": ref,
                 "title": f"Place {ref} ({label})",
-                "detail": _part_detail(anchors, labels, pins_by_instance),
+                "detail": _part_detail(
+                    anchors, labels, pins_by_instance, modules, size
+                ),
                 "anchors": anchors,
+            }
+        )
+    return steps
+
+
+def _module_steps(
+    modules: dict[str, dict[str, Any]],
+) -> list[dict[str, Any]]:
+    steps: list[dict[str, Any]] = []
+    for module in modules.values():
+        template = module["template"]
+        ref = template["short_name"]
+        supply = template["supply"]
+        steps.append(
+            {
+                "number": 0,
+                "kind": "module",
+                "module_id": module["id"],
+                "ref": ref,
+                "title": f"Place module {ref} beside the breadboard.",
+                "detail": (
+                    f"{template['name']} ({module['template_id']}); "
+                    f"{template['interface']}; "
+                    f"{supply['min_v']:g} to {supply['max_v']:g} V supply, "
+                    f"{template['logic_v']:g} V logic."
+                ),
+                "anchors": [],
             }
         )
     return steps
@@ -413,6 +498,8 @@ def _wire_steps(
     project: dict[str, Any],
     labels: dict[str, str],
     pins_by_instance: dict[str, tuple[str, ...]],
+    modules: dict[str, dict[str, Any]],
+    size: str,
 ) -> list[dict[str, Any]]:
     steps: list[dict[str, Any]] = []
     raw_wires = project.get("wires")
@@ -433,8 +520,8 @@ def _wire_steps(
             raw_color if isinstance(raw_color, str) and raw_color else None
         )
         color = saved_color if saved_color is not None else "wire"
-        from_label = _anchor_label(start, labels, pins_by_instance)
-        to_label = _anchor_label(end, labels, pins_by_instance)
+        from_label = _anchor_label(start, labels, pins_by_instance, modules, size)
+        to_label = _anchor_label(end, labels, pins_by_instance, modules, size)
         if saved_color is not None:
             suffix = f"{saved_color} wire"
         else:
@@ -480,10 +567,17 @@ def build_steps(project: dict) -> dict:
     """Build the guided build steps for one project document."""
     if not isinstance(project, dict):
         project = {}
+    size = breadboards.size_for_project(project)
     board_map, labels, pins_by_instance = _board_context(project)
-    part_steps = _part_steps(project, board_map, labels, pins_by_instance)
-    wire_steps = _wire_steps(project, labels, pins_by_instance)
-    steps = part_steps + wire_steps
+    modules, _board_ids = _module_context(project)
+    part_steps = _part_steps(
+        project, board_map, labels, pins_by_instance, modules, size
+    )
+    module_steps = _module_steps(modules)
+    wire_steps = _wire_steps(
+        project, labels, pins_by_instance, modules, size
+    )
+    steps = part_steps + module_steps + wire_steps
     for index, step in enumerate(steps, start=1):
         step["number"] = index
     return {

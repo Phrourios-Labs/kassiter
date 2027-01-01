@@ -11,17 +11,17 @@ from typing import Any, Protocol
 
 import httpx
 
+from . import breadboards
 from .boards import BOARD_TEMPLATES
 from .circuit import analyze_project
 from .config import Settings
+from .modules import MODULES
 
 MAX_STEPS = 6
 MAX_IMAGE_CHARS = 8_000_000
 MAX_MESSAGE_CHARS = 4_000
 MAX_PENDING_SESSIONS = 16
 
-_HOLE_RE = re.compile(r"^([a-j])([1-9]|[1-5][0-9]|60)$")
-_RAIL_RE = re.compile(r"^(TR|TB|BR|BN)([1-9]|[1-4][0-9]|50)$")
 _IMAGE_RE = re.compile(r"^data:image/(png|jpeg|jpg|webp);base64,", re.IGNORECASE)
 
 TOOL_DEFS: list[dict[str, Any]] = [
@@ -265,19 +265,29 @@ def _extract_content(content: Any) -> str:
 
 
 def _is_valid_anchor(project: dict[str, Any], ident: str) -> bool:
-    if _HOLE_RE.match(ident) or _RAIL_RE.match(ident):
+    size = breadboards.size_for_project(project)
+    if breadboards.is_grid_anchor(ident, size):
         return True
     if ":" in ident:
         board_id, _, pin = ident.partition(":")
         boards = project.get("boards")
-        if not isinstance(boards, list):
-            return False
-        for board in boards:
-            if not isinstance(board, dict) or board.get("id") != board_id:
-                continue
-            template = BOARD_TEMPLATES.get(board.get("template", ""))
-            if template is not None and pin in template["pins"]:
-                return True
+        if isinstance(boards, list):
+            for board in boards:
+                if not isinstance(board, dict) or board.get("id") != board_id:
+                    continue
+                template = BOARD_TEMPLATES.get(board.get("template", ""))
+                if template is not None and pin in template["pins"]:
+                    return True
+        modules = project.get("modules")
+        if isinstance(modules, list):
+            for module in modules:
+                if not isinstance(module, dict) or module.get("id") != board_id:
+                    continue
+                template = MODULES.get(module.get("template", ""))
+                if template is not None and any(
+                    item["name"] == pin for item in template["pins"]
+                ):
+                    return True
     return False
 
 
@@ -365,6 +375,7 @@ def _summarize_project(project: dict[str, Any], circuit: dict[str, Any], attachm
         "name": project.get("name"),
         "mode": project.get("mode"),
         "lesson": project.get("lesson"),
+        "breadboard": breadboards.size_for_project(project),
         "bench": {
             "power": bool(bench.get("power")),
             "outputs": bench.get("outputs") if isinstance(bench.get("outputs"), dict) else {},
@@ -384,6 +395,15 @@ def _summarize_project(project: dict[str, Any], circuit: dict[str, Any], attachm
             }
             for board in project.get("boards", [])
             if isinstance(board, dict)
+        ],
+        "modules": [
+            {
+                key: module.get(key)
+                for key in ("id", "template", "position", "rotation")
+                if key in module
+            }
+            for module in project.get("modules", [])
+            if isinstance(module, dict)
         ],
         "parts": [
             {
@@ -416,6 +436,7 @@ def _summarize_project(project: dict[str, Any], circuit: dict[str, Any], attachm
             "warnings": circuit.get("warnings", []),
             "leds": circuit.get("leds", []),
             "resistors": circuit.get("resistors", []),
+            "modules": circuit.get("modules", []),
             "supply": circuit.get("supply", {}),
             "lesson": circuit.get("lesson"),
         },
