@@ -29,8 +29,8 @@ On the server copy `deploy/kassiter.env.example` to `deploy/kassiter.env` and in
 | `server/kassiter_server/store.py` | project folders, atomic JSON saves, revisions, firmware files, assets, annotations, chat, optional casing record |
 | `server/kassiter_server/archive.py` | validated project archive export and import |
 | `server/kassiter_server/api_projects.py` | project, asset, annotation, chat and archive routes |
-| `server/kassiter_server/boards.py` | board pin data (`arduino-uno-r3`) |
-| `server/kassiter_server/circuit.py` | net extraction, DC solver, diagnostics, probes, lesson dispatch |
+| `server/kassiter_server/boards.py`, `modules.py`, `breadboards.py` | board pin data, bench module catalog (`modules/*.json`), 600-point and 400-point breadboard geometry |
+| `server/kassiter_server/circuit.py` | net extraction, DC solver, diagnostics, module checks, probes, lesson dispatch |
 | `server/kassiter_server/lessons.py` | five solver-graded DC lessons |
 | `server/kassiter_server/instruments.py`, `api_instruments.py` | voltage, current, power, resistance, continuity API |
 | `server/kassiter_server/fabrication.py`, `api_fabrication.py` | deterministic netlist, BOM CSV and build-sheet Markdown |
@@ -45,9 +45,10 @@ On the server copy `deploy/kassiter.env.example` to `deploy/kassiter.env` and in
 | `server/kassiter_server/voice.py` | whisper-cli transcription and Kokoro speech client |
 | `server/kassiter_server/api_agent.py` | agent chat and voice HTTP routes |
 | `web/src/App.tsx` | application shell, project name, mode switch, stage controls, undo keys |
-| `web/src/scene/` | procedural Three.js bench: textured Uno, breadboard, parts, wires, lighting, highlights, focus, camera fit |
-| `web/src/schematic.ts` | deterministic SVG schematic layout and symbols |
+| `web/src/scene/` | procedural Three.js bench: textured boards, 600/400-point breadboard, parts, modules on the mat, wires, lighting, highlights, focus, camera fit |
+| `web/src/schematic.ts` | deterministic SVG schematic layout, part symbols and module blocks |
 | `web/src/state/` | Zustand project state, autosave, undo/redo, runtime outputs, agent actions, patch ops |
+| `web/src/modules/catalog.ts` | loads the server module JSON into the browser; Vite strips source URLs from the bundle |
 | `web/src/firmware.ts` | Blink Intel HEX, avr8js simulation, D13 runtime override support |
 | `web/src/firmware/` | bare-metal Blink source, deterministic HEX generator and README |
 | `web/src/components/` | project list, exports, build review, lesson, parts, inspector, diagnostics, meter, schematic, hardware, PCB, casing, firmware, agent, photo panels |
@@ -79,4 +80,4 @@ The project is Apache-2.0. Work on a feature branch and open a pull request; do 
 
 ## Current state (working build, 2026-12-31)
 
-The interactive bench, project store with undo and autosave, structured DC diagnostics, virtual meter, five solver-graded lessons, live schematic, firmware source compile with `arduino-cli` and Blink simulation in `avr8js`, local agent tool loop, camera frame request, push-to-talk STT, Kokoro TTS endpoint, photo upload with annotations, project archives, Uno shield PCB exports through `tscircuit`, Replicator casing generation and import review, build readiness, serial bench probe, PWA and tailnet deployment exist. Version 0.6.0 adds the Arduino Nano board, four bench parts (ceramic and electrolytic capacitors, diodes, buzzers), guided build steps with a printable Build panel, and a read-only local MCP endpoint. Version 0.7.0 adds three ESP32-S3 boards: Seeed XIAO ESP32S3, LilyGo T-Display S3 AMOLED and ESP32-S3 N16R8. Automated tests and headless browser checks cover desktop and phone layouts. Physical touch, camera and microphone hardware, live model turns, ESP32 bench-probe hardware and test prints remain unverified. KiCad ERC/DRC, live Replicator MCP editing, RP2040 and ESP32 emulation are not built, and the UI does not claim they are.
+The interactive bench, project store with undo and autosave, structured DC diagnostics, virtual meter, five solver-graded lessons, live schematic, firmware source compile with `arduino-cli` and Blink simulation in `avr8js`, local agent tool loop, camera frame request, push-to-talk STT, Kokoro TTS endpoint, photo upload with annotations, project archives, Uno shield PCB exports through `tscircuit`, Replicator casing generation and import review, build readiness, serial bench probe, PWA and tailnet deployment exist. Version 0.6.0 adds the Arduino Nano board, four bench parts (ceramic and electrolytic capacitors, diodes, buzzers), guided build steps with a printable Build panel, and a read-only local MCP endpoint. Version 0.7.0 adds three ESP32-S3 boards: Seeed XIAO ESP32S3, LilyGo T-Display S3 AMOLED and ESP32-S3 N16R8. Version 0.8.0 adds 25 bench modules on the mat with supply and logic checks, `<moduleId>:<pin>` jumper anchors, a 400-point breadboard option and a `list_modules` MCP tool. Automated tests and headless browser checks cover desktop and phone layouts. Physical touch, camera and microphone hardware, live model turns, ESP32 bench-probe hardware and test prints remain unverified. KiCad ERC/DRC, live Replicator MCP editing, RP2040 and ESP32 emulation are not built, and the UI does not claim they are.

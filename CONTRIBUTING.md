@@ -27,6 +27,9 @@ and `npm --prefix web run dev`.
   add its Blink pin in `store.py` and `BoardTemplateId` in `web/src/types.ts`, add its core and FQBN
   to `BOARD_TARGETS` in `firmware_compile.py`, and test the pin order against an independent source,
   such as the maker's guide or its KiCad footprint.
+- Bench modules are JSON files in `server/kassiter_server/modules/`, one per breakout board. Record the
+  header pins with positions from the top-left corner, supply range, logic voltage and the source you
+  checked. Run `server/tests/test_modules_catalog.py`; see [docs/MODULES.md](docs/MODULES.md).
 - Do not copy code, models or artwork from a project without a permissive licence.
   [docs/REFERENCES.md](docs/REFERENCES.md) lists the ones to stay clear of.
 - Add a test for new behavior, and a line in [CHANGELOG.md](CHANGELOG.md) when users will notice.
