@@ -5,9 +5,20 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Breadboard } from './Breadboard';
 import { BreadboardParts } from './BreadboardParts';
+import { ModuleInstances } from './ModuleInstances';
 import { WiresLayer } from './WiresLayer';
 import { CAMERA_FOV, FRAME_DIR, computeFramePose } from './framing';
-import { BREADBOARD, UNO, anchorLabel, anchorWorld, projectBoard, type Vec3 } from './layout';
+import {
+  BREADBOARD,
+  UNO,
+  anchorLabel,
+  anchorWorld,
+  breadboardSpec,
+  projectBoard,
+  projectBreadboardSize,
+  setActiveScene,
+  type Vec3,
+} from './layout';
 import { ModuleBoard } from './ModuleBoard';
 import { makeBenchTexture, makeContactShadowTexture } from './textures';
 import { UnoBoard } from './UnoBoard';
@@ -52,10 +63,16 @@ function wirePoint(project: ProjectDoc | null, wireId: string): Vec3 | null {
   return midpoint(a, b);
 }
 
+function modulePoint(project: ProjectDoc | null, id: string): Vec3 | null {
+  const module = project?.modules.find((item) => item.id === id);
+  if (!module) return null;
+  return [module.position[0], 0.35, module.position[2]];
+}
+
 function objectPoint(project: ProjectDoc | null, id: string): Vec3 | null {
   const direct = anchorWorld(id);
   if (direct) return direct;
-  return partPoint(project, id) ?? wirePoint(project, id);
+  return partPoint(project, id) ?? wirePoint(project, id) ?? modulePoint(project, id);
 }
 
 function AnchorLabels() {
@@ -89,6 +106,9 @@ function AnchorLabels() {
         text = highlight.label ?? project?.parts.find((part) => part.id === highlight.id)?.name ?? highlight.id;
       } else if (highlight.kind === 'wire') {
         pos = wirePoint(project, highlight.id);
+      } else if (highlight.kind === 'module') {
+        pos = modulePoint(project, highlight.id);
+        text = highlight.label ?? project?.modules.find((item) => item.id === highlight.id)?.id ?? highlight.id;
       } else if (highlight.kind === 'net' && circuit) {
         const net = circuit.nets.find((item) => item.id === highlight.id);
         const point = net?.anchors.map((anchor) => anchorWorld(anchor)).find((item) => item !== null);
@@ -140,14 +160,29 @@ function FitCamera() {
   const scene = useThree((state) => state.scene);
   const controls = useThree((state) => state.controls) as unknown as OrbitLike | null;
   const focus = useProject((state) => state.focus);
+  const project = useProject((state) => state.project);
   const movedRef = useRef(false);
   const fittedRef = useRef(false);
   const lastAspectRef = useRef<number | null>(null);
+  const lastSceneRef = useRef<string | null>(null);
   const shiftRef = useRef({ x: 0, y: 0 });
   const targetVec = useRef(new THREE.Vector3()).current;
   const aspect = size.width / Math.max(1, size.height);
   const fov = (camera as THREE.PerspectiveCamera).fov ?? CAMERA_FOV;
-  const pose = useMemo(() => computeFramePose(aspect, fov), [aspect, fov]);
+  const sceneKey = useMemo(
+    () =>
+      JSON.stringify([
+        project?.breadboard ?? '600',
+        (project?.modules ?? []).map((item) => [
+          item.id,
+          item.template,
+          item.position,
+          item.rotation,
+        ]),
+      ]),
+    [project?.breadboard, project?.modules],
+  );
+  const pose = useMemo(() => computeFramePose(aspect, fov), [aspect, fov, sceneKey]);
 
   useEffect(() => {
     if (!controls) return;
@@ -171,10 +206,11 @@ function FitCamera() {
     }
     const last = lastAspectRef.current;
     const aspectChanged = last === null || Math.abs(last - aspect) > 0.001;
-    if (aspectChanged && !movedRef.current) {
+    const sceneChanged = lastSceneRef.current !== sceneKey;
+    if ((aspectChanged || sceneChanged) && !movedRef.current) {
       shiftRef.current = { x: pose.shiftX, y: pose.shiftY };
     }
-    if (controls && !movedRef.current && (aspectChanged || !fittedRef.current)) {
+    if (controls && !movedRef.current && (aspectChanged || sceneChanged || !fittedRef.current)) {
       targetVec.set(pose.target[0], pose.target[1], pose.target[2]);
       camera.position.copy(FRAME_DIR).multiplyScalar(pose.distance).add(targetVec);
       controls.target.copy(targetVec);
@@ -183,6 +219,7 @@ function FitCamera() {
       fittedRef.current = true;
     }
     lastAspectRef.current = aspect;
+    lastSceneRef.current = sceneKey;
 
     const shift = shiftRef.current;
     const perspective = camera as THREE.PerspectiveCamera;
@@ -199,7 +236,7 @@ function FitCamera() {
         size.height,
       );
     }
-  }, [aspect, camera, controls, focus, pose, scene, size.height, size.width, targetVec]);
+  }, [aspect, camera, controls, focus, pose, scene, sceneKey, size.height, size.width, targetVec]);
 
   return null;
 }
@@ -236,8 +273,16 @@ function PointerHoverGuard() {
 function BenchOrbitControls() {
   const profile = useSceneProfile();
   const size = useThree((state) => state.size);
+  const project = useProject((state) => state.project);
   const aspect = size.width / Math.max(1, size.height);
-  const fitDistance = useMemo(() => computeFramePose(aspect, CAMERA_FOV).distance, [aspect]);
+  const sceneKey = JSON.stringify([
+    project?.breadboard ?? '600',
+    project?.modules?.length ?? 0,
+  ]);
+  const fitDistance = useMemo(
+    () => computeFramePose(aspect, CAMERA_FOV).distance,
+    [aspect, sceneKey],
+  );
   const maxDistance = Math.max(ORBIT_MAX_DISTANCE_MIN, Math.ceil(fitDistance * 1.25));
   return (
     <OrbitControls
@@ -292,6 +337,8 @@ function FocusController() {
 function BenchStage() {
   const matTexture = useMemo(makeBenchTexture, []);
   const shadowTexture = useMemo(makeContactShadowTexture, []);
+  const rawSize = useProject((state) => state.project?.breadboard);
+  const spec = breadboardSpec(projectBreadboardSize({ breadboard: rawSize }));
 
   useEffect(
     () => () => {
@@ -344,7 +391,7 @@ function BenchStage() {
           </group>
           <group position={[BREADBOARD.position[0], 0, BREADBOARD.position[2]]} rotation={[0, BREADBOARD.rotationY, 0]}>
             <mesh position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-              <planeGeometry args={[19.2, 8.2]} />
+              <planeGeometry args={[spec.width + 2.7, spec.depth + 2.7]} />
               <meshBasicMaterial
                 map={shadowTexture}
                 transparent
@@ -421,6 +468,8 @@ function KeyLight({ shadowMap }: { shadowMap: number }) {
 
 export function Bench() {
   const profile = useSceneProfile();
+  const project = useProject((state) => state.project);
+  setActiveScene(project);
   const board = useProject((state) => projectBoard(state.project));
   const dpr = useMemo<[number, number]>(
     () => (profile.lowPower ? [1, 1.2] : [1, 1.5]),
@@ -460,6 +509,7 @@ export function Bench() {
       )}
       <Breadboard position={BREADBOARD.position} rotation={[0, BREADBOARD.rotationY, 0]} />
       <BreadboardParts />
+      <ModuleInstances />
       <WiresLayer />
       <AnchorLabels />
 

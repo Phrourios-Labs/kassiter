@@ -1,5 +1,6 @@
 import type {
   Annotation,
+  BreadboardSize,
   ButtonPart,
   BuzzerPart,
   BuzzerRatedV,
@@ -9,15 +10,19 @@ import type {
   ElectrolyticPart,
   LedColor,
   LedPart,
+  ModuleInstance,
+  ModuleRotation,
   Part,
   PartKind,
   PatchOp,
   PlaceDraft,
   ProjectDoc,
   ResistorPart,
+  Vec3,
   Wire,
 } from '../types';
-import { parseTerminalHole, projectBoard } from '../scene/layout';
+import { breadboardSpec, parseTerminalHole, projectBoard } from '../scene/layout';
+import { getModule } from '../modules/catalog';
 
 export const LED_VF: Record<LedColor, number> = {
   red: 1.8,
@@ -182,9 +187,10 @@ export function pinsAtHole(kind: PartKind, holeId: string): Record<string, strin
   if (!terminal) return null;
   const span = PLACEMENT_SPAN[kind] ?? 3;
   const { row, col } = terminal;
-  const forward = col + span <= 60;
+  const cols = breadboardSpec().cols;
+  const forward = col + span <= cols;
   const other = forward ? col + span : col - span;
-  if (other < 1 || other > 60) return null;
+  if (other < 1 || other > cols) return null;
   const second = `${row}${other}`;
   const [firstPin, secondPin] = partPinKeys(kind);
   return { [firstPin]: holeId, [secondPin]: second };
@@ -315,12 +321,97 @@ export function makeLocalPreviewDoc(): ProjectDoc {
         rotation: [0, 0.28, 0],
       },
     ],
+    modules: [],
+    breadboard: '600',
     parts: [],
     wires: [],
     bench: { power: false, outputs: { D13: 'high' } },
     attachments: [],
     notes: [],
   };
+}
+
+const MODULE_ROTATIONS: ModuleRotation[] = [0, 90, 180, 270];
+
+function normalizeModuleInstance(raw: unknown): ModuleInstance | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const item = raw as Partial<ModuleInstance>;
+  if (typeof item.id !== 'string' || !/^[a-z0-9-]+$/.test(item.id)) return null;
+  if (typeof item.template !== 'string' || !item.template) return null;
+  const position = Array.isArray(item.position) ? item.position : null;
+  if (!position || position.length !== 3 || position.some((v) => !Number.isFinite(Number(v)))) {
+    return null;
+  }
+  const rotation = Number(item.rotation) as ModuleRotation;
+  if (!MODULE_ROTATIONS.includes(rotation)) return null;
+  return {
+    id: item.id,
+    template: item.template,
+    position: [Number(position[0]), Number(position[1]), Number(position[2])],
+    rotation,
+  };
+}
+
+/** Fill fields that older project documents do not have. */
+export function normalizeProjectDoc(doc: ProjectDoc): ProjectDoc {
+  const modules = Array.isArray(doc.modules)
+    ? doc.modules
+        .map(normalizeModuleInstance)
+        .filter((item): item is ModuleInstance => item !== null)
+    : [];
+  const breadboard: BreadboardSize = doc.breadboard === '400' ? '400' : '600';
+  return {
+    ...doc,
+    boards: Array.isArray(doc.boards) ? doc.boards : [],
+    modules,
+    breadboard,
+    parts: Array.isArray(doc.parts) ? doc.parts : [],
+    wires: Array.isArray(doc.wires) ? doc.wires : [],
+    attachments: Array.isArray(doc.attachments) ? doc.attachments : [],
+    notes: Array.isArray(doc.notes) ? doc.notes : [],
+    bench: doc.bench ?? { power: false, outputs: {} },
+  };
+}
+
+/** Choose a clear mat slot beside the breadboard for a new module. */
+export function freeModulePosition(
+  widthMm: number,
+  heightMm: number,
+  modules: ModuleInstance[],
+  breadboard: BreadboardSize,
+): Vec3 {
+  const spec = breadboardSpec(breadboard);
+  const halfW = widthMm / 20 + 0.35;
+  const halfD = heightMm / 20 + 0.35;
+  const obstacles: Array<{ x: number; z: number; halfW: number; halfD: number }> = [
+    { x: -8.6, z: 1.3, halfW: 3.9, halfD: 3.4 },
+    { x: 4.6, z: 3.2, halfW: spec.width / 2 + 0.5, halfD: spec.depth / 2 + 0.5 },
+  ];
+  for (const module of modules) {
+    const def = getModule(module.template);
+    const baseW = (def?.width_mm ?? 30) / 20 + 0.35;
+    const baseD = (def?.height_mm ?? 20) / 20 + 0.35;
+    const rotated = module.rotation === 90 || module.rotation === 270;
+    obstacles.push({
+      x: module.position[0],
+      z: module.position[2],
+      halfW: rotated ? baseD : baseW,
+      halfD: rotated ? baseW : baseD,
+    });
+  }
+  const overlaps = (x: number, z: number): boolean =>
+    obstacles.some(
+      (item) =>
+        Math.abs(x - item.x) < halfW + item.halfW && Math.abs(z - item.z) < halfD + item.halfD,
+    );
+  for (let row = 0; row < 8; row += 1) {
+    const z = 6.6 + row * 3.1;
+    for (let col = 0; col < 8; col += 1) {
+      const x = -10.6 + col * 4.7;
+      if (!overlaps(x, z)) return [x, 0, z];
+    }
+  }
+  return [-10.6 + modules.length * 2, 0, 6.6];
 }
 
 const MARK_COLORS = new Set(['amber', 'red', 'green', 'blue', 'teal', 'copper', 'good', 'bad', 'flux']);

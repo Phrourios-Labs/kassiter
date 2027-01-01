@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { BOARDS } from '../scene/layout';
 import { useProject } from '../state/project';
-import type { BoardTemplateId } from '../types';
+import type { BoardTemplateId, BreadboardSize } from '../types';
 import { PlusIcon } from './Icons';
 
 export function ProjectList() {
@@ -13,6 +13,7 @@ export function ProjectList() {
   const newProject = useProject((state) => state.newProject);
   const importProject = useProject((state) => state.importProject);
   const [board, setBoard] = useState<BoardTemplateId>('arduino-uno-r3');
+  const [breadboard, setBreadboard] = useState<BreadboardSize>('600');
   const importRef = useRef<HTMLInputElement>(null);
   const undo = useProject((state) => state.undo);
   const redo = useProject((state) => state.redo);
@@ -41,7 +42,7 @@ export function ProjectList() {
           disabled={loading || !serverOnline}
           title={projectDisabledTitle ?? 'New lab bench with the chosen board'}
           aria-label="New lab bench with the chosen board"
-          onClick={() => void newProject('blank', board)}
+          onClick={() => void newProject('blank', board, breadboard)}
         >
           <PlusIcon />
           <span>Lab bench</span>
@@ -60,6 +61,18 @@ export function ProjectList() {
               {item.name}
             </option>
           ))}
+        </select>
+      </div>
+      <div className="control-row new-board-row">
+        <label htmlFor="new-breadboard">Breadboard</label>
+        <select
+          id="new-breadboard"
+          className="select-input"
+          value={breadboard}
+          onChange={(event) => setBreadboard(event.target.value as BreadboardSize)}
+        >
+          <option value="600">600-point</option>
+          <option value="400">400-point</option>
         </select>
       </div>
 

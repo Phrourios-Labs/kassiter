@@ -62,6 +62,7 @@ Built 2026-12-29:
 - Added 2026-12-30: compile targets for the ESP32-DevKitC V4 and Pico, compiled output kept in `<data>/builds/<project_id>/`, and `POST /api/projects/{id}/firmware/upload` running `arduino-cli upload` for the selected serial port, with stale-sketch checks and tests. No upload on real hardware yet.
 - Added 2026-12-31: Arduino Nano board (30-pin pin map from the Arduino Nano full pinout A000005, 5 V logic, blue 3D board, instance `nano-1`) and compile target `arduino:avr:nano`. Blink compiles through the API; no real upload yet.
 - Added 2027-01-01: Seeed XIAO ESP32S3 (14 pins), LilyGo T-Display S3 AMOLED (28-pin header) and ESP32-S3 N16R8 (44 pins from the Lonely Binary net-list pinout, GPIO35-37 reserved for octal PSRAM). Compile targets: `esp32:esp32:XIAO_ESP32S3`, and `esp32:esp32:esp32s3` with 16 MB flash, OPI PSRAM, QIO and the 3 MB APP partition for the LilyGo and N16R8. All three compile Blink through the API; no real upload yet.
+- Added 2027-01-01: 25 bench modules on the mat from JSON files in `server/kassiter_server/modules/` (CC1101, PN532, RDM6300, RC522, NRF24L01+, HC-05, NEO-6M, DHT22, DS18B20, BMP280, BH1750, MPU6050, MQ-2, LDR, HC-SR04, HC-SR501, SG90, SSD1306, LCD1602 I2C, TM1637, relay, DS3231, microSD, ADS1115, MAX7219). Module pins wire with `<moduleId>:<pin>` anchors; the solver checks missing power or ground, reversed supply, overvoltage, undervoltage and logic overvoltage. Modules appear in 3D, schematic, Inspector, Build guide, netlist, BOM and MCP `list_modules`; `GET /api/modules` serves the catalog. New benches can pick a 400-point breadboard (30 columns, four 25-hole rails, 84 x 54.3 mm) or the 600-point board.
 
 Still open:
 
@@ -69,7 +70,7 @@ Still open:
 - AVR emulation beyond compiled Blink sketches; RP2040 emulation with `rp2040js` in a Web Worker; an ESP32 emulator; multi-board projects; serial monitor; browser-side upload without the server; ESP32-S3 and other board pin maps.
 - Circuit coupling beyond D13 output override; GPIO inputs and virtual parts.
 - ESP32 first pass on local QEMU, GPIO and serial bridged to the bench.
-- Board templates: Uno R3, Nano, XIAO ESP32S3, LilyGo T-Display S3 AMOLED, ESP32-S3 N16R8, Pico, ESP32-DevKitC V4 and ESP32 DevKit V1 exist on the bench with compile targets. Next: bench modules with named pins (CC1101, PN532, RDM6300), a 400-point breadboard option, then Mega, other S3/C3 boards and Pi 4/5 pin maps.
+- Board templates: Uno R3, Nano, XIAO ESP32S3, LilyGo T-Display S3 AMOLED, ESP32-S3 N16R8, Pico, ESP32-DevKitC V4 and ESP32 DevKit V1 exist on the bench with compile targets. Next: Mega, other S3/C3 boards and Pi 4/5 pin maps, plus more modules and carrier-board module footprints.
 - Real hardware: flash through esptool, avrdude, OpenOCD or picotool behind explicit approval; audit entries. The read-only serial bench probe exists now.
 - Lab mode diagnostics: serial console, logic/serial capture import, scope snapshot read.
 

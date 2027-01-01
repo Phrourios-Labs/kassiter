@@ -1,0 +1,68 @@
+{
+  "id": "max7219",
+  "name": "MAX7219 8x8 LED matrix module",
+  "short_name": "MAX7219",
+  "prefix": "max7219",
+  "category": "Displays",
+  "summary": "8x8 red LED dot matrix driven by a MAX7219 serial driver; 5 V supply.",
+  "interface": "SPI (3-wire serial)",
+  "width_mm": 32.0,
+  "height_mm": 32.0,
+  "thickness_mm": 12.0,
+  "pcb_color": "#1b4d8a",
+  "logic_v": 5.0,
+  "inputs_5v_tolerant": true,
+  "supply": {
+    "min_v": 4.0,
+    "max_v": 5.5,
+    "nominal_v": 5.0
+  },
+  "current_ma": 330.0,
+  "pins": [
+    {
+      "name": "VCC",
+      "x_mm": 2.54,
+      "y_mm": 10.16,
+      "use": "supply",
+      "role": "5 V supply (4.0-5.5 V)"
+    },
+    {
+      "name": "GND",
+      "x_mm": 2.54,
+      "y_mm": 12.7,
+      "use": "gnd",
+      "role": "Ground"
+    },
+    {
+      "name": "DIN",
+      "x_mm": 2.54,
+      "y_mm": 15.24,
+      "use": "input",
+      "role": "Serial data in"
+    },
+    {
+      "name": "CS",
+      "x_mm": 2.54,
+      "y_mm": 17.78,
+      "use": "input",
+      "role": "Load/latch, active low"
+    },
+    {
+      "name": "CLK",
+      "x_mm": 2.54,
+      "y_mm": 20.32,
+      "use": "input",
+      "role": "Serial clock"
+    }
+  ],
+  "source": "Tinkered MAX7219 matrix page, Maxim MAX7219/MAX7221 datasheet and common FC-16 module pinout checked for 4.0-5.5 V supply, 3.5 V minimum input high, 330 mA full-lit current, 32 x 32 x 12 mm module and the 5-pin input header (VCC, GND, DIN, CS, CLK). Pin offsets estimated from the module photo.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/max7219-matrix",
+    "https://www.analog.com/media/en/technical-documentation/data-sheets/max7219-max7221.pdf"
+  ],
+  "notes": [
+    "Only the 5-pin input header is modelled. Common FC-16 boards also have a 5-pin output header (VCC, GND, DOUT, CS_OUT, CLK_OUT) for chaining, which is not represented.",
+    "Supply 4.0-5.5 V. Inputs need at least 3.5 V for a guaranteed high, so use a level shifter on 3.3 V boards (it often works at 3.3 V but is out of spec).",
+    "A fully lit module draws up to about 330 mA. Power chains from a separate 5 V supply with a common ground."
+  ]
+}

@@ -6,6 +6,7 @@ import math
 import re
 from typing import Any
 
+from . import breadboards
 from .circuit import BUTTON_CLOSED_OHMS, analyze_project, build_nets
 
 MODES = ("voltage", "current", "resistance", "continuity", "power")
@@ -23,9 +24,7 @@ MAX_PARTS = 500
 MAX_WIRES = 2000
 MAX_BOARDS = 16
 
-_HOLE_RE = re.compile(r"^([a-j])([1-9]|[1-5][0-9]|60)$")
-_RAIL_RE = re.compile(r"^(TR|TB|BR|BN)([1-9]|[1-4][0-9]|50)$")
-_BOARD_PIN_RE = re.compile(r"^[a-z0-9-]+:[A-Za-z0-9_]+$")
+_PIN_ANCHOR_RE = re.compile(r"^[a-z0-9-]+:[A-Za-z0-9_+-]+$")
 _PART_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
@@ -33,13 +32,15 @@ class MeasureError(ValueError):
     """A measurement request is malformed."""
 
 
-def valid_anchor_syntax(anchor: Any) -> bool:
+def valid_anchor_syntax(
+    anchor: Any, size: str = breadboards.DEFAULT_BREADBOARD
+) -> bool:
     if not isinstance(anchor, str):
         return False
     return bool(
-        _HOLE_RE.fullmatch(anchor)
-        or _RAIL_RE.fullmatch(anchor)
-        or _BOARD_PIN_RE.fullmatch(anchor)
+        breadboards.hole_match(anchor, size)
+        or breadboards.rail_match(anchor, size)
+        or _PIN_ANCHOR_RE.fullmatch(anchor)
     )
 
 
@@ -64,9 +65,10 @@ def validate_request(
     if mode in ("voltage", "resistance", "continuity"):
         if from_anchor is None or to_anchor is None:
             raise MeasureError(f"Both 'from' and 'to' anchors are required for {mode}.")
-        if not valid_anchor_syntax(from_anchor):
+        size = breadboards.size_for_project(project)
+        if not valid_anchor_syntax(from_anchor, size):
             raise MeasureError(f"Invalid anchor syntax: {from_anchor!r}.")
-        if not valid_anchor_syntax(to_anchor):
+        if not valid_anchor_syntax(to_anchor, size):
             raise MeasureError(f"Invalid anchor syntax: {to_anchor!r}.")
     else:
         if not isinstance(part_id, str) or not part_id:

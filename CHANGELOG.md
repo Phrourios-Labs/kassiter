@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.8.0
+
+### Added
+
+- Bench modules on the mat: 25 breakout modules described by JSON catalog files in
+  `server/kassiter_server/modules/`: CC1101, PN532, RDM6300, RC522, NRF24L01+, HC-05, NEO-6M,
+  DHT22, DS18B20, BMP280, BH1750, MPU6050, MQ-2, LDR, HC-SR04, HC-SR501, SG90, SSD1306,
+  LCD1602 I2C, TM1637, relay, DS3231, microSD, ADS1115 and MAX7219.
+- Module wires: `<moduleId>:<pin>` jumper anchors to breadboard holes, rails and board pins,
+  clickable pins on the 3D module, a Modules list in the Parts tray, module Inspector card with
+  pin roles and live supply status, rotate and remove.
+- Module checks in the circuit solver: missing supply or ground, reversed supply, overvoltage,
+  undervoltage, and 5 V logic on a module input. Circuit results include per-module power and
+  pin voltages.
+- 400-point breadboard option (30 columns, four 25-hole rails, 84 x 54.3 mm) beside the
+  600-point board, chosen when a bench is created.
+- Module steps in the Build guide, module blocks in the live schematic and SVG, module entries
+  in the netlist, BOM CSV and build sheet, and a `list_modules` tool on the local MCP endpoint.
+- `GET /api/modules` serves the bench module catalog.
+
+### Changed
+
+- Project documents carry optional `modules` and `breadboard` fields; old projects load with no
+  modules and the 600-point board.
+- Module geometry is drawn from catalog pin coordinates; module source URLs stay out of the web
+  bundle.
+
 ## 0.7.0
 
 ### Added

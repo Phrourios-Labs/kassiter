@@ -1,0 +1,77 @@
+{
+  "id": "microsd",
+  "name": "microSD card SPI module (Catalex / HW-125)",
+  "short_name": "microSD",
+  "prefix": "microsd",
+  "category": "Storage & time",
+  "summary": "microSD card socket on SPI with a 3.3 V regulator and 74LVC125A level shifter; VCC needs 5 V.",
+  "interface": "SPI",
+  "width_mm": 41.8,
+  "height_mm": 23.75,
+  "thickness_mm": 1.6,
+  "pcb_color": "#1b4d8a",
+  "logic_v": 3.3,
+  "inputs_5v_tolerant": true,
+  "supply": {
+    "min_v": 4.5,
+    "max_v": 5.5,
+    "nominal_v": 5.0
+  },
+  "current_ma": null,
+  "pins": [
+    {
+      "name": "CS",
+      "x_mm": 39.26,
+      "y_mm": 5.08,
+      "use": "input",
+      "role": "SPI chip select, active low"
+    },
+    {
+      "name": "SCK",
+      "x_mm": 39.26,
+      "y_mm": 7.62,
+      "use": "input",
+      "role": "SPI clock"
+    },
+    {
+      "name": "MOSI",
+      "x_mm": 39.26,
+      "y_mm": 10.16,
+      "use": "input",
+      "role": "SPI data in"
+    },
+    {
+      "name": "MISO",
+      "x_mm": 39.26,
+      "y_mm": 12.7,
+      "use": "output",
+      "role": "SPI data out, 3.3 V from the buffer"
+    },
+    {
+      "name": "VCC",
+      "x_mm": 39.26,
+      "y_mm": 15.24,
+      "use": "supply",
+      "role": "5 V supply into the AMS1117-3.3 regulator"
+    },
+    {
+      "name": "GND",
+      "x_mm": 39.26,
+      "y_mm": 17.78,
+      "use": "gnd",
+      "role": "Ground"
+    }
+  ],
+  "source": "Tinkered microSD module (Catalex/HW-125) page, TI SN74LVC125A datasheet, AMS1117 datasheet and Olerast Catalex microSD pinout checked for the 6-pin order (CS, SCK, MOSI, MISO, VCC, GND), 41.8 x 23.75 mm board, AMS1117-3.3 regulator requiring 5 V, 74LVC125A level-shifted inputs and 3.3 V MISO. Pin offsets from the Olerast board drawing.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/microsd-module",
+    "https://olerast.com/en/tools/pinout/microsd-spi-catalex",
+    "https://www.ti.com/lit/ds/symlink/sn74lvc125a.pdf"
+  ],
+  "notes": [
+    "VCC must be 5 V (4.5-5.5 V). The AMS1117-3.3 regulator needs about 1.1 V headroom, so at 3.3 V VCC the card is under-powered and SD.begin() fails.",
+    "The 74LVC125A level shifts SCK, MOSI and CS from 5 V or 3.3 V logic to 3.3 V; MISO is driven at 3.3 V, which a 5 V board reads as high.",
+    "On the common Catalex board the MISO buffer stays enabled when CS is high, so do not share this SPI bus with another device such as an RC522.",
+    "Card socket sits on the left of the board and the 6-pin header on the right."
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "id": "sg90",
+  "name": "SG90 9 g micro servo",
+  "short_name": "SG90",
+  "prefix": "sg90",
+  "category": "Actuators",
+  "summary": "TowerPro 9 g positional micro servo driven by a 50 Hz PWM signal and a 4.8-6 V supply.",
+  "interface": "PWM",
+  "width_mm": 23.0,
+  "height_mm": 12.2,
+  "thickness_mm": 29.0,
+  "pcb_color": "#1b4d8a",
+  "logic_v": 5.0,
+  "inputs_5v_tolerant": true,
+  "supply": {
+    "min_v": 4.8,
+    "max_v": 6.0,
+    "nominal_v": 5.0
+  },
+  "current_ma": null,
+  "pins": [
+    {
+      "name": "GND",
+      "x_mm": 5.08,
+      "y_mm": 9.66,
+      "use": "gnd",
+      "role": "Ground (brown wire)"
+    },
+    {
+      "name": "VCC",
+      "x_mm": 7.62,
+      "y_mm": 9.66,
+      "use": "supply",
+      "role": "Supply 4.8-6 V (red wire); separate 5 V supply for more than one servo"
+    },
+    {
+      "name": "PWM",
+      "x_mm": 10.16,
+      "y_mm": 9.66,
+      "use": "input",
+      "role": "PWM signal input, 50 Hz, 1-2 ms pulse (orange wire)"
+    }
+  ],
+  "source": "Tinkered SG90 page, TowerPro SG90 datasheet, Olerast SG90 pinout and Studiopieters/Electrokit data checked for the 3-wire connector (brown GND, red VCC, orange PWM), 4.8-6 V supply, 50 Hz pulse control and body size about 23 x 12.2 x 29 mm (TowerPro also lists 22.2 x 11.8 x 31 mm). Connector pin positions are estimated from the servo drawing.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/servo-sg90",
+    "http://www.ee.ic.ac.uk/pcot/TowerPro/SG90_datasheet.pdf",
+    "https://olerast.com/en/tools/pinout/sg90"
+  ],
+  "notes": [
+    "Power from a separate 5 V supply with a common ground for more than one servo or under load. Startup and stall current reaches hundreds of mA.",
+    "Signal is a 50 Hz pulse; 1 ms and 2 ms are the ends of travel and 1.5 ms is centre. A 3.3 V signal usually works, but the servo is specified at 5 V logic.",
+    "Wire colours on clones can be black/red/white instead of brown/red/orange. Swapping VCC and GND can damage the control board."
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "id": "rdm6300",
+  "name": "RDM6300 125 kHz RFID reader",
+  "short_name": "RDM6300",
+  "prefix": "rdm6300",
+  "category": "NFC/RFID",
+  "summary": "125 kHz EM4100 RFID reader with a 5 V UART output and a separate antenna coil.",
+  "interface": "UART",
+  "width_mm": 38.0,
+  "height_mm": 18.0,
+  "thickness_mm": 1.6,
+  "pcb_color": "#1b4d8a",
+  "logic_v": 5.0,
+  "inputs_5v_tolerant": true,
+  "supply": {
+    "min_v": 4.75,
+    "max_v": 5.25,
+    "nominal_v": 5.0
+  },
+  "current_ma": 50.0,
+  "pins": [
+    {
+      "name": "VCC1",
+      "x_mm": 17.78,
+      "y_mm": 2.54,
+      "use": "supply",
+      "role": "5 V supply (header P1 pin 5)",
+      "label": "VCC"
+    },
+    {
+      "name": "GND1",
+      "x_mm": 20.32,
+      "y_mm": 2.54,
+      "use": "gnd",
+      "role": "Ground (header P1 pin 4)",
+      "label": "GND"
+    },
+    {
+      "name": "NC",
+      "x_mm": 22.86,
+      "y_mm": 2.54,
+      "use": "other",
+      "role": "Not connected (header P1 pin 3)"
+    },
+    {
+      "name": "RX",
+      "x_mm": 25.4,
+      "y_mm": 2.54,
+      "use": "input",
+      "role": "UART receive, 5 V TTL (header P1 pin 2)"
+    },
+    {
+      "name": "TX",
+      "x_mm": 27.94,
+      "y_mm": 2.54,
+      "use": "output",
+      "role": "UART transmit, 5 V TTL, 9600 baud (header P1 pin 1)"
+    },
+    {
+      "name": "ANT1",
+      "x_mm": 2.54,
+      "y_mm": 12.7,
+      "use": "other",
+      "role": "Antenna coil terminal 1 (header P2 pin 1)"
+    },
+    {
+      "name": "ANT2",
+      "x_mm": 2.54,
+      "y_mm": 15.24,
+      "use": "other",
+      "role": "Antenna coil terminal 2 (header P2 pin 2)"
+    },
+    {
+      "name": "GND2",
+      "x_mm": 27.94,
+      "y_mm": 15.24,
+      "use": "gnd",
+      "role": "Ground (header P3 pin 3)",
+      "label": "GND"
+    },
+    {
+      "name": "VCC2",
+      "x_mm": 30.48,
+      "y_mm": 15.24,
+      "use": "supply",
+      "role": "5 V supply (header P3 pin 2)",
+      "label": "VCC"
+    },
+    {
+      "name": "LED",
+      "x_mm": 33.02,
+      "y_mm": 15.24,
+      "use": "output",
+      "role": "Card-present LED output (header P3 pin 1)"
+    }
+  ],
+  "source": "Handson Technology RDM6300 datasheet checked for 38 x 18 mm PCB, 5 V +/-5% supply, <50 mA, 9600 baud TTL UART, P1/P2/P3 header pin lists and antenna coil; board photo and ESPboards RDM6300 page confirm the P1 5-pin header order (VCC, GND, NC, RX, TX left to right with pin 1 at the right) and P3 order (GND, VCC, LED). Exact pin offsets estimated from the photo and datasheet drawing.",
+  "source_urls": [
+    "https://handsontec.com/dataspecs/module/RDM6300.pdf",
+    "https://www.espboards.dev/sensors/rdm6300/"
+  ],
+  "notes": [
+    "5 V module from a 5 V +/-5% supply. TX and RX are 5 V TTL; use a divider if feeding TX into a 3.3 V board.",
+    "Antenna coil connects across ANT1 and ANT2 on the separate 2-pin header P2.",
+    "P3 repeats GND and VCC and adds LED. The four unpopulated holes at the opposite corner are not documented in the datasheet and are not modelled."
+  ]
+}

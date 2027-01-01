@@ -1,0 +1,62 @@
+{
+  "id": "neo-6m",
+  "name": "NEO-6M GPS module (GY-NEO6MV2)",
+  "short_name": "NEO-6M",
+  "prefix": "neo-6m",
+  "category": "Sensors",
+  "summary": "u-blox NEO-6M GPS receiver with ceramic patch antenna and 3.3 V UART.",
+  "interface": "UART",
+  "width_mm": 25.4,
+  "height_mm": 25.4,
+  "thickness_mm": 1.6,
+  "pcb_color": "#1f6f43",
+  "logic_v": 3.3,
+  "inputs_5v_tolerant": false,
+  "supply": {
+    "min_v": 3.0,
+    "max_v": 5.5,
+    "nominal_v": 5.0
+  },
+  "current_ma": 47.0,
+  "pins": [
+    {
+      "name": "VCC",
+      "x_mm": 7.62,
+      "y_mm": 22.86,
+      "use": "supply",
+      "role": "Supply 3.3-5 V into the onboard 3.3 V regulator"
+    },
+    {
+      "name": "RX",
+      "x_mm": 10.16,
+      "y_mm": 22.86,
+      "use": "input",
+      "role": "UART receive, 3.3 V only (3.6 V abs max)"
+    },
+    {
+      "name": "TX",
+      "x_mm": 12.7,
+      "y_mm": 22.86,
+      "use": "output",
+      "role": "UART transmit, 3.3 V, 9600 baud NMEA"
+    },
+    {
+      "name": "GND",
+      "x_mm": 15.24,
+      "y_mm": 22.86,
+      "use": "gnd",
+      "role": "Ground"
+    }
+  ],
+  "source": "Tinkered NEO-6M GY-NEO6MV2 page, CircuitLens GPS NEO-6M pinout and u-blox NEO-6 datasheet checked for the 4-pin header order (VCC, RX, TX, GND), 3.3-5 V board supply, 3.3 V UART and 3.6 V input maximum. Board size 25.4 x 25.4 mm and pin offsets are estimated from product photos; the GY-NEO6MV2 carrier includes the regulator, backup cell, EEPROM and patch antenna.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/gps-neo6m",
+    "https://circuitlens.app/pinouts/gps-neo-6m-module-gy-neo6mv2",
+    "https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf"
+  ],
+  "notes": [
+    "Board VCC is 3.3-5 V through the onboard regulator; the NEO-6M chip itself runs at 2.7-3.6 V.",
+    "UART is 3.3 V and the chip inputs are 3.6 V maximum. Use a 1 kOhm/2 kOhm divider into RX from a 5 V board. TX to 3.3 V RX can connect directly.",
+    "Default output is NMEA at 9600 baud 8N1. First fix can take 27 s cold or minutes indoors; the PPS LED blinks once per second after a fix."
+  ]
+}

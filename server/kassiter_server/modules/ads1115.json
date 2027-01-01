@@ -1,0 +1,105 @@
+{
+  "id": "ads1115",
+  "name": "ADS1115 16-bit I2C ADC module",
+  "short_name": "ADS1115",
+  "prefix": "ads1115",
+  "category": "Analog & IO",
+  "summary": "TI ADS1115 16-bit 4-channel ADC breakout with I2C, programmable gain and alert output, 3.3-5 V supply.",
+  "interface": "I2C",
+  "width_mm": 28.0,
+  "height_mm": 17.0,
+  "thickness_mm": 1.6,
+  "pcb_color": "#1b4d8a",
+  "logic_v": 5.0,
+  "inputs_5v_tolerant": true,
+  "supply": {
+    "min_v": 3.0,
+    "max_v": 5.5,
+    "nominal_v": 5.0
+  },
+  "current_ma": 0.15,
+  "pins": [
+    {
+      "name": "VDD",
+      "x_mm": 2.54,
+      "y_mm": 14.46,
+      "use": "supply",
+      "role": "Supply 3.0-5.5 V; sets I2C and input logic level"
+    },
+    {
+      "name": "GND",
+      "x_mm": 5.08,
+      "y_mm": 14.46,
+      "use": "gnd",
+      "role": "Ground"
+    },
+    {
+      "name": "SCL",
+      "x_mm": 7.62,
+      "y_mm": 14.46,
+      "use": "bidirectional",
+      "role": "I2C clock; onboard 10 kOhm pull-up to VDD"
+    },
+    {
+      "name": "SDA",
+      "x_mm": 10.16,
+      "y_mm": 14.46,
+      "use": "bidirectional",
+      "role": "I2C data; onboard 10 kOhm pull-up to VDD"
+    },
+    {
+      "name": "ADDR",
+      "x_mm": 12.7,
+      "y_mm": 14.46,
+      "use": "input",
+      "role": "I2C address select: GND 0x48, VDD 0x49, SDA 0x4A, SCL 0x4B"
+    },
+    {
+      "name": "ALRT",
+      "x_mm": 15.24,
+      "y_mm": 14.46,
+      "use": "output",
+      "role": "Alert/ready output, open drain; onboard 10 kOhm pull-up"
+    },
+    {
+      "name": "A0",
+      "x_mm": 17.78,
+      "y_mm": 14.46,
+      "use": "input",
+      "role": "Analog input AIN0"
+    },
+    {
+      "name": "A1",
+      "x_mm": 20.32,
+      "y_mm": 14.46,
+      "use": "input",
+      "role": "Analog input AIN1"
+    },
+    {
+      "name": "A2",
+      "x_mm": 22.86,
+      "y_mm": 14.46,
+      "use": "input",
+      "role": "Analog input AIN2"
+    },
+    {
+      "name": "A3",
+      "x_mm": 25.4,
+      "y_mm": 14.46,
+      "use": "input",
+      "role": "Analog input AIN3"
+    }
+  ],
+  "source": "Tinkered ADS1115 page, TI ADS111x datasheet SBAS444E and PinoutDB ADS1115 1x10 header order checked for VDD, GND, SCL, SDA, ADDR, ALRT, A0-A3, 2.0-5.5 V supply, 150 uA current, 10 kOhm pull-ups, four I2C addresses and input limits of GND-0.3 V to VDD+0.3 V. Board size 28 x 17 mm from Tinkered; pin offsets estimated from board photos.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/ads1115-adc",
+    "https://www.ti.com/lit/ds/symlink/ads1115.pdf",
+    "https://pinoutdb.org/en/component/ads1115"
+  ],
+  "notes": [
+    "No onboard regulator: VDD (2.0-5.5 V, typically 3.3 V or 5 V) sets the I2C and logic level. Power it from the board's logic rail so the 10 kOhm SDA/SCL pull-ups match.",
+    "Analog inputs must stay between GND - 0.3 V and VDD + 0.3 V regardless of gain. The +/-6.144 V range does not allow 5 V inputs on a 3.3 V supply.",
+    "ADDR selects 0x48 (GND or open), 0x49 (VDD), 0x4A (SDA) or 0x4B (SCL). Tie ADDR to a fixed rail, not a GPIO.",
+    "Programmable gain from +/-0.256 V to +/-6.144 V; 10 kOhm pull-ups fitted on SDA, SCL and ALRT."
+  ]
+}

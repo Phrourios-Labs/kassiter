@@ -1,0 +1,90 @@
+{
+  "id": "mpu6050",
+  "name": "GY-521 MPU-6050 6-axis IMU",
+  "short_name": "MPU6050",
+  "prefix": "mpu6050",
+  "category": "Sensors",
+  "summary": "3-axis accelerometer and 3-axis gyroscope on I2C with a 3.3 V regulator and level-safe 3.3 V I2C.",
+  "interface": "I2C",
+  "width_mm": 21.0,
+  "height_mm": 16.0,
+  "thickness_mm": 1.6,
+  "pcb_color": "#1b4d8a",
+  "logic_v": 3.3,
+  "inputs_5v_tolerant": false,
+  "supply": {
+    "min_v": 3.0,
+    "max_v": 5.5,
+    "nominal_v": 5.0
+  },
+  "current_ma": 3.9,
+  "pins": [
+    {
+      "name": "VCC",
+      "x_mm": 1.27,
+      "y_mm": 13.46,
+      "use": "supply",
+      "role": "Supply 3.3-5 V into the onboard 3.3 V regulator"
+    },
+    {
+      "name": "GND",
+      "x_mm": 3.81,
+      "y_mm": 13.46,
+      "use": "gnd",
+      "role": "Ground"
+    },
+    {
+      "name": "SCL",
+      "x_mm": 6.35,
+      "y_mm": 13.46,
+      "use": "bidirectional",
+      "role": "I2C clock; onboard pull-up to 3.3 V"
+    },
+    {
+      "name": "SDA",
+      "x_mm": 8.89,
+      "y_mm": 13.46,
+      "use": "bidirectional",
+      "role": "I2C data; onboard pull-up to 3.3 V"
+    },
+    {
+      "name": "XDA",
+      "x_mm": 11.43,
+      "y_mm": 13.46,
+      "use": "bidirectional",
+      "role": "Auxiliary I2C data for an external sensor"
+    },
+    {
+      "name": "XCL",
+      "x_mm": 13.97,
+      "y_mm": 13.46,
+      "use": "bidirectional",
+      "role": "Auxiliary I2C clock for an external sensor"
+    },
+    {
+      "name": "AD0",
+      "x_mm": 16.51,
+      "y_mm": 13.46,
+      "use": "input",
+      "role": "I2C address select: low 0x68, high 0x69"
+    },
+    {
+      "name": "INT",
+      "x_mm": 19.05,
+      "y_mm": 13.46,
+      "use": "output",
+      "role": "Interrupt output"
+    }
+  ],
+  "source": "Tinkered MPU6050 page, InvenSense MPU-6000/MPU-6050 datasheet, CircuitLens GY-521 pinout and PinoutDB GY-521 header order checked for VCC, GND, SCL, SDA, XDA, XCL, AD0, INT, 21 x 16 mm board, onboard 3.3 V regulator, 3.3 V I2C pull-ups, 3.3-5 V board supply and 0x68/0x69 addressing. Pin offsets estimated from board photos.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/mpu6050",
+    "https://circuitlens.app/pinouts/mpu6050-accelerometer-gyro-module-gy-521-i2c",
+    "https://invensense.tdk.com/wp-content/uploads/2015/02/MPU-6000-Datasheet1.pdf"
+  ],
+  "notes": [
+    "Board VCC accepts 3.3-5 V through the onboard regulator, but the I2C pull-ups go to 3.3 V and the chip I/O is 3.3 V. Use a level shifter on SDA/SCL with a 5 V board, or power from 3.3 V.",
+    "XDA and XCL are the auxiliary I2C master bus for an external magnetometer; leave them unconnected unless chaining a sensor.",
+    "AD0 floating or low gives address 0x68; AD0 high gives 0x69. The chip powers up asleep; clear the SLEEP bit before reading."
+  ]
+}

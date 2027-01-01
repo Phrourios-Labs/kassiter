@@ -1,0 +1,55 @@
+{
+  "id": "relay-1ch",
+  "name": "5 V single-channel relay module",
+  "short_name": "Relay 1ch",
+  "prefix": "relay-1ch",
+  "category": "Actuators",
+  "summary": "Single-channel 5 V relay module with driver transistor, flyback diode and active-high control input.",
+  "interface": "GPIO (digital control)",
+  "width_mm": 50.0,
+  "height_mm": 26.0,
+  "thickness_mm": 18.5,
+  "pcb_color": "#1b4d8a",
+  "logic_v": 3.3,
+  "inputs_5v_tolerant": true,
+  "supply": {
+    "min_v": 4.5,
+    "max_v": 5.5,
+    "nominal_v": 5.0
+  },
+  "current_ma": 71.4,
+  "pins": [
+    {
+      "name": "VCC",
+      "x_mm": 5.08,
+      "y_mm": 23.46,
+      "use": "supply",
+      "role": "5 V supply for the relay coil and driver"
+    },
+    {
+      "name": "GND",
+      "x_mm": 7.62,
+      "y_mm": 23.46,
+      "use": "gnd",
+      "role": "Ground"
+    },
+    {
+      "name": "IN",
+      "x_mm": 10.16,
+      "y_mm": 23.46,
+      "use": "input",
+      "role": "Active-high control input; 3.3 V or 5 V"
+    }
+  ],
+  "source": "Tinkered 5V Relay page, Mantech 5V 1-channel relay module datasheet, CircuitLens/Tinkered SONGLE SRD-05VDC-SL-C data and seller listings checked for 50 x 26 x 18.5 mm module, 3-pin header (VCC, GND, IN), 5 V coil, 71.4 mA coil current, active-high input and SPDT contacts rated 10 A 125 VAC / 7 A 240 VAC / 7 A 28 VDC. Pin offsets estimated from the board photo.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/relay-5v",
+    "https://www.mantech.co.za/Datasheets/Products/5V-RELAY-ARDUINO.pdf",
+    "https://www.contactelectric.ro/en/1-relay-module-5v-low-level-trigger-oky3030.html"
+  ],
+  "notes": [
+    "Only the 3-pin control header (VCC, GND, IN) is modelled. The relay contacts COM, NO and NC are screw terminals, are not on the header, and are not represented as pins.",
+    "Coil draws about 71 mA at 5 V; the module has a driver transistor and flyback diode. VCC must be 5 V even when IN is driven by a 3.3 V pin.",
+    "The common board is active high. Some variants have a low/high trigger jumper; check the board before wiring."
+  ]
+}

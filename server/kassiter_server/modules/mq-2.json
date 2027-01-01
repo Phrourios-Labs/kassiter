@@ -1,0 +1,64 @@
+{
+  "id": "mq-2",
+  "name": "MQ-2 gas and smoke sensor module",
+  "short_name": "MQ-2",
+  "prefix": "mq-2",
+  "category": "Sensors",
+  "summary": "Tin-dioxide combustible gas and smoke sensor module with analog and comparator outputs; 5 V heater.",
+  "interface": "Analog + digital (GPIO)",
+  "width_mm": 32.0,
+  "height_mm": 20.0,
+  "thickness_mm": 1.6,
+  "pcb_color": "#1b4d8a",
+  "logic_v": 5.0,
+  "inputs_5v_tolerant": false,
+  "supply": {
+    "min_v": 4.8,
+    "max_v": 5.5,
+    "nominal_v": 5.0
+  },
+  "current_ma": 160.0,
+  "pins": [
+    {
+      "name": "VCC",
+      "x_mm": 10.16,
+      "y_mm": 17.46,
+      "use": "supply",
+      "role": "5 V supply for the heater (5.0 V +/-0.2 V)"
+    },
+    {
+      "name": "GND",
+      "x_mm": 12.7,
+      "y_mm": 17.46,
+      "use": "gnd",
+      "role": "Ground"
+    },
+    {
+      "name": "DO",
+      "x_mm": 15.24,
+      "y_mm": 17.46,
+      "use": "output",
+      "role": "Digital comparator output, active low (LM393)"
+    },
+    {
+      "name": "AO",
+      "x_mm": 17.78,
+      "y_mm": 17.46,
+      "use": "output",
+      "role": "Analog output, rises with gas concentration (0-5 V)"
+    }
+  ],
+  "source": "Tinkered MQ-2 page, Hanwei MQ-2 datasheet, CircuitLens MQ-2 4-pin pinout and SunFounder MQ-2 module page checked for 5 V heater, 4-pin order (VCC, GND, DO, AO), 32 x 20 mm PCB, ~160 mA heater current, 300-10000 ppm range and active-low DO output. Pin offsets estimated from board photos.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/mq2-gas-sensor",
+    "https://www.mouser.com/datasheet/2/321/605-00008-MQ-2-Datasheet-370464.pdf",
+    "https://circuitlens.app/pinouts/mq-2-gas-sensor-module-4-pin",
+    "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/04-component_gas.html"
+  ],
+  "notes": [
+    "Heater needs 5.0 V +/-0.2 V and draws about 160 mA. A 3.3 V supply runs it cold and insensitive.",
+    "DO is an LM393 comparator output that idles high and goes low above the trimmer threshold; it pulls up to VCC, so divide or level shift it for 3.3 V boards.",
+    "AO swings up to VCC (5 V). On a 3.3 V ADC, use a divider (for example 10 kOhm/20 kOhm).",
+    "Readings need a burn-in of 24-48 h on first use and about a minute warm-up after each power-up. Output is relative, not calibrated ppm."
+  ]
+}

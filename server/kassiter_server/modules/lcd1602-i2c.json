@@ -1,0 +1,62 @@
+{
+  "id": "lcd1602-i2c",
+  "name": "LCD 1602 with PCF8574 I2C backpack",
+  "short_name": "LCD1602 I2C",
+  "prefix": "lcd1602-i2c",
+  "category": "Displays",
+  "summary": "16x2 character LCD with a PCF8574 I2C backpack; 5 V supply and 5 V I2C levels.",
+  "interface": "I2C",
+  "width_mm": 80.0,
+  "height_mm": 36.0,
+  "thickness_mm": 12.0,
+  "pcb_color": "#1f6f43",
+  "logic_v": 5.0,
+  "inputs_5v_tolerant": true,
+  "supply": {
+    "min_v": 4.8,
+    "max_v": 5.2,
+    "nominal_v": 5.0
+  },
+  "current_ma": null,
+  "pins": [
+    {
+      "name": "GND",
+      "x_mm": 5.08,
+      "y_mm": 2.54,
+      "use": "gnd",
+      "role": "Ground"
+    },
+    {
+      "name": "VCC",
+      "x_mm": 7.62,
+      "y_mm": 2.54,
+      "use": "supply",
+      "role": "5 V supply"
+    },
+    {
+      "name": "SDA",
+      "x_mm": 10.16,
+      "y_mm": 2.54,
+      "use": "bidirectional",
+      "role": "I2C data; onboard 10 kOhm pull-up to 5 V"
+    },
+    {
+      "name": "SCL",
+      "x_mm": 12.7,
+      "y_mm": 2.54,
+      "use": "bidirectional",
+      "role": "I2C clock; onboard 10 kOhm pull-up to 5 V"
+    }
+  ],
+  "source": "Tinkered LCD 1602 I2C page, TC1602A-01T specification, TI PCF8574/PCF8574A datasheet and typical backpack pinout checked for the 4-pin order (GND, VCC, SDA, SCL), 5.0 V module supply (4.8-5.2 V), 80 x 36 mm board, 5 V I2C pull-ups and I2C addresses 0x27 or 0x3F. Pin offsets estimated from backpack photos.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/lcd-1602-i2c",
+    "https://www.sparkfun.com/datasheets/LCD/ADM1602K-NSW-FBS-3.3v.pdf"
+  ],
+  "notes": [
+    "The 1602 panel needs 5 V (4.8-5.2 V). At 3.3 V the display is dim or blank.",
+    "The PCF8574 backpack has its own 10 kOhm pull-ups to VCC, so SDA/SCL sit at 5 V. Use a level shifter on a 3.3 V board.",
+    "Typical I2C address 0x27 (PCF8574) or 0x3F (PCF8574A); address pads are usually on the backpack. Turn the contrast trimmer on the back to show text.",
+    "Some 16x2 modules are 3.3 V versions; this entry models the common 5 V module with I2C backpack."
+  ]
+}

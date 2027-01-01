@@ -1,0 +1,77 @@
+{
+  "id": "bmp280",
+  "name": "GY-BMP280 pressure and temperature module",
+  "short_name": "BMP280",
+  "prefix": "bmp280",
+  "category": "Sensors",
+  "summary": "Bosch BMP280 barometric pressure and temperature sensor with I2C and SPI; common GY-BMP280 board is 3.3 V only.",
+  "interface": "I2C / SPI",
+  "width_mm": 15.5,
+  "height_mm": 11.5,
+  "thickness_mm": 1.6,
+  "pcb_color": "#6b3fa0",
+  "logic_v": 3.3,
+  "inputs_5v_tolerant": false,
+  "supply": {
+    "min_v": 1.71,
+    "max_v": 3.6,
+    "nominal_v": 3.3
+  },
+  "current_ma": 0.003,
+  "pins": [
+    {
+      "name": "VCC",
+      "x_mm": 1.27,
+      "y_mm": 8.96,
+      "use": "supply",
+      "role": "Supply 1.71-3.6 V; no regulator on the common GY-BMP280-3.3"
+    },
+    {
+      "name": "GND",
+      "x_mm": 3.81,
+      "y_mm": 8.96,
+      "use": "gnd",
+      "role": "Ground"
+    },
+    {
+      "name": "SCL",
+      "x_mm": 6.35,
+      "y_mm": 8.96,
+      "use": "bidirectional",
+      "role": "I2C clock; SPI SCK"
+    },
+    {
+      "name": "SDA",
+      "x_mm": 8.89,
+      "y_mm": 8.96,
+      "use": "bidirectional",
+      "role": "I2C data; SPI SDI/MOSI"
+    },
+    {
+      "name": "CSB",
+      "x_mm": 11.43,
+      "y_mm": 8.96,
+      "use": "input",
+      "role": "SPI chip select; hold high for I2C"
+    },
+    {
+      "name": "SDO",
+      "x_mm": 13.97,
+      "y_mm": 8.96,
+      "use": "input",
+      "role": "I2C address select (low 0x76, high 0x77); SPI SDO"
+    }
+  ],
+  "source": "Tinkered BMP280 and GY-BMP280 pinout, CircuitLens GY-BMP280 pinout and Bosch BMP280 datasheet checked for the 6-pin order (VCC, GND, SCL, SDA, CSB, SDO), 1.71-3.6 V chip supply, 15.5 x 11.5 mm board and no regulator or level shifter on the common purple GY-BMP280-3.3. Pin offsets estimated from the board photo.",
+  "source_urls": [
+    "https://www.tinkered.ai/components/bmp280",
+    "https://circuitlens.app/pinouts/bmp280-bme280-barometric-module-gy-bmp280-i2c-spi",
+    "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf"
+  ],
+  "notes": [
+    "The common GY-BMP280-3.3 board has no voltage regulator and no level shifter. Supply 3.3 V only and use 3.3 V logic; 5 V destroys the sensor.",
+    "Some near-identical boards ship with a regulator and level shifter. Check the board before applying 5 V.",
+    "CSB high selects I2C (board pulls it high). CSB low switches the chip to SPI until power cycle.",
+    "SDO is pulled low on the board for address 0x76; tie SDO to 3.3 V for 0x77. Chip ID is 0x58, not the BME280 0x60."
+  ]
+}

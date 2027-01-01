@@ -1,0 +1,63 @@
+{
+  "id": "tm1637",
+  "name": "TM1637 4-digit 7-segment display",
+  "short_name": "TM1637",
+  "prefix": "tm1637",
+  "category": "Displays",
+  "summary": "Four-digit 7-segment display with a centre colon driven by a TM1637 over two signal wires.",
+  "interface": "2-wire serial (CLK/DIO, not I2C)",
+  "width_mm": 42.0,
+  "height_mm": 24.1,
+  "thickness_mm": 11.4,
+  "pcb_color": "#1b4d8a",
+  "logic_v": 5.0,
+  "inputs_5v_tolerant": true,
+  "supply": {
+    "min_v": 3.3,
+    "max_v": 5.5,
+    "nominal_v": 5.0
+  },
+  "current_ma": null,
+  "pins": [
+    {
+      "name": "CLK",
+      "x_mm": 39.46,
+      "y_mm": 7.62,
+      "use": "input",
+      "role": "Serial clock input"
+    },
+    {
+      "name": "DIO",
+      "x_mm": 39.46,
+      "y_mm": 10.16,
+      "use": "bidirectional",
+      "role": "Serial data, open drain with onboard pull-up"
+    },
+    {
+      "name": "VCC",
+      "x_mm": 39.46,
+      "y_mm": 12.7,
+      "use": "supply",
+      "role": "Supply 3.3-5.5 V (datasheet 4.5-5.5 V)"
+    },
+    {
+      "name": "GND",
+      "x_mm": 39.46,
+      "y_mm": 15.24,
+      "use": "gnd",
+      "role": "Ground"
+    }
+  ],
+  "source": "Tinkered TM1637 page, Titan Micro TM1637 datasheet V2.1, Olerast TM1637 4-digit pinout and Electrokit module dimensions checked for the 4-pin order (CLK, DIO, VCC, GND), 42.0 x 24.1 x 11.4 mm module, 4.5-5.5 V datasheet supply, 3.3 V operation in practice and the non-I2C protocol. Pin offsets estimated from the board photo (header on the right).",
+  "source_urls": [
+    "https://www.tinkered.ai/components/tm1637-4digit-display",
+    "https://m5stack.oss-cn-shenzhen.aliyuncs.com/resource/docs/datasheet/unit/digi_clock/TM1637.pdf",
+    "https://olerast.com/en/tools/pinout/tm1637-4digit",
+    "https://www.electrokit.com/en/seriell-display-7-segment-4-siffror-tm1637"
+  ],
+  "notes": [
+    "The TM1637 datasheet specifies 4.5-5.5 V; many modules run at 3.3 V but dimmer. At 5 V the logic-high threshold is 3.5 V, so 3.3 V drivers can be marginal; use a level shifter if reliable 5 V operation is needed.",
+    "Not I2C: CLK and DIO go to any two GPIOs, and the protocol has no address. DIO has an onboard pull-up to VCC.",
+    "The colon is wired to the second digit; there are no decimal points on the common module."
+  ]
+}

@@ -25,6 +25,7 @@ from .boards import BoardNotSupported
 from .circuit import analyze_project
 from .config import Settings
 from .mcp_server import router as mcp_router
+from .modules import module_list
 from .origin_guard import OriginGuard
 from .store import ProjectStore
 
@@ -89,6 +90,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/circuit/check")
     def circuit_check(body: CheckBody) -> dict[str, Any]:
         return analyze_project(body.project)
+
+    @app.get("/api/modules")
+    def list_modules() -> dict[str, Any]:
+        return {"modules": module_list()}
 
     @app.exception_handler(BoardNotSupported)
     async def _board_not_supported(_request: Request, exc: BoardNotSupported):

@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import {
   BB,
   breadboardHolePositions,
+  breadboardSpec,
   holeLocal,
+  normalizeBreadboardSize,
   snapHoleFromLocal,
   type Vec3,
 } from './layout';
@@ -22,8 +24,6 @@ const RING_COLOR_HOVER = '#e8aa6f';
 const RING_COLOR_AGENT = '#68c7b5';
 const RING_COLOR_SELECTED = '#e0a33a';
 
-const BOARD_WIDTH = 16.5;
-const BOARD_DEPTH = 5.5;
 const BEVEL = 0.14;
 
 function Ring({ pos, color, radius = 0.13 }: { pos: Vec3; color: string; radius?: number }) {
@@ -36,9 +36,15 @@ function Ring({ pos, color, radius = 0.13 }: { pos: Vec3; color: string; radius?
 }
 
 export function Breadboard({ position, rotation }: Props) {
-  const holes = useMemo(breadboardHolePositions, []);
-  const texture = useMemo(makeBreadboardTexture, []);
-  const topGeometry = useMemo(() => topPlateGeometry(BOARD_WIDTH, BOARD_DEPTH, BEVEL, 0.03), []);
+  const rawSize = useProject((state) => state.project?.breadboard);
+  const size = normalizeBreadboardSize(rawSize);
+  const spec = breadboardSpec(size);
+  const holes = useMemo(() => breadboardHolePositions(size), [size]);
+  const texture = useMemo(() => makeBreadboardTexture(size), [size]);
+  const topGeometry = useMemo(
+    () => topPlateGeometry(spec.width, spec.depth, BEVEL, 0.03),
+    [spec.width, spec.depth],
+  );
   const holeRef = useRef<THREE.InstancedMesh>(null);
   const groupRef = useRef<THREE.Group>(null);
   const localPoint = useRef(new THREE.Vector3()).current;
@@ -54,10 +60,10 @@ export function Breadboard({ position, rotation }: Props) {
   useEffect(
     () => () => {
       texture?.dispose();
-      topGeometry.dispose();
     },
-    [texture, topGeometry],
+    [texture],
   );
+  useEffect(() => () => topGeometry.dispose(), [topGeometry]);
 
   useLayoutEffect(() => {
     const mesh = holeRef.current;
@@ -79,22 +85,23 @@ export function Breadboard({ position, rotation }: Props) {
       const net = circuit.nets.find((item) => item.id === highlight.id);
       if (net) {
         for (const anchor of net.anchors) {
-          if (!anchor.includes(':') && holeLocal(anchor)) ids.push(anchor);
+          if (!anchor.includes(':') && holeLocal(anchor, size)) ids.push(anchor);
         }
       }
     }
     return ids
-      .map((id) => ({ id, pos: holeLocal(id) }))
+      .map((id) => ({ id, pos: holeLocal(id, size) }))
       .filter((item): item is { id: string; pos: Vec3 } => item.pos !== null);
-  }, [highlight, circuit]);
+  }, [highlight, circuit, size]);
 
-  const hoverPos = hoverAnchor && !hoverAnchor.id.includes(':') ? holeLocal(hoverAnchor.id) : null;
+  const hoverPos =
+    hoverAnchor && !hoverAnchor.id.includes(':') ? holeLocal(hoverAnchor.id, size) : null;
   const highlightPinHover = hoverAnchor?.id.includes(':');
 
   const onPointerMove = (event: ThreeEvent<PointerEvent>) => {
     if (!groupRef.current || isTouchPointer(event)) return;
     const local = groupRef.current.worldToLocal(localPoint.copy(event.point));
-    const snap = snapHoleFromLocal(local.x, local.z);
+    const snap = snapHoleFromLocal(local.x, local.z, size);
     if (snap) {
       setHoverAnchor({ id: snap.id, label: snap.id });
     } else if (!highlightPinHover) {
@@ -110,7 +117,7 @@ export function Breadboard({ position, rotation }: Props) {
     if (event.delta > profile.tapSlop || !groupRef.current) return;
     event.stopPropagation();
     const local = groupRef.current.worldToLocal(localPoint.copy(event.point));
-    const snap = snapHoleFromLocal(local.x, local.z);
+    const snap = snapHoleFromLocal(local.x, local.z, size);
     if (snap) {
       handleAnchorClick(snap.id);
     } else if (tool === 'select') {
@@ -121,7 +128,7 @@ export function Breadboard({ position, rotation }: Props) {
   return (
     <group ref={groupRef} position={position} rotation={rotation}>
       <RoundedBox
-        args={[BOARD_WIDTH + 0.08, 0.12, BOARD_DEPTH + 0.08]}
+        args={[spec.width + 0.08, 0.12, spec.depth + 0.08]}
         radius={0.05}
         smoothness={2}
         position={[0, 0.06, 0]}
@@ -132,7 +139,7 @@ export function Breadboard({ position, rotation }: Props) {
       </RoundedBox>
 
       <RoundedBox
-        args={[BOARD_WIDTH, 0.78, BOARD_DEPTH]}
+        args={[spec.width, 0.78, spec.depth]}
         radius={BEVEL}
         smoothness={3}
         position={[0, 0.46, 0]}
@@ -172,7 +179,7 @@ export function Breadboard({ position, rotation }: Props) {
         onPointerOut={onPointerOut}
         onClick={onClick}
       >
-        <planeGeometry args={[16.4, 5.4]} />
+        <planeGeometry args={[spec.width - 0.1, spec.depth - 0.1]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
     </group>

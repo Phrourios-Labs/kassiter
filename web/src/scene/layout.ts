@@ -6,7 +6,15 @@ import esp32DevkitcV4 from '../../../server/kassiter_server/esp32_devkitc_v4.jso
 import esp32DevkitV1 from '../../../server/kassiter_server/esp32_devkit_v1.json';
 import raspberryPiPico from '../../../server/kassiter_server/raspberry_pi_pico.json';
 import unoR3 from '../../../server/kassiter_server/uno_r3.json';
-import type { BoardTemplateId, ProjectDoc } from '../types';
+import { getModule, modulePin } from '../modules/catalog';
+import type {
+  BoardTemplateId,
+  BreadboardSize,
+  ModuleDef,
+  ModuleInstance,
+  ModuleRotation,
+  ProjectDoc,
+} from '../types';
 
 export type Vec3 = [number, number, number];
 
@@ -40,11 +48,46 @@ export const BREADBOARD = {
   rotationY: -0.22,
 };
 
+export type BreadboardSpec = {
+  size: BreadboardSize;
+  cols: number;
+  railCount: number;
+  width: number;
+  depth: number;
+};
+
+export const BREADBOARD_SPECS: Record<BreadboardSize, BreadboardSpec> = {
+  '600': { size: '600', cols: 60, railCount: 50, width: 16.5, depth: 5.5 },
+  '400': { size: '400', cols: 30, railCount: 25, width: 8.4, depth: 5.45 },
+};
+
+export function normalizeBreadboardSize(value: unknown): BreadboardSize {
+  return value === '400' ? '400' : '600';
+}
+
+export function projectBreadboardSize(
+  project: Pick<ProjectDoc, 'breadboard'> | { breadboard?: unknown } | null | undefined,
+): BreadboardSize {
+  return normalizeBreadboardSize(project?.breadboard);
+}
+
+let activeSize: BreadboardSize = '600';
+
+export function setActiveBreadboardSize(size: BreadboardSize): void {
+  activeSize = normalizeBreadboardSize(size);
+}
+
+export function activeBreadboardSize(): BreadboardSize {
+  return activeSize;
+}
+
+export function breadboardSpec(size: BreadboardSize = activeSize): BreadboardSpec {
+  return BREADBOARD_SPECS[normalizeBreadboardSize(size)];
+}
+
 export const BB = {
-  cols: 60,
   pitch: 0.254,
   height: 0.85,
-  railCount: 50,
   rows: {
     a: -1.78,
     b: -1.526,
@@ -63,6 +106,18 @@ export const BB = {
     BR: 2.16,
     BN: 2.36,
   },
+  get cols(): number {
+    return breadboardSpec().cols;
+  },
+  get railCount(): number {
+    return breadboardSpec().railCount;
+  },
+  get width(): number {
+    return breadboardSpec().width;
+  },
+  get depth(): number {
+    return breadboardSpec().depth;
+  },
 } as const;
 
 export type BbRow = keyof typeof BB.rows;
@@ -73,20 +128,32 @@ export const BB_RAILS = Object.keys(BB.rails) as RailId[];
 export const BB_TOP_ROWS: BbRow[] = ['a', 'b', 'c', 'd', 'e'];
 export const BB_BOTTOM_ROWS: BbRow[] = ['f', 'g', 'h', 'i', 'j'];
 
-export function holeColumnX(col: number): number {
-  return (col - (BB.cols + 1) / 2) * BB.pitch;
+export function holeColumnX(col: number, size: BreadboardSize = activeSize): number {
+  const spec = breadboardSpec(size);
+  return (col - (spec.cols + 1) / 2) * BB.pitch;
 }
 
-export function railHoleX(index: number): number {
-  return (index - (BB.railCount + 1) / 2) * BB.pitch;
+export function railHoleX(index: number, size: BreadboardSize = activeSize): number {
+  const spec = breadboardSpec(size);
+  return (index - (spec.railCount + 1) / 2) * BB.pitch;
 }
 
-export function bbLocal(col: number, row: BbRow, y: number = BB.height): Vec3 {
-  return [holeColumnX(col), y, BB.rows[row]];
+export function bbLocal(
+  col: number,
+  row: BbRow,
+  y: number = BB.height,
+  size: BreadboardSize = activeSize,
+): Vec3 {
+  return [holeColumnX(col, size), y, BB.rows[row]];
 }
 
-export function bbWorld(col: number, row: BbRow, y: number = BB.height): Vec3 {
-  return localBreadboardToWorld(bbLocal(col, row, y));
+export function bbWorld(
+  col: number,
+  row: BbRow,
+  y: number = BB.height,
+  size: BreadboardSize = activeSize,
+): Vec3 {
+  return localBreadboardToWorld(bbLocal(col, row, y, size));
 }
 
 export function localBreadboardToWorld([x, y, z]: Vec3): Vec3 {
@@ -113,50 +180,62 @@ export function unoWorld([x, y, z]: Vec3): Vec3 {
   return unoLocalToWorld([x, y, z]);
 }
 
-const TERMINAL_RE = /^([a-j])([1-9]|[1-5][0-9]|60)$/;
-const RAIL_RE = /^(TR|TB|BR|BN)([1-9]|[1-4][0-9]|50)$/;
+const TERMINAL_RE = /^([a-j])([1-9][0-9]*)$/;
+const RAIL_RE = /^(TR|TB|BR|BN)([1-9][0-9]*)$/;
 
-export function holeLocal(id: string): Vec3 | null {
-  const terminal = parseTerminalHole(id);
+export function holeLocal(id: string, size: BreadboardSize = activeSize): Vec3 | null {
+  const terminal = parseTerminalHole(id, size);
   if (terminal) {
-    return [holeColumnX(terminal.col), BB.height, BB.rows[terminal.row]];
+    return [holeColumnX(terminal.col, size), BB.height, BB.rows[terminal.row]];
   }
-  return railLocal(id);
+  return railLocal(id, size);
 }
 
-export function parseTerminalHole(id: string): { row: BbRow; col: number } | null {
+export function parseTerminalHole(
+  id: string,
+  size: BreadboardSize = activeSize,
+): { row: BbRow; col: number } | null {
   const match = TERMINAL_RE.exec(id);
   if (!match) return null;
-  return { row: match[1] as BbRow, col: Number(match[2]) };
+  const col = Number(match[2]);
+  if (col < 1 || col > breadboardSpec(size).cols) return null;
+  return { row: match[1] as BbRow, col };
 }
 
-export function isRailHole(id: string): boolean {
-  return RAIL_RE.test(id);
+export function isRailHole(id: string, size: BreadboardSize = activeSize): boolean {
+  const match = RAIL_RE.exec(id);
+  if (!match) return false;
+  const index = Number(match[2]);
+  return index >= 1 && index <= breadboardSpec(size).railCount;
 }
 
-function railLocal(id: string): Vec3 | null {
+function railLocal(id: string, size: BreadboardSize = activeSize): Vec3 | null {
   const rail = RAIL_RE.exec(id);
   if (!rail) return null;
   const name = rail[1] as RailId;
   const index = Number(rail[2]);
-  return [railHoleX(index), BB.height, BB.rails[name]];
+  if (index < 1 || index > breadboardSpec(size).railCount) return null;
+  return [railHoleX(index, size), BB.height, BB.rails[name]];
 }
 
-export function holeWorld(id: string): Vec3 | null {
-  const local = holeLocal(id);
+export function holeWorld(id: string, size: BreadboardSize = activeSize): Vec3 | null {
+  const local = holeLocal(id, size);
   return local ? localBreadboardToWorld(local) : null;
 }
 
 /** All breadboard holes in local breadboard space: [x, z]. */
-export function breadboardHolePositions(): Array<[number, number]> {
+export function breadboardHolePositions(
+  size: BreadboardSize = activeSize,
+): Array<[number, number]> {
+  const spec = breadboardSpec(size);
   const out: Array<[number, number]> = [];
-  for (let col = 1; col <= BB.cols; col += 1) {
-    const x = holeColumnX(col);
+  for (let col = 1; col <= spec.cols; col += 1) {
+    const x = holeColumnX(col, size);
     for (const row of BB_ROWS) out.push([x, BB.rows[row]]);
   }
   for (const rail of BB_RAILS) {
     const z = BB.rails[rail];
-    for (let n = 1; n <= BB.railCount; n += 1) out.push([railHoleX(n), z]);
+    for (let n = 1; n <= spec.railCount; n += 1) out.push([railHoleX(n, size), z]);
   }
   return out;
 }
@@ -164,7 +243,12 @@ export function breadboardHolePositions(): Array<[number, number]> {
 export type SnapResult = { id: string; local: Vec3 };
 
 /** Snap a breadboard-local point onto the nearest valid breadboard hole. */
-export function snapHoleFromLocal(x: number, z: number): SnapResult | null {
+export function snapHoleFromLocal(
+  x: number,
+  z: number,
+  size: BreadboardSize = activeSize,
+): SnapResult | null {
+  const spec = breadboardSpec(size);
   let bestRow: BbRow | null = null;
   let bestDz = 0.128;
   for (const row of BB_ROWS) {
@@ -175,9 +259,9 @@ export function snapHoleFromLocal(x: number, z: number): SnapResult | null {
     }
   }
   if (bestRow) {
-    const col = Math.round(x / BB.pitch + (BB.cols + 1) / 2);
-    if (col >= 1 && col <= BB.cols) {
-      const hx = holeColumnX(col);
+    const col = Math.round(x / BB.pitch + (spec.cols + 1) / 2);
+    if (col >= 1 && col <= spec.cols) {
+      const hx = holeColumnX(col, size);
       if (Math.abs(x - hx) <= 0.15) {
         return { id: `${bestRow}${col}`, local: [hx, BB.height, BB.rows[bestRow]] };
       }
@@ -194,9 +278,9 @@ export function snapHoleFromLocal(x: number, z: number): SnapResult | null {
     }
   }
   if (bestRail) {
-    const index = Math.round(x / BB.pitch + (BB.railCount + 1) / 2);
-    if (index >= 1 && index <= BB.railCount) {
-      const hx = railHoleX(index);
+    const index = Math.round(x / BB.pitch + (spec.railCount + 1) / 2);
+    if (index >= 1 && index <= spec.railCount) {
+      const hx = railHoleX(index, size);
       if (Math.abs(x - hx) <= 0.15) {
         return { id: `${bestRail}${index}`, local: [hx, BB.height, BB.rails[bestRail]] };
       }
@@ -476,22 +560,163 @@ export function boardPinWorld(anchor: string): Vec3 | null {
   return unoLocalToWorld([pin.x, board.wireY, pin.z]);
 }
 
-export function anchorWorld(anchor: string): Vec3 | null {
-  if (anchor.includes(':')) return boardPinWorld(anchor);
-  return holeWorld(anchor);
+/** Module PCB sits just above the mat; pin heads stand above the board. */
+export const MODULE_PCB_BASE = 0.02;
+export const MODULE_PIN_TOP = 0.16;
+export const MODULE_HEADER_HEIGHT = 0.1;
+
+let activeModules: ModuleInstance[] = [];
+
+export function setActiveModules(modules: ModuleInstance[] | null | undefined): void {
+  activeModules = modules ?? [];
 }
 
-export function anchorExists(anchor: string): boolean {
-  if (anchor.includes(':')) return boardPinWorld(anchor) !== null;
-  return holeLocal(anchor) !== null;
+export function activeProjectModules(): ModuleInstance[] {
+  return activeModules;
 }
 
-export function anchorLabel(anchor: string): string {
+/** Keep the non-React anchor helpers in step with the open project. */
+export function setActiveScene(
+  project: Pick<ProjectDoc, 'breadboard' | 'modules'> | null | undefined,
+): void {
+  setActiveBreadboardSize(projectBreadboardSize(project));
+  setActiveModules(project?.modules ?? null);
+}
+
+export function moduleRotationRad(rotation: ModuleRotation | number): number {
+  return -((Number(rotation) || 0) * Math.PI) / 180;
+}
+
+/** Local pin coordinates relative to the module PCB centre, in scene units. */
+export function modulePinLocal(def: ModuleDef, pinName: string): [number, number] | null {
+  const pin = modulePin(def, pinName);
+  if (!pin) return null;
+  return [(pin.x_mm - def.width_mm / 2) * MM, (pin.y_mm - def.height_mm / 2) * MM];
+}
+
+export function modulePinWorld(
+  instance: ModuleInstance,
+  def: ModuleDef,
+  pinName: string,
+): Vec3 | null {
+  const local = modulePinLocal(def, pinName);
+  if (!local) return null;
+  const theta = (-moduleRotationRad(instance.rotation));
+  const c = Math.cos(theta);
+  const s = Math.sin(theta);
+  const [lx, lz] = local;
+  const x = instance.position[0] + lx * c - lz * s;
+  const z = instance.position[2] + lx * s + lz * c;
+  const y =
+    instance.position[1] + MODULE_PCB_BASE + def.thickness_mm * MM + MODULE_PIN_TOP;
+  return [x, y, z];
+}
+
+function splitAnchor(anchor: string): { id: string; pin: string } | null {
+  const index = anchor.indexOf(':');
+  if (index <= 0 || index === anchor.length - 1) return null;
+  const pin = anchor.slice(index + 1);
+  if (!/^[A-Za-z0-9_+-]+$/.test(pin)) return null;
+  return { id: anchor.slice(0, index), pin };
+}
+
+export function modulePinWorldByAnchor(
+  anchor: string,
+  project?: Pick<ProjectDoc, 'modules'> | null,
+): Vec3 | null {
+  const parts = splitAnchor(anchor);
+  if (!parts) return null;
+  const modules = project ? project.modules ?? [] : activeModules;
+  const instance = modules.find((item) => item.id === parts.id);
+  if (!instance) return null;
+  const def = getModule(instance.template);
+  if (!def) return null;
+  return modulePinWorld(instance, def, parts.pin);
+}
+
+export function resolveModuleAnchor(
+  anchor: string,
+  project?: Pick<ProjectDoc, 'modules'> | null,
+): { instance: ModuleInstance; def: ModuleDef; pin: string; label: string } | null {
+  const parts = splitAnchor(anchor);
+  if (!parts) return null;
+  const modules = project ? project.modules ?? [] : activeModules;
+  const instance = modules.find((item) => item.id === parts.id);
+  if (!instance) return null;
+  const def = getModule(instance.template);
+  if (!def) return null;
+  const pin = modulePin(def, parts.pin);
+  if (!pin) return null;
+  return { instance, def, pin: parts.pin, label: pin.label || pin.name };
+}
+
+export function anchorWorld(
+  anchor: string,
+  project?: Pick<ProjectDoc, 'modules' | 'breadboard'> | null,
+): Vec3 | null {
   if (anchor.includes(':')) {
-    const [boardId, pin] = anchor.split(':');
-    return pin ? `${pin}` : boardId;
+    if (boardPinWorld(anchor)) return boardPinWorld(anchor);
+    return modulePinWorldByAnchor(anchor, project);
+  }
+  return holeWorld(anchor, project ? projectBreadboardSize(project) : activeSize);
+}
+
+export function anchorExists(
+  anchor: string,
+  project?: Pick<ProjectDoc, 'modules' | 'breadboard'> | null,
+): boolean {
+  if (anchor.includes(':')) {
+    if (boardPinWorld(anchor) !== null) return true;
+    return modulePinWorldByAnchor(anchor, project) !== null;
+  }
+  return holeLocal(anchor, project ? projectBreadboardSize(project) : activeSize) !== null;
+}
+
+export function anchorLabel(
+  anchor: string,
+  project?: Pick<ProjectDoc, 'modules'> | null,
+): string {
+  if (anchor.includes(':')) {
+    const parts = splitAnchor(anchor);
+    if (!parts) return anchor;
+    const board = BOARDS.find((item) => item.instance === parts.id);
+    if (board) return parts.pin;
+    const resolved = resolveModuleAnchor(anchor, project);
+    if (resolved) return `${resolved.def.short_name} ${resolved.label}`;
+    const modules = project ? project.modules ?? [] : activeModules;
+    const instance = modules.find((item) => item.id === parts.id);
+    if (instance) {
+      const def = getModule(instance.template);
+      const pin = def ? modulePin(def, parts.pin) : null;
+      return `${def?.short_name ?? parts.id} ${pin?.label ?? pin?.name ?? parts.pin}`;
+    }
+    return parts.pin;
   }
   return anchor;
+}
+
+export function moduleAnchorLabel(def: ModuleDef, pinName: string): string {
+  const pin = modulePin(def, pinName);
+  return `${def.short_name} ${pin?.label ?? pin?.name ?? pinName}`;
+}
+
+export function moduleAnchors(
+  modules: ModuleInstance[],
+): Array<{ anchor: string; label: string; moduleId: string; pin: string }> {
+  const out: Array<{ anchor: string; label: string; moduleId: string; pin: string }> = [];
+  for (const instance of modules) {
+    const def = getModule(instance.template);
+    if (!def) continue;
+    for (const pin of def.pins) {
+      out.push({
+        anchor: `${instance.id}:${pin.name}`,
+        label: `${def.short_name} ${pin.label || pin.name}`,
+        moduleId: instance.id,
+        pin: pin.name,
+      });
+    }
+  }
+  return out;
 }
 
 export function displayAnchor(anchor: string): string {

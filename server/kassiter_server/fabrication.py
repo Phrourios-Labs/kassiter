@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import csv
 import io
-import re
 from typing import Any
 
+from . import breadboards
 from .boards import BoardTemplate, pin_anchor
 from .circuit import (
     PART_KINDS,
@@ -20,11 +20,9 @@ from .circuit import (
     format_capacitance_nf,
     format_electrolytic_value,
 )
+from .modules import pin_label
 
 NETLIST_VERSION = 1
-
-_HOLE_RE = re.compile(r"^([a-j])([1-9]|[1-5][0-9]|60)$")
-_RAIL_RE = re.compile(r"^(TR|TB|BR|BN)([1-9]|[1-4][0-9]|50)$")
 
 
 def _format_ohms(value: float) -> str:
@@ -77,7 +75,10 @@ def _is_board_pin(anchor: str, board_map: dict[str, BoardTemplate]) -> bool:
 
 
 def _net_label(
-    anchors: list[str], board_map: dict[str, BoardTemplate]
+    anchors: list[str],
+    board_map: dict[str, BoardTemplate],
+    modules: dict[str, dict[str, Any]],
+    size: str,
 ) -> str | None:
     supply_pins: list[str] = []
     gnd_present = False
@@ -103,9 +104,25 @@ def _net_label(
     if labels:
         return " / ".join(labels)
     for anchor in anchors:
-        match = _RAIL_RE.match(anchor)
+        match = breadboards.rail_match(anchor, size)
         if match is not None:
             return f"{match.group(1)} rail"
+    module_labels: list[str] = []
+    for anchor in anchors:
+        if ":" not in anchor:
+            continue
+        instance, _, pin = anchor.partition(":")
+        module = modules.get(instance)
+        if module is None:
+            continue
+        pin_def = module["pins"].get(pin)
+        if pin_def is None:
+            continue
+        label = f"{module['template']['short_name']} {pin_label(pin_def)}"
+        if label not in module_labels:
+            module_labels.append(label)
+    if module_labels:
+        return " / ".join(module_labels)
     return None
 
 
@@ -159,6 +176,9 @@ def build_netlist(project: dict[str, Any]) -> dict[str, Any]:
         _build_warnings,
     ) = build_nets_full(project)
     analysis = analyze_project(project)
+    size = breadboards.size_for_project(project)
+    parsed_modules = parsed.get("modules", [])
+    module_by_id = {module["module_id"]: module for module in parsed_modules}
 
     boards = [
         {
@@ -171,15 +191,46 @@ def build_netlist(project: dict[str, Any]) -> dict[str, Any]:
         }
         for board_id in board_order
     ]
+    modules = []
+    for module in parsed_modules:
+        template = module["template"]
+        module_id = module["module_id"]
+        modules.append(
+            {
+                "id": module_id,
+                "template": module["template_id"],
+                "name": template["name"],
+                "category": template["category"],
+                "interface": template["interface"],
+                "logic_v": template["logic_v"],
+                "supply": dict(template["supply"]),
+                "pins": {
+                    pin["name"]: net_of.get(f"{module_id}:{pin['name']}")
+                    for pin in template["pins"]
+                },
+            }
+        )
+    module_anchors = {
+        f"{module['module_id']}:{pin['name']}"
+        for module in parsed_modules
+        for pin in module["template"]["pins"]
+    }
     nets = [
         {
             "id": net["id"],
             "anchors": list(net["anchors"]),
-            "label": _net_label(net["anchors"], board_map),
+            "label": _net_label(
+                net["anchors"], board_map, module_by_id, size
+            ),
             "board_pins": [
                 anchor
                 for anchor in net["anchors"]
                 if _is_board_pin(anchor, board_map)
+            ],
+            "module_pins": [
+                anchor
+                for anchor in net["anchors"]
+                if anchor in module_anchors
             ],
         }
         for net in built_nets
@@ -193,6 +244,7 @@ def build_netlist(project: dict[str, Any]) -> dict[str, Any]:
         "version": NETLIST_VERSION,
         "project": project_info,
         "boards": boards,
+        "modules": modules,
         "components": _components(project, parsed, net_of),
         "nets": nets,
         "analysis": {
@@ -222,6 +274,22 @@ def build_bom_rows(project: dict[str, Any]) -> list[dict[str, str]]:
                 "Kind": "Board",
                 "Value": template["name"],
                 "Notes": f"template {template['id']}",
+            }
+        )
+    for module in parsed.get("modules", []):
+        template = module["template"]
+        supply = template["supply"]
+        rows.append(
+            {
+                "Reference": module["module_id"],
+                "Kind": "Module",
+                "Value": template["name"],
+                "Notes": (
+                    f"template {module['template_id']}; "
+                    f"interface {template['interface']}; "
+                    f"supply {supply['min_v']:g} to {supply['max_v']:g} V; "
+                    f"logic {template['logic_v']:g} V"
+                ),
             }
         )
     for kind, entry in _ordered_parsed_parts(project, parsed):
@@ -338,6 +406,22 @@ def render_build_sheet(project: dict[str, Any]) -> str:
             )
     else:
         lines.append("No boards.")
+    lines.append("")
+
+    lines.append("## Modules")
+    lines.append("")
+    if netlist["modules"]:
+        for module in netlist["modules"]:
+            supply = module["supply"]
+            lines.append(
+                f"- {_one_line(module['id'])}: {_one_line(module['name'])} "
+                f"({_one_line(module['template'])}, "
+                f"{_one_line(module['interface'])}, "
+                f"{supply['min_v']:g} to {supply['max_v']:g} V supply, "
+                f"{module['logic_v']:g} V logic)"
+            )
+    else:
+        lines.append("No modules.")
     lines.append("")
 
     lines.append("## Power state")

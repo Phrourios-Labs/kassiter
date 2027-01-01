@@ -20,9 +20,10 @@ The endpoint speaks stateless JSON-RPC 2.0 over Streamable HTTP (`POST /mcp`). I
 |---|---|---|
 | `list_boards` | none | Board names, template ids, logic voltage, supplies and pins with use |
 | `list_parts` | none | Supported part kinds with pins, fields, choices and draft defaults |
+| `list_modules` | none | Bench module catalog: id, name, category, interface, supply and logic limits, pins with positions and use, size, source and notes |
 | `list_projects` | none | Saved projects: id, name, mode, revision and updated_at |
 | `read_project` | `project_id` | The saved project document |
-| `check_circuit` | `project_id` | Solver status, warnings, nets (id, label, kind), supply, part readings and probes |
+| `check_circuit` | `project_id` | Solver status, warnings, nets (id, label, kind), supply, part readings, module readings and probes |
 | `build_steps` | `project_id` | The guided build steps JSON |
 | `bom_csv` | `project_id` | The BOM CSV text |
 
