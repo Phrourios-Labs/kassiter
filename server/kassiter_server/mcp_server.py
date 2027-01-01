@@ -18,6 +18,7 @@ from .boards import BOARD_TEMPLATES
 from .build_steps import PART_CATALOG, build_steps as build_steps_for_project
 from .circuit import analyze_project
 from .fabrication import render_bom_csv
+from .modules import MODULES, pin_label
 from .store import ProjectNotFound, ProjectStore, ProjectValidationError
 
 router = APIRouter()
@@ -104,6 +105,44 @@ def _tool_list_parts(arguments: dict[str, Any], store: ProjectStore | None) -> s
     return _json({"parts": PART_CATALOG})
 
 
+def _tool_list_modules(arguments: dict[str, Any], store: ProjectStore | None) -> str:
+    modules: list[dict[str, Any]] = []
+    for module in MODULES.values():
+        modules.append(
+            {
+                "id": module["id"],
+                "name": module["name"],
+                "short_name": module["short_name"],
+                "category": module["category"],
+                "interface": module["interface"],
+                "summary": module["summary"],
+                "width_mm": module["width_mm"],
+                "height_mm": module["height_mm"],
+                "thickness_mm": module["thickness_mm"],
+                "pcb_color": module["pcb_color"],
+                "logic_v": module["logic_v"],
+                "inputs_5v_tolerant": module["inputs_5v_tolerant"],
+                "supply": dict(module["supply"]),
+                "current_ma": module.get("current_ma"),
+                "pins": [
+                    {
+                        "name": pin["name"],
+                        "label": pin_label(pin),
+                        "use": pin["use"],
+                        "role": pin["role"],
+                        "x_mm": pin["x_mm"],
+                        "y_mm": pin["y_mm"],
+                    }
+                    for pin in module["pins"]
+                ],
+                "source": module["source"],
+                "source_urls": list(module["source_urls"]),
+                "notes": list(module.get("notes") or []),
+            }
+        )
+    return _json({"modules": modules})
+
+
 def _tool_list_projects(
     arguments: dict[str, Any], store: ProjectStore | None
 ) -> str:
@@ -153,6 +192,7 @@ def _tool_check_circuit(
         "capacitors": analysis.get("capacitors", []),
         "diodes": analysis.get("diodes", []),
         "buzzers": analysis.get("buzzers", []),
+        "modules": analysis.get("modules", []),
         "probes": analysis.get("probes", []),
     }
     return _json(payload)
@@ -189,6 +229,7 @@ _TOOL_HANDLERS: dict[
 ] = {
     "list_boards": _tool_list_boards,
     "list_parts": _tool_list_parts,
+    "list_modules": _tool_list_modules,
     "list_projects": _tool_list_projects,
     "read_project": _tool_read_project,
     "check_circuit": _tool_check_circuit,
@@ -210,6 +251,15 @@ TOOLS: list[dict[str, Any]] = [
         "description": (
             "List the supported part kinds with their pins, fields, choices "
             "and draft defaults."
+        ),
+        "inputSchema": _EMPTY_SCHEMA,
+    },
+    {
+        "name": "list_modules",
+        "description": (
+            "List the bench modules Kassiter supports: id, name, category, "
+            "interface, supply range, logic voltage, size, summary, source and "
+            "every pin with its use."
         ),
         "inputSchema": _EMPTY_SCHEMA,
     },

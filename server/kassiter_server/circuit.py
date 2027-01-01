@@ -6,8 +6,9 @@ import math
 import re
 from typing import Any
 
-from . import lessons
+from . import breadboards, lessons
 from .boards import BOARD_TEMPLATES, BoardTemplate, pin_anchor
+from .modules import MODULES, pin_label
 
 LED_VF: dict[str, float] = {
     "red": 1.8,
@@ -38,6 +39,9 @@ ELECTROLYTIC_REVERSE_MARGIN_V = 0.3
 ELECTROLYTIC_OVERVOLTAGE_MARGIN_V = 0.01
 BUZZER_REVERSE_MARGIN_V = 0.3
 BUZZER_OVERVOLTAGE_MARGIN_V = 0.25
+MODULE_REVERSE_MARGIN_V = 0.3
+MODULE_SUPPLY_MARGIN_V = 0.25
+MODULE_LOGIC_MARGIN_V = 0.3
 
 PART_KINDS: tuple[str, ...] = (
     "resistor",
@@ -49,8 +53,6 @@ PART_KINDS: tuple[str, ...] = (
     "buzzer",
 )
 
-_HOLE_RE = re.compile(r"^([a-j])([1-9]|[1-5][0-9]|60)$")
-_RAIL_RE = re.compile(r"^(TR|TB|BR|BN)([1-9]|[1-4][0-9]|50)$")
 _PART_ID_RE = re.compile(r"^[a-z0-9-]+$")
 
 _REQUIRED_PINS = {
@@ -85,6 +87,11 @@ _WARNING_TITLES: dict[str, str] = {
     "diode_overcurrent": "Diode overcurrent",
     "buzzer_reversed": "Buzzer reversed",
     "buzzer_overvoltage": "Buzzer over voltage",
+    "module_unpowered": "Module has no power",
+    "module_reversed": "Module supply reversed",
+    "module_overvoltage": "Module over voltage",
+    "module_undervoltage": "Module under voltage",
+    "module_logic_overvoltage": "Module logic over voltage",
     "floating_pin": "Floating pin",
     "orphan_wire": "Orphan wire",
     "open_circuit": "Open circuit",
@@ -111,6 +118,11 @@ _WARNING_SUGGESTIONS: dict[str, str] = {
     "diode_overcurrent": "Add or increase the series resistor to limit the diode current.",
     "buzzer_reversed": "Swap the plus and minus pins, or turn the buzzer around on the breadboard.",
     "buzzer_overvoltage": "Use a buzzer with a higher voltage rating or lower the supply voltage.",
+    "module_unpowered": "Wire VCC to a board supply or rail and GND to GND.",
+    "module_reversed": "Swap the supply leads so VCC goes to the supply and GND goes to ground.",
+    "module_overvoltage": "Use a 3.3 V supply or a level regulator for this module.",
+    "module_undervoltage": "Power the module from a supply inside its rated range.",
+    "module_logic_overvoltage": "Use a level shifter or a 3.3 V driver for this pin.",
     "floating_pin": "Wire the pin to a board pin or another part, or remove the part.",
     "orphan_wire": "Connect the wire to a part or board pin, or delete it.",
     "open_circuit": "Connect the open pin or part to complete the current path.",
@@ -207,17 +219,22 @@ def _warning(
     }
 
 
-def _anchor_key(anchor: Any, board_map: dict[str, BoardTemplate]) -> tuple[Any, ...] | None:
+def _anchor_key(
+    anchor: Any,
+    board_map: dict[str, BoardTemplate],
+    module_map: dict[str, dict[str, Any]],
+    size: str,
+) -> tuple[Any, ...] | None:
     """Return the connectivity group key for a valid anchor, else None."""
     if not isinstance(anchor, str):
         return None
-    match = _HOLE_RE.match(anchor)
+    match = breadboards.hole_match(anchor, size)
     if match is not None:
         row = match.group(1)
         col = int(match.group(2))
         half = "top" if row <= "e" else "bottom"
         return ("hole", half, col)
-    match = _RAIL_RE.match(anchor)
+    match = breadboards.rail_match(anchor, size)
     if match is not None:
         return ("rail", match.group(1))
     if ":" in anchor:
@@ -227,6 +244,17 @@ def _anchor_key(anchor: Any, board_map: dict[str, BoardTemplate]) -> tuple[Any, 
             if pin in template["gnd_pins"]:
                 return ("gnd", board_id)
             return ("pin", board_id, pin)
+        module = module_map.get(board_id)
+        if module is not None and pin in module["pins"]:
+            # All supply pins of a module share one internal node, and all
+            # ground pins share another. Wiring two supply pins to different
+            # rails therefore merges those rails and trips supply_collision.
+            use = module["pins"][pin]["use"]
+            if use == "supply":
+                return ("module_supply", board_id)
+            if use == "gnd":
+                return ("module_gnd", board_id)
+            return ("module_pin", board_id, pin)
     return None
 
 
@@ -448,6 +476,7 @@ def build_nets_full(
 ]:
     """Build nets and every parsed part kind. Returns warnings alongside them."""
     warnings: list[dict[str, Any]] = []
+    size = breadboards.size_for_project(project)
 
     board_map: dict[str, BoardTemplate] = {}
     board_order: list[str] = []
@@ -465,6 +494,34 @@ def build_nets_full(
                 continue
             board_map[board_id] = template
             board_order.append(board_id)
+
+    modules_parsed: list[dict[str, Any]] = []
+    module_map: dict[str, dict[str, Any]] = {}
+    raw_modules = project.get("modules")
+    if isinstance(raw_modules, list):
+        for entry in raw_modules:
+            if not isinstance(entry, dict):
+                continue
+            module_id = entry.get("id")
+            template_id = entry.get("template")
+            if not isinstance(module_id, str) or _PART_ID_RE.fullmatch(module_id) is None:
+                continue
+            if not isinstance(template_id, str):
+                continue
+            template = MODULES.get(template_id)
+            if template is None:
+                continue
+            if module_id in board_map or module_id in module_map:
+                continue
+            parsed_module = {
+                "module_id": module_id,
+                "template_id": template_id,
+                "template": template,
+                "pins": {pin["name"]: pin for pin in template["pins"]},
+                "pin_order": [pin["name"] for pin in template["pins"]],
+            }
+            module_map[module_id] = parsed_module
+            modules_parsed.append(parsed_module)
 
     anchors: set[str] = set()
     for board_id in board_order:
@@ -500,8 +557,15 @@ def build_nets_full(
             wire_id = wire.get("id")
             start = wire.get("from")
             end = wire.get("to")
-            if _anchor_key(start, board_map) is None or _anchor_key(end, board_map) is None:
-                bad = [str(value) for value in (start, end) if _anchor_key(value, board_map) is None]
+            if (
+                _anchor_key(start, board_map, module_map, size) is None
+                or _anchor_key(end, board_map, module_map, size) is None
+            ):
+                bad = [
+                    str(value)
+                    for value in (start, end)
+                    if _anchor_key(value, board_map, module_map, size) is None
+                ]
                 label = wire_id if isinstance(wire_id, str) else "?"
                 warnings.append(
                     _warning(
@@ -517,6 +581,7 @@ def build_nets_full(
             wire_pairs.append((start, end))
 
     parsed: dict[str, list[dict[str, Any]]] = {kind: [] for kind in PART_KINDS}
+    parsed["modules"] = modules_parsed
     seen_ids: set[str] = set()
     raw_parts = project.get("parts")
     if isinstance(raw_parts, list):
@@ -650,7 +715,7 @@ def build_nets_full(
             bad_anchors = [
                 str(pins[pin_name])
                 for pin_name in required
-                if _anchor_key(pins[pin_name], board_map) is None
+                if _anchor_key(pins[pin_name], board_map, module_map, size) is None
             ]
             if bad_anchors:
                 warnings.append(
@@ -683,7 +748,7 @@ def build_nets_full(
 
     group_first: dict[tuple[Any, ...], str] = {}
     for anchor in sorted(anchors):
-        key = _anchor_key(anchor, board_map)
+        key = _anchor_key(anchor, board_map, module_map, size)
         if key is None:
             continue
         first = group_first.get(key)
@@ -820,11 +885,17 @@ def _decorate_nets(
     nets: list[dict[str, Any]],
     board_pin_info: dict[str, dict[str, Any]],
     part_entries: list[dict[str, Any]],
+    module_pin_entries: list[dict[str, Any]],
+    size: str,
 ) -> tuple[list[dict[str, Any]], dict[str, str], dict[str, str]]:
     descriptions_by_anchor: dict[str, list[str]] = {}
     for entry in part_entries:
         descriptions_by_anchor.setdefault(entry["anchor"], []).append(
             _pin_description(entry)
+        )
+    for entry in module_pin_entries:
+        descriptions_by_anchor.setdefault(entry["anchor"], []).append(
+            entry["description"]
         )
     enriched: list[dict[str, Any]] = []
     labels: dict[str, str] = {}
@@ -858,7 +929,7 @@ def _decorate_nets(
                     part_labels.append(description)
         rail_label = None
         for anchor in anchors:
-            match = _RAIL_RE.match(anchor)
+            match = breadboards.rail_match(anchor, size)
             if match is not None:
                 rail_label = f"{match.group(1)} rail"
                 break
@@ -953,6 +1024,7 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
         parsed,
         warnings,
     ) = build_nets_full(project)
+    size = breadboards.size_for_project(project)
     resistors_in = parsed["resistor"]
     leds_in = parsed["led"]
     buttons_in = parsed["button"]
@@ -978,6 +1050,25 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
     for entry in part_entries:
         part_pin_lookup.setdefault(entry["anchor"], []).append(entry)
 
+    parsed_modules: list[dict[str, Any]] = parsed.get("modules", [])
+    module_pin_entries: list[dict[str, Any]] = []
+    module_pin_lookup: dict[str, list[dict[str, Any]]] = {}
+    for parsed_module in parsed_modules:
+        template = parsed_module["template"]
+        module_id = parsed_module["module_id"]
+        for pin in template["pins"]:
+            label = pin_label(pin)
+            entry = {
+                "module_id": module_id,
+                "template_id": parsed_module["template_id"],
+                "pin_name": pin["name"],
+                "label": label,
+                "description": f"{template['short_name']} {label}",
+                "anchor": f"{module_id}:{pin['name']}",
+            }
+            module_pin_entries.append(entry)
+            module_pin_lookup.setdefault(entry["anchor"], []).append(entry)
+
     wire_records = _wire_records(project, net_of)
     net_wires: dict[str, list[str]] = {}
     for record in wire_records:
@@ -997,7 +1088,7 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
         return found
 
     nets, net_labels, net_kinds = _decorate_nets(
-        raw_nets, board_pin_info, part_entries
+        raw_nets, board_pin_info, part_entries, module_pin_entries, size
     )
     net_by_id = {net["id"]: net for net in nets}
 
@@ -1333,6 +1424,8 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
         for net_anchor in net_by_id[node]["anchors"]:
             if net_anchor in board_pin_info:
                 return True
+            if net_anchor in module_pin_lookup:
+                return True
             for entry in part_pin_lookup.get(net_anchor, []):
                 if entry["part_id"] != part_id:
                     return True
@@ -1397,7 +1490,8 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
         net_anchors = net_by_id[node]["anchors"]
         has_board = any(anchor in board_pin_info for anchor in net_anchors)
         has_part = any(anchor in part_pin_lookup for anchor in net_anchors)
-        if has_board or has_part:
+        has_module = any(anchor in module_pin_lookup for anchor in net_anchors)
+        if has_board or has_part or has_module:
             continue
         label = record["id"] if record["id"] is not None else "?"
         warnings.append(
@@ -1680,6 +1774,202 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
         net["id"]: _volts(voltages.get(net["id"], 0.0)) if solved else 0.0
         for net in nets
     }
+
+    board_supply_nets = {entry["net_id"] for entry in supply_entries}
+    module_results: list[dict[str, Any]] = []
+    for parsed_module in parsed_modules:
+        template = parsed_module["template"]
+        module_id = parsed_module["module_id"]
+        display = f"{module_id} ({template['short_name']})"
+        pins_out: list[dict[str, Any]] = []
+        supply_pins: list[tuple[str, str]] = []
+        gnd_pins: list[tuple[str, str]] = []
+        signal_pins: list[tuple[str, dict[str, Any], str | None]] = []
+        for pin in template["pins"]:
+            pin_name = pin["name"]
+            anchor = f"{module_id}:{pin_name}"
+            node = net_of.get(anchor)
+            pins_out.append(
+                {
+                    "pin": pin_name,
+                    "label": pin_label(pin),
+                    "net_id": node,
+                    "voltage": net_voltages[node] if node is not None else None,
+                }
+            )
+            if node is not None:
+                if pin["use"] == "supply":
+                    supply_pins.append((anchor, node))
+                elif pin["use"] == "gnd":
+                    gnd_pins.append((anchor, node))
+            if pin["use"] in ("input", "bidirectional"):
+                signal_pins.append((anchor, pin, node))
+        supply_node = supply_pins[0][1] if supply_pins else None
+        ground_node = gnd_pins[0][1] if gnd_pins else None
+        supply_v = net_voltages.get(supply_node) if supply_node is not None else None
+        ground_v = net_voltages.get(ground_node) if ground_node is not None else None
+        supply_reaches_board = any(
+            node in board_supply_nets for _, node in supply_pins
+        )
+        gnd_reaches_board = any(node in gnd_nets for _, node in gnd_pins)
+        module_powered = supply_reaches_board and gnd_reaches_board
+        module_results.append(
+            {
+                "module_id": module_id,
+                "template": parsed_module["template_id"],
+                "name": template["name"],
+                "powered": module_powered,
+                "supply_v": supply_v,
+                "ground_v": ground_v,
+                "pins": pins_out,
+            }
+        )
+
+        if not supply_reaches_board or not gnd_reaches_board:
+            missing: list[str] = []
+            if not supply_reaches_board:
+                missing.append("no supply pin on a board supply net")
+            if not gnd_reaches_board:
+                missing.append("no ground pin on a board ground net")
+            message = f"Module {display} has {_join_names(missing)}."
+            if len(missing) > 1:
+                message = (
+                    f"Module {display} has no supply pin on a board supply net "
+                    "and no ground pin on a board ground net."
+                )
+            supply_anchors = [
+                f"{module_id}:{pin['name']}"
+                for pin in template["pins"]
+                if pin["use"] == "supply"
+            ]
+            gnd_anchors = [
+                f"{module_id}:{pin['name']}"
+                for pin in template["pins"]
+                if pin["use"] == "gnd"
+            ]
+            warning_anchors: list[str] = []
+            if not supply_reaches_board:
+                warning_anchors.extend(supply_anchors)
+            if not gnd_reaches_board:
+                warning_anchors.extend(gnd_anchors)
+            wired_nodes = [node for _, node in (*supply_pins, *gnd_pins)]
+            warnings.append(
+                _warning(
+                    "module_unpowered",
+                    "warning",
+                    message,
+                    module_id,
+                    wire_ids=wires_for_nets(*wired_nodes) if wired_nodes else [],
+                    anchors=warning_anchors,
+                    suggestion=(
+                        f"Wire {template['short_name']} VCC to a board supply or rail "
+                        "and GND to GND."
+                    ),
+                )
+            )
+
+        if solved and supply_node is not None:
+            assert supply_v is not None
+            ground_ref = ground_v if ground_node is not None else 0.0
+            relative = supply_v - ground_ref
+            supply_anchors = [anchor for anchor, _ in supply_pins]
+            gnd_anchors = [anchor for anchor, _ in gnd_pins]
+            reversed_module = bool(
+                ground_node is not None
+                and ground_v is not None
+                and supply_v < ground_v - MODULE_REVERSE_MARGIN_V
+            )
+            if reversed_module:
+                assert ground_v is not None
+                warnings.append(
+                    _warning(
+                        "module_reversed",
+                        "error",
+                        f"Module {display} is reversed: its supply pin is "
+                        f"{_volts(ground_v - supply_v):g} V below its ground pin.",
+                        module_id,
+                        wire_ids=wires_for_nets(supply_node, ground_node),
+                        net_id=supply_node,
+                        anchors=[*supply_anchors, *gnd_anchors],
+                        suggestion=(
+                            f"Swap the supply leads so {template['short_name']} VCC goes "
+                            "to the supply and GND goes to ground."
+                        ),
+                    )
+                )
+            supply = template["supply"]
+            min_v = float(supply["min_v"])
+            max_v = float(supply["max_v"])
+            nominal_v = float(supply["nominal_v"])
+            if relative > max_v + MODULE_SUPPLY_MARGIN_V:
+                warnings.append(
+                    _warning(
+                        "module_overvoltage",
+                        "error",
+                        f"Module {display} supply is {_volts(relative):g} V, above "
+                        f"its {max_v:g} V maximum.",
+                        module_id,
+                        wire_ids=wires_for_nets(supply_node),
+                        net_id=supply_node,
+                        anchors=supply_anchors,
+                        suggestion=(
+                            f"Power {template['short_name']} from {min_v:g} to {max_v:g} V "
+                            f"(nominal {nominal_v:g} V), or use a regulator."
+                        ),
+                    )
+                )
+            if relative < min_v - MODULE_SUPPLY_MARGIN_V:
+                warnings.append(
+                    _warning(
+                        "module_undervoltage",
+                        "warning",
+                        f"Module {display} supply is {_volts(relative):g} V, below "
+                        f"its {min_v:g} V minimum.",
+                        module_id,
+                        wire_ids=wires_for_nets(supply_node),
+                        net_id=supply_node,
+                        anchors=supply_anchors,
+                        suggestion=(
+                            f"Power {template['short_name']} from {min_v:g} to {max_v:g} V "
+                            f"(nominal {nominal_v:g} V)."
+                        ),
+                    )
+                )
+
+        if solved and not template["inputs_5v_tolerant"]:
+            limit = float(template["logic_v"]) + MODULE_LOGIC_MARGIN_V
+            offending: list[tuple[str, str, str, float]] = []
+            for anchor, pin, node in signal_pins:
+                if node is None or node in gnd_nets:
+                    continue
+                volts = voltages.get(node, 0.0)
+                if volts > limit:
+                    offending.append((anchor, pin_label(pin), node, volts))
+            if offending:
+                pin_bits = ", ".join(
+                    f"{name} ({_volts(volts):g} V)"
+                    for _, name, _, volts in offending
+                )
+                singular = len(offending) == 1
+                warnings.append(
+                    _warning(
+                        "module_logic_overvoltage",
+                        "warning",
+                        f"Module {display} signal {'pin' if singular else 'pins'} "
+                        f"{pin_bits} {'sits' if singular else 'sit'} above its "
+                        f"{float(template['logic_v']):g} V logic level.",
+                        module_id,
+                        wire_ids=wires_for_nets(
+                            *(node for _, _, node, _ in offending)
+                        ),
+                        net_id=offending[0][2],
+                        anchors=[anchor for anchor, _, _, _ in offending],
+                        suggestion=(
+                            f"Add a level shifter or drive {template['short_name']} "
+                            f"from a {float(template['logic_v']):g} V output."
+                        ),
+                    )
+                )
 
     if solved and main_template is not None:
         limit = main_template["logic_v"] + OVERVOLTAGE_MARGIN_V
@@ -2034,6 +2324,11 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
             return " / ".join(labels)
         descriptions: list[str] = []
         for anchor in net_anchors:
+            for entry in module_pin_lookup.get(anchor, []):
+                description = entry["description"]
+                if description not in descriptions:
+                    descriptions.append(description)
+        for anchor in net_anchors:
             for entry in part_pin_lookup.get(anchor, []):
                 description = _pin_description(entry)
                 if description not in descriptions:
@@ -2100,6 +2395,7 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
         "capacitors": capacitor_results,
         "diodes": diode_results,
         "buzzers": buzzer_results,
+        "modules": module_results,
         "supply": {
             "current_ma": _ma(supply_current),
             "d13_current_ma": output_currents_ma.get("D13", 0.0),
