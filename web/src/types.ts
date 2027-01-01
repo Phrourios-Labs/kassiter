@@ -48,7 +48,51 @@ export type ButtonPart = {
   pressed: boolean;
 };
 
-export type Part = ResistorPart | LedPart | ButtonPart;
+export type CapacitorPart = {
+  id: string;
+  kind: 'capacitor';
+  name: string;
+  capacitance_nf: number;
+  pins: { a: string; b: string };
+};
+
+export type ElectrolyticPart = {
+  id: string;
+  kind: 'electrolytic';
+  name: string;
+  capacitance_uf: number;
+  voltage: number;
+  pins: { plus: string; minus: string };
+};
+
+export type DiodeModel = '1N4148' | '1N4007';
+
+export type DiodePart = {
+  id: string;
+  kind: 'diode';
+  name: string;
+  model: DiodeModel;
+  pins: { anode: string; cathode: string };
+};
+
+export type BuzzerRatedV = 3.3 | 5 | 12;
+
+export type BuzzerPart = {
+  id: string;
+  kind: 'buzzer';
+  name: string;
+  rated_v: BuzzerRatedV;
+  pins: { plus: string; minus: string };
+};
+
+export type Part =
+  | ResistorPart
+  | LedPart
+  | ButtonPart
+  | CapacitorPart
+  | ElectrolyticPart
+  | DiodePart
+  | BuzzerPart;
 export type PartKind = Part['kind'];
 
 export type Wire = {
@@ -243,6 +287,34 @@ export type ButtonReading = {
   pressed: boolean;
 };
 
+export type CapacitorReading = {
+  part_id: string;
+  name: string;
+  kind: 'capacitor' | 'electrolytic';
+  capacitance_nf?: number;
+  voltage_drop_v: number;
+  reverse?: boolean;
+  overvoltage?: boolean;
+};
+
+export type DiodeReading = {
+  part_id: string;
+  name: string;
+  model?: string;
+  forward: boolean;
+  current_ma: number;
+  voltage_drop_v: number;
+};
+
+export type BuzzerReading = {
+  part_id: string;
+  name: string;
+  rated_v?: number;
+  sounding: boolean;
+  voltage_v: number;
+  current_ma: number;
+};
+
 export type LessonStep = {
   id: string;
   title: string;
@@ -268,6 +340,9 @@ export type CircuitResult = {
   leds: LedReading[];
   resistors: ResistorReading[];
   buttons: ButtonReading[];
+  capacitors: CapacitorReading[];
+  diodes: DiodeReading[];
+  buzzers: BuzzerReading[];
   supply: { current_ma: number; d13_current_ma: number; output_currents_ma: Record<string, number> };
   net_voltages: Record<string, number>;
   probes: CircuitProbe[];
@@ -348,6 +423,11 @@ export type PlaceDraft = {
   kind: PartKind;
   value?: number;
   color?: LedColor;
+  capacitance_nf?: number;
+  capacitance_uf?: number;
+  voltage?: number;
+  model?: DiodeModel;
+  rated_v?: BuzzerRatedV;
 };
 
 export type HoverAnchor = {

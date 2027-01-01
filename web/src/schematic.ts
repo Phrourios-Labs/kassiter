@@ -6,6 +6,12 @@ import type {
   ProjectDoc,
 } from './types';
 import { BOARDS, projectBoard } from './scene/layout';
+import {
+  formatBuzzerValue,
+  formatCapacitanceNf,
+  formatElectrolyticValue,
+  partPinKeys,
+} from './state/docOps';
 
 export const SCHEMATIC = {
   pad: 14,
@@ -29,7 +35,7 @@ export const LED_COLOR_HEX: Record<LedColor, string> = {
 export type TerminalKind = 'ground' | 'supply' | 'signal' | 'net' | 'open';
 export type TerminalSide = 'left' | 'right';
 export type LaneKind = 'chain' | 'loose' | 'net';
-export type PartPin = 'a' | 'b' | 'anode' | 'cathode';
+export type PartPin = 'a' | 'b' | 'anode' | 'cathode' | 'plus' | 'minus';
 
 export interface TerminalPort {
   netId: string | null;
@@ -427,9 +433,9 @@ export function buildSchematicLayout(
   const rightPortX = width - SCHEMATIC.pad - SCHEMATIC.terminalWidth;
   const span = rightPortX - leftPortX;
 
-  const ledReadings = new Map(circuit.leds.map((led) => [led.part_id, led]));
+  const ledReadings = new Map((circuit.leds ?? []).map((led) => [led.part_id, led]));
   const buttonReadings = new Map(
-    circuit.buttons.map((button) => [button.part_id, button.pressed]),
+    (circuit.buttons ?? []).map((button) => [button.part_id, button.pressed]),
   );
 
   const makePort = (
@@ -578,7 +584,10 @@ function describePart(part: PlacedPart): string {
     if (part.currentLabel === 'off') return `${part.ref} ${color} off`;
     return `${part.ref} ${color}`;
   }
-  return `${part.ref} ${part.pressed ? 'pressed' : 'open'}`;
+  if (part.kind === 'button') {
+    return `${part.ref} ${part.pressed ? 'pressed' : 'open'}`;
+  }
+  return `${part.ref} ${part.valueLabel ?? part.kind}`;
 }
 
 function trimNumber(value: number): string {
@@ -703,13 +712,16 @@ function partPins(part: Part): {
   pinB: PartPin;
   anchors: [string, string];
 } {
-  if (part.kind === 'led') {
-    return { pinA: 'anode', pinB: 'cathode', anchors: [part.pins.anode, part.pins.cathode] };
-  }
-  if (part.kind === 'resistor') {
-    return { pinA: 'a', pinB: 'b', anchors: [part.pins.a, part.pins.b] };
-  }
-  return { pinA: 'a', pinB: 'b', anchors: [part.pins.a, part.pins.b] };
+  const [first, second] = partPinKeys(part.kind);
+  const pins = part.pins as unknown as Record<string, string>;
+  const fallback = Object.values(pins);
+  const firstAnchor = pins[first] ?? fallback[0] ?? '';
+  const secondAnchor = pins[second] ?? fallback[1] ?? '';
+  return {
+    pinA: first as PartPin,
+    pinB: second as PartPin,
+    anchors: [firstAnchor, secondAnchor],
+  };
 }
 
 function bumpPartTerminal(netMap: Map<string, NetInfo>, netId: string): void {
@@ -757,6 +769,12 @@ function placePart(
   buttonReadings: Map<string, boolean>,
 ): PlacedPart {
   const part = raw.resolved.part;
+  const isReversible =
+    part.kind === 'led' ||
+    part.kind === 'diode' ||
+    part.kind === 'electrolytic' ||
+    part.kind === 'buzzer';
+  const reversed = raw.leftPin === 'cathode' || raw.leftPin === 'minus';
   const placed: PlacedPart = {
     partId: part.id,
     ref: truncateLabel(part.name || part.id, 8),
@@ -766,7 +784,7 @@ function placePart(
     cellWidth,
     leftNet: raw.leftNet,
     rightNet: raw.rightNet,
-    mirrored: part.kind === 'led' && raw.leftPin === 'cathode',
+    mirrored: isReversible && reversed,
     lit: false,
     currentLabel: null,
   };
@@ -781,8 +799,19 @@ function placePart(
       placed.lit = lit;
       placed.currentLabel = lit ? formatCurrentMa(reading.current_ma) : 'off';
     }
-  } else {
+  } else if (part.kind === 'button') {
     placed.pressed = buttonReadings.get(part.id) ?? part.pressed;
+  } else if (part.kind === 'capacitor') {
+    placed.valueLabel = formatCapacitanceNf(part.capacitance_nf ?? 100);
+  } else if (part.kind === 'electrolytic') {
+    placed.valueLabel = formatElectrolyticValue(
+      part.capacitance_uf ?? 10,
+      part.voltage ?? 25,
+    );
+  } else if (part.kind === 'diode') {
+    placed.valueLabel = part.model ?? '1N4007';
+  } else if (part.kind === 'buzzer') {
+    placed.valueLabel = formatBuzzerValue(part.rated_v ?? 5);
   }
   return placed;
 }
