@@ -60,6 +60,7 @@ Built 2026-12-29:
 - Source compilation built 2026-12-29: `POST /api/projects/{id}/firmware/compile` runs `arduino-cli` 1.6.1 with `arduino:avr` 1.8.8 for `arduino:avr:uno`, returns Intel HEX and diagnostics, and the Firmware panel compiles the saved sketch then runs the returned bytes. The default Blink sketch compiles to 924 bytes of program storage and 9 bytes of globals. The built-in Blink image remains as a no-toolchain fallback.
 - Server tests for firmware defaults, validation, compilation and old projects without firmware.
 - Added 2026-12-30: compile targets for the ESP32-DevKitC V4 and Pico, compiled output kept in `<data>/builds/<project_id>/`, and `POST /api/projects/{id}/firmware/upload` running `arduino-cli upload` for the selected serial port, with stale-sketch checks and tests. No upload on real hardware yet.
+- Added 2026-12-31: Arduino Nano board (30-pin pin map from the Arduino Nano full pinout A000005, 5 V logic, blue 3D board, instance `nano-1`) and compile target `arduino:avr:nano`. Blink compiles through the API; no real upload yet.
 
 Still open:
 
@@ -67,7 +68,7 @@ Still open:
 - AVR emulation beyond compiled Blink sketches; RP2040 emulation with `rp2040js` in a Web Worker; an ESP32 emulator; multi-board projects; serial monitor; browser-side upload without the server; ESP32-S3 and other board pin maps.
 - Circuit coupling beyond D13 output override; GPIO inputs and virtual parts.
 - ESP32 first pass on local QEMU, GPIO and serial bridged to the bench.
-- Board templates: Uno R3, Pico and ESP32-DevKitC V4 exist on the bench. Compile for the last two comes next, then Nano, Mega, C3/S3 and Pi 4/5 pinouts.
+- Board templates: Uno R3, Nano, Pico, ESP32-DevKitC V4 and ESP32 DevKit V1 exist on the bench with compile targets. Next: Mega, C3/S3 and Pi 4/5 pin maps.
 - Real hardware: flash through esptool, avrdude, OpenOCD or picotool behind explicit approval; audit entries. The read-only serial bench probe exists now.
 - Lab mode diagnostics: serial console, logic/serial capture import, scope snapshot read.
 
@@ -83,6 +84,7 @@ Built 2026-12-29:
 - ESP32 carrier board editor built 2026-12-30: `project.pcb` outline, holes, module and part placements for the ESP32 DevKit V1 and ESP32-DevKitC V4; geometric board checks; BOM CSV and placement CSV in Python; carrier TSX with rounded outline, module socket, parts and routed traces through `tsci`; browser SVG editor with drag, rotate and undo. Verified with a three-part carrier export (six routed traces, no errors) and a browser run on desktop and a 390 px phone viewport.
 - Casing loop built 2026-12-29: Replicator BuildProgram with base, lid, standoffs, holes and port openings; real Replicator `tools.check` reported 18 ops, 2 parts, 151 x 24 x 60 mm, 0.04 kg and zero issues; `printcheck` reported zero issues, 1.144 mm minimum wall. `kassiter-casing/v1` import package passes 11 fit, alignment, fingerprint and print checks.
 - Build review built 2026-12-29: combines circuit, on-demand firmware compile, bench, casing, print, hardware note and fabrication inputs. Blink with the imported casing reports Ready: 5 pass, 2 notes.
+- Guided build steps and local MCP built 2026-12-31: `GET /api/projects/{id}/build-steps` and `/export/build-steps.md` turn a saved project into numbered place and wire steps with a checks summary; the Build panel ticks steps, prints a clean sheet and downloads Markdown. `POST /mcp` exposes seven read-only MCP tools (boards, parts, projects, project read, circuit check, build steps, BOM).
 
 Still open:
 
@@ -94,7 +96,11 @@ Still open:
 
 Exit check: one project produces a fab-ready Gerber set and BOM, a printable enclosure checked by Replicator, and a render; a board photo yields an annotated repair sheet with at least one verified identification.
 
-## Phase 4: depth and curriculum (built 2026-12-29)
+## Phase 4: depth and curriculum (built 2026-12-29; extended 2026-12-31)
+
+Built 2026-12-31:
+
+- Four new bench parts: ceramic capacitor, electrolytic capacitor, diode (1N4148, 1N4007) and active buzzer, with solver readings and checks, 3D bench models, schematic symbols, Inspector readings, PCB footprints, BOM and build-sheet rows.
 
 Built 2026-12-29:
 
