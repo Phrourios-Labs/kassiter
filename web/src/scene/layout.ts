@@ -1,4 +1,7 @@
 import arduinoNano from '../../../server/kassiter_server/arduino_nano.json';
+import esp32S3N16R8 from '../../../server/kassiter_server/esp32_s3_n16r8.json';
+import lilygoTDisplayS3Amoled from '../../../server/kassiter_server/lilygo_t_display_s3_amoled.json';
+import xiaoEsp32S3 from '../../../server/kassiter_server/xiao_esp32s3.json';
 import esp32DevkitcV4 from '../../../server/kassiter_server/esp32_devkitc_v4.json';
 import esp32DevkitV1 from '../../../server/kassiter_server/esp32_devkit_v1.json';
 import raspberryPiPico from '../../../server/kassiter_server/raspberry_pi_pico.json';
@@ -378,6 +381,9 @@ const UNO_DEF: BoardDef = (() => {
 
 type BoardFile =
   | typeof arduinoNano
+  | typeof xiaoEsp32S3
+  | typeof lilygoTDisplayS3Amoled
+  | typeof esp32S3N16R8
   | typeof raspberryPiPico
   | typeof esp32DevkitcV4
   | typeof esp32DevkitV1;
@@ -428,6 +434,9 @@ function loadBoard(file: BoardFile): BoardDef {
 export const BOARDS: BoardDef[] = [
   UNO_DEF,
   loadBoard(arduinoNano),
+  loadBoard(xiaoEsp32S3),
+  loadBoard(lilygoTDisplayS3Amoled),
+  loadBoard(esp32S3N16R8),
   loadBoard(raspberryPiPico),
   loadBoard(esp32DevkitcV4),
   loadBoard(esp32DevkitV1),
@@ -441,6 +450,15 @@ export function isNanoBoard(template: BoardTemplateId): boolean {
 /** Both ESP32 boards share the dark PCB and radio module look. */
 export function isEsp32Board(template: BoardTemplateId): boolean {
   return template === 'esp32-devkitc-v4' || template === 'esp32-devkit-v1';
+}
+
+/** The three ESP32-S3 boards use a dark PCB too. */
+export function isS3Board(template: BoardTemplateId): boolean {
+  return (
+    template === 'xiao-esp32s3' ||
+    template === 'lilygo-t-display-s3-amoled' ||
+    template === 'esp32-s3-n16r8'
+  );
 }
 
 /** The board on the bench. One project holds one board. */

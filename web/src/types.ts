@@ -10,6 +10,9 @@ export type LessonId =
 export type BoardTemplateId =
   | 'arduino-uno-r3'
   | 'arduino-nano'
+  | 'xiao-esp32s3'
+  | 'lilygo-t-display-s3-amoled'
+  | 'esp32-s3-n16r8'
   | 'raspberry-pi-pico'
   | 'esp32-devkitc-v4'
   | 'esp32-devkit-v1';

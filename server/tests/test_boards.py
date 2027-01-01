@@ -15,12 +15,15 @@ from kassiter_server.boards import (
     ARDUINO_NANO,
     ESP32_DEVKITC_V4,
     ESP32_DEVKIT_V1,
+    ESP32_S3_N16R8,
+    LILYGO_T_DISPLAY_S3_AMOLED,
     RASPBERRY_PI_PICO,
+    XIAO_ESP32S3,
     BoardNotSupported,
 )
 from kassiter_server.circuit import analyze_project
 from kassiter_server.config import Settings
-from kassiter_server.firmware_compile import compile_firmware
+from kassiter_server.firmware_compile import BOARD_TARGETS, compile_firmware
 from kassiter_server.hardware import build_expected
 from kassiter_server.main import create_app
 from kassiter_server.mechanical import derive_board
@@ -33,7 +36,10 @@ NANO = "arduino-nano"
 PICO = "raspberry-pi-pico"
 ESP32 = "esp32-devkitc-v4"
 ESP32_V1 = "esp32-devkit-v1"
-NEW_BOARDS = (PICO, ESP32, ESP32_V1)
+XIAO = "xiao-esp32s3"
+LILYGO = "lilygo-t-display-s3-amoled"
+S3N16R8 = "esp32-s3-n16r8"
+NEW_BOARDS = (PICO, ESP32, ESP32_V1, XIAO, LILYGO, S3N16R8)
 
 # Pin 1 to 40, from the KiCad symbol MCU_Module:RaspberryPi_Pico.
 PICO_PINOUT = (
@@ -153,7 +159,14 @@ def test_uno_reading_did_not_change() -> None:
 
 @pytest.mark.parametrize(
     ("board", "rail", "pin"),
-    [(PICO, "VBUS", "GP2"), (ESP32, "5V", "IO34"), (ESP32_V1, "VIN", "D34")],
+    [
+        (PICO, "VBUS", "GP2"),
+        (ESP32, "5V", "IO34"),
+        (ESP32_V1, "VIN", "D34"),
+        (XIAO, "5V", "D0"),
+        (LILYGO, "VBUS1", "GPIO1"),
+        (S3N16R8, "5V", "GPIO4"),
+    ],
 )
 @pytest.mark.parametrize("power", [True, False])
 def test_5v_wired_to_a_3v3_pin_is_an_error(board: str, rail: str, pin: str, power: bool) -> None:
@@ -300,3 +313,90 @@ def test_nano_compiles_with_the_nano_target() -> None:
     assert target.fqbn == "arduino:avr:nano"
     assert target.outputs == (".hex",)
     assert target.core == "arduino:avr"
+
+
+# Rows read from the Seeed XIAO ESP32S3 front pinout image and wiki pin map.
+XIAO_TOP = "D6 D5 D4 D3 D2 D1 D0".split()
+XIAO_BOTTOM = "D7 D8 D9 D10 3V3 GND1 5V".split()
+# Rows read from the LilyGo T-Display-S3-AMOLED pinout diagram (2 x 14 header).
+LILYGO_TOP = (
+    "GPIO16 VBUS1 VBUS2 GND1 GPIO15 GPIO14 GPIO13 GPIO12 GPIO11 GPIO10 "
+    "GPIO3 GPIO2 GPIO1 3V3_1"
+).split()
+LILYGO_BOTTOM = (
+    "GPIO39 3V3_2 3V3_3 GND2 GND3 GPIO40 GPIO41 GPIO42 GPIO43 GPIO44 GPIO45 "
+    "GPIO46 GND4 GND5"
+).split()
+# Rows read from the Lonely Binary Learn ESP32-S3 Gold Edition net-list pinout, L22..L1
+# and R22..R1 order from the USB end to the antenna end.
+S3N16R8_TOP = (
+    "GND1 5V GPIO14 GPIO13 GPIO12 GPIO11 GPIO10 GPIO9 GPIO46 GPIO3 GPIO8 "
+    "GPIO18 GPIO17 GPIO16 GPIO15 GPIO7 GPIO6 GPIO5 GPIO4 RST 3V3_2 3V3_1"
+).split()
+S3N16R8_BOTTOM = (
+    "GND2 GND3 GPIO19 GPIO20 GPIO21 GPIO47 GPIO48 GPIO45 GPIO0 GPIO35 GPIO36 "
+    "GPIO37 GPIO38 GPIO39 GPIO40 GPIO41 GPIO42 GPIO2 GPIO1 GPIO44 GPIO43 GND4"
+).split()
+
+
+def _names(pins) -> list[str]:
+    return [pin["name"] for pin in pins]
+
+
+def test_s3_board_pin_rows_match_published_pinouts() -> None:
+    xiao = _rows("xiao_esp32s3.json")
+    assert _names(xiao["top"]["pins"]) == XIAO_TOP
+    assert _names(xiao["bottom"]["pins"]) == XIAO_BOTTOM
+    assert _names(_rows("lilygo_t_display_s3_amoled.json")["top"]["pins"]) == LILYGO_TOP
+    assert _names(_rows("lilygo_t_display_s3_amoled.json")["bottom"]["pins"]) == LILYGO_BOTTOM
+    assert _names(_rows("esp32_s3_n16r8.json")["top"]["pins"]) == S3N16R8_TOP
+    assert _names(_rows("esp32_s3_n16r8.json")["bottom"]["pins"]) == S3N16R8_BOTTOM
+    assert len(BOARD_TEMPLATES[XIAO]["pins"]) == 14
+    assert len(BOARD_TEMPLATES[LILYGO]["pins"]) == 28
+    assert len(BOARD_TEMPLATES[S3N16R8]["pins"]) == 44
+    assert BOARD_INSTANCES[XIAO] == "xiao-1"
+    assert BOARD_INSTANCES[LILYGO] == "tdisplay-1"
+    assert BOARD_INSTANCES[S3N16R8] == "s3-1"
+    assert BOARD_TEMPLATES[XIAO]["default_output"] == "D0"
+    assert BOARD_TEMPLATES[LILYGO]["default_output"] == "GPIO1"
+    assert BOARD_TEMPLATES[S3N16R8]["default_output"] == "GPIO4"
+    assert set(BOARD_TEMPLATES[LILYGO]["supply_pins"]) == {
+        "VBUS1", "VBUS2", "3V3_1", "3V3_2", "3V3_3",
+    }
+    assert set(BOARD_TEMPLATES[S3N16R8]["reserved_pins"]) == {
+        "GPIO35", "GPIO36", "GPIO37",
+    }
+    assert "GPIO35" not in BOARD_TEMPLATES[S3N16R8]["output_pins"]
+    assert BOARD_TEMPLATES[S3N16R8]["logic_v"] == 3.3
+    assert BOARD_TEMPLATES[LILYGO]["logic_v"] == 3.3
+    assert BOARD_TEMPLATES[XIAO]["logic_v"] == 3.3
+
+
+def test_s3_psram_pins_are_reserved() -> None:
+    codes = _codes(_project(S3N16R8, pin="GPIO35"))
+    assert "reserved_pin" in codes
+    assert "reserved_pin" not in _codes(_project(S3N16R8))
+
+
+def test_s3_compile_targets() -> None:
+    assert BOARD_TARGETS[XIAO].fqbn == "esp32:esp32:XIAO_ESP32S3"
+    s3_fqbn = (
+        "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashMode=qio,FlashSize=16M,"
+        "PartitionScheme=app3M_fat9M_16MB,PSRAM=opi"
+    )
+    assert BOARD_TARGETS[LILYGO].fqbn == s3_fqbn
+    assert BOARD_TARGETS[S3N16R8].fqbn == s3_fqbn
+    for board in (XIAO, LILYGO, S3N16R8):
+        assert BOARD_TARGETS[board].core == "esp32:esp32"
+        assert BOARD_TARGETS[board].outputs == (".bin", ".bootloader.bin", ".partitions.bin")
+
+
+def test_s3_board_default_sketches_are_consistent() -> None:
+    store = ProjectStore(Path(__import__("tempfile").mkdtemp()))
+    for board, pin in ((XIAO, 0), (LILYGO, 1), (S3N16R8, 4)):
+        project = store.create_project(template="blank", board=board)
+        sketch = project["firmware"]["files"][0]["content"]
+        assert f"LED_PIN = {pin};" in sketch
+        report = assess_project(project, compile_fn=lambda _: {"ok": True, "bytes": 1})
+        firmware = next(item for item in report["checks"] if item["id"] == "firmware")
+        assert firmware["severity"] == "ok"

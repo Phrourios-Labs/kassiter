@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.7.0
+
+### Added
+
+- Seeed XIAO ESP32S3 board, 14 pins (D0 to D10, 3V3, GND, 5V), 3.3 V logic, 21 x 17.8 mm,
+  instance `xiao-1`, default output D0 and compile target `esp32:esp32:XIAO_ESP32S3`.
+- LilyGo T-Display S3 AMOLED board, 28-pin 2 x 14 header with GPIO1 to GPIO3, GPIO10 to GPIO16,
+  GPIO39 to GPIO46, three 3V3 pins, two VBUS pins and five GND pins, 3.3 V logic, 58.8 x 25.5 mm,
+  instance `tdisplay-1`, default output GPIO1 and compile target `esp32:esp32:esp32s3` with
+  16 MB flash, OPI PSRAM, QIO 80 MHz, USB CDC on boot and the 16M 3 MB APP/9.9 MB FATFS partition.
+- Lonely Binary ESP32-S3 N16R8 board (ESP32-S3-DevKitC-1 V1.6 layout), 44 pins in two 22-pin rows
+  read from the Lonely Binary net-list pinout, 3.3 V logic, GPIO35 to GPIO37 reserved for the octal
+  PSRAM, RGB LED on GPIO48, instance `s3-1`, default output GPIO4 and the same 16 MB OPI PSRAM
+  compile target as the LilyGo.
+- Dark PCB rendering for the three S3 boards, short pin labels on the board texture, three new
+  Blink defaults and board pin-group values.
+
+### Changed
+
+- `BOARD_TEMPLATES` and `BOARD_INSTANCES` hold eight boards. The carrier and shield tools still
+  refuse the new boards with 409 `board_not_supported`.
+- README board table now adds the three S3 boards and marks the Pico carrier column as not yet.
+
 ## 0.6.0
 
 ### Added

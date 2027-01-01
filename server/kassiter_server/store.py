@@ -66,6 +66,18 @@ _BLINK_BY_BOARD = {
         "Blink on Uno: toggle the built-in LED on D13",
         "Blink on Nano: toggle the built-in LED on D13",
     ),
+    "xiao-esp32s3": DEFAULT_BLINK_SKETCH.replace(
+        "Blink on Uno: toggle the built-in LED on D13",
+        "Blink on XIAO: toggle an LED wired to D0",
+    ).replace("LED_PIN = 13", "LED_PIN = 0"),
+    "lilygo-t-display-s3-amoled": DEFAULT_BLINK_SKETCH.replace(
+        "Blink on Uno: toggle the built-in LED on D13",
+        "Blink on T-Display: toggle an LED wired to GPIO1",
+    ).replace("LED_PIN = 13", "LED_PIN = 1"),
+    "esp32-s3-n16r8": DEFAULT_BLINK_SKETCH.replace(
+        "Blink on Uno: toggle the built-in LED on D13",
+        "Blink on ESP32-S3: toggle an LED wired to GPIO4",
+    ).replace("LED_PIN = 13", "LED_PIN = 4"),
     "raspberry-pi-pico": DEFAULT_BLINK_SKETCH.replace(
         "Blink on Uno: toggle the built-in LED on D13",
         "Blink on Pico: toggle an LED wired to GP15",

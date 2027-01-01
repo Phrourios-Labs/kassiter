@@ -1,0 +1,109 @@
+{
+  "id": "xiao-esp32s3",
+  "instance": "xiao-1",
+  "name": "Seeed XIAO ESP32S3",
+  "short_name": "XIAO",
+  "units": "mm",
+  "origin": "Board centre, seen from above with the USB socket on the left. +x points away from the USB socket, +y points to the row with D0 to D6.",
+  "source": "Pin map and physical order from the Seeed Studio XIAO ESP32S3 wiki getting started page (pin map table and front pinout image): D0 GPIO1, D1 GPIO2, D2 GPIO3, D3 GPIO4, D4 GPIO5 SDA, D5 GPIO6 SCL, D6 GPIO43 TX, D7 GPIO44 RX, D8 GPIO7 SCK, D9 GPIO8 MISO, D10 GPIO9 MOSI; 5V, GND, 3V3 at the far end. Board size 21 x 17.8 mm from the same page; 2.54 mm header pitch and 15.24 mm row spacing from the XIAO header footprint. The user LED is GPIO21 and is not on the header.",
+  "logic_v": 3.3,
+  "drive_ohms": 30.0,
+  "drive_note": "Model estimate, not a datasheet value.",
+  "default_output": "D0",
+  "width_mm": 21.0,
+  "height_mm": 17.8,
+  "thickness_mm": 1.6,
+  "mounting_holes": [],
+  "rows": [
+    {
+      "side": "top",
+      "x_mm": -7.62,
+      "y_mm": 7.62,
+      "step_mm": 2.54,
+      "pins": [
+        {
+          "name": "D6",
+          "use": "gpio",
+          "role": "GPIO43, UART TX"
+        },
+        {
+          "name": "D5",
+          "use": "gpio",
+          "role": "GPIO6, ADC, touch, I2C SCL"
+        },
+        {
+          "name": "D4",
+          "use": "gpio",
+          "role": "GPIO5, ADC, touch, I2C SDA"
+        },
+        {
+          "name": "D3",
+          "use": "gpio",
+          "role": "GPIO4, ADC, touch"
+        },
+        {
+          "name": "D2",
+          "use": "gpio",
+          "role": "GPIO3, ADC, touch"
+        },
+        {
+          "name": "D1",
+          "use": "gpio",
+          "role": "GPIO2, ADC, touch"
+        },
+        {
+          "name": "D0",
+          "use": "gpio",
+          "role": "GPIO1, ADC, touch"
+        }
+      ]
+    },
+    {
+      "side": "bottom",
+      "x_mm": -7.62,
+      "y_mm": -7.62,
+      "step_mm": 2.54,
+      "pins": [
+        {
+          "name": "D7",
+          "use": "gpio",
+          "role": "GPIO44, UART RX"
+        },
+        {
+          "name": "D8",
+          "use": "gpio",
+          "role": "GPIO7, ADC, touch, SPI SCK"
+        },
+        {
+          "name": "D9",
+          "use": "gpio",
+          "role": "GPIO8, ADC, touch, SPI MISO"
+        },
+        {
+          "name": "D10",
+          "use": "gpio",
+          "role": "GPIO9, ADC, touch, SPI MOSI"
+        },
+        {
+          "name": "3V3",
+          "use": "supply",
+          "voltage": 3.3,
+          "resistance": 0.5,
+          "role": "3.3 V supply"
+        },
+        {
+          "name": "GND1",
+          "use": "gnd",
+          "role": "ground"
+        },
+        {
+          "name": "5V",
+          "use": "supply",
+          "voltage": 5.0,
+          "resistance": 0.1,
+          "role": "5 V USB power"
+        }
+      ]
+    }
+  ]
+}

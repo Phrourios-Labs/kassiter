@@ -1,0 +1,254 @@
+{
+  "id": "esp32-s3-n16r8",
+  "instance": "s3-1",
+  "name": "ESP32-S3 N16R8",
+  "short_name": "ESP32-S3",
+  "units": "mm",
+  "origin": "Board centre, seen from above with the USB sockets on the left. +x points away from the USB sockets, +y points to the row with 3V3 and RST.",
+  "source": "Pin rows L1 to L22 and R1 to R22 from the Lonely Binary Learn ESP32-S3 Gold Edition pinout page, read from the board net list: two 22-pin headers, 44 holes, 36 GPIO and 8 power. The back is marked ESP32-S3-DEVKITC-1 V1.6. N16R8 has 16 MB flash and 8 MB octal PSRAM on GPIO35 to GPIO37 (reserved), native USB on GPIO19/20, UART0 on GPIO43/44, BOOT on GPIO0 and an RGB LED on GPIO48. Board outline 63 x 25.5 mm and header rows 22.86 mm apart follow the ESP32-S3-DevKitC-1 layout.",
+  "logic_v": 3.3,
+  "drive_ohms": 30.0,
+  "drive_note": "Model estimate, not a datasheet value.",
+  "default_output": "GPIO4",
+  "width_mm": 63.0,
+  "height_mm": 25.5,
+  "thickness_mm": 1.6,
+  "mounting_holes": [],
+  "rows": [
+    {
+      "side": "top",
+      "x_mm": -26.67,
+      "y_mm": 11.43,
+      "step_mm": 2.54,
+      "pins": [
+        {
+          "name": "GND1",
+          "use": "gnd"
+        },
+        {
+          "name": "5V",
+          "use": "supply",
+          "voltage": 5.0,
+          "resistance": 0.1,
+          "role": "5 V USB rail"
+        },
+        {
+          "name": "GPIO14",
+          "use": "gpio",
+          "role": "ADC2, touch"
+        },
+        {
+          "name": "GPIO13",
+          "use": "gpio",
+          "role": "ADC2, SPI MISO"
+        },
+        {
+          "name": "GPIO12",
+          "use": "gpio",
+          "role": "ADC2, SPI SCK"
+        },
+        {
+          "name": "GPIO11",
+          "use": "gpio",
+          "role": "ADC2, SPI MOSI"
+        },
+        {
+          "name": "GPIO10",
+          "use": "gpio",
+          "role": "ADC1, SPI SS"
+        },
+        {
+          "name": "GPIO9",
+          "use": "gpio",
+          "role": "ADC1, I2C SCL"
+        },
+        {
+          "name": "GPIO46",
+          "use": "gpio",
+          "role": "strapping pin"
+        },
+        {
+          "name": "GPIO3",
+          "use": "gpio",
+          "role": "ADC1, strapping pin, JTAG source"
+        },
+        {
+          "name": "GPIO8",
+          "use": "gpio",
+          "role": "ADC1, I2C SDA"
+        },
+        {
+          "name": "GPIO18",
+          "use": "gpio",
+          "role": "ADC2, UART1 RX"
+        },
+        {
+          "name": "GPIO17",
+          "use": "gpio",
+          "role": "ADC2, UART1 TX"
+        },
+        {
+          "name": "GPIO16",
+          "use": "gpio",
+          "role": "ADC2"
+        },
+        {
+          "name": "GPIO15",
+          "use": "gpio",
+          "role": "ADC2"
+        },
+        {
+          "name": "GPIO7",
+          "use": "gpio",
+          "role": "ADC1, touch"
+        },
+        {
+          "name": "GPIO6",
+          "use": "gpio",
+          "role": "ADC1, touch"
+        },
+        {
+          "name": "GPIO5",
+          "use": "gpio",
+          "role": "ADC1, touch"
+        },
+        {
+          "name": "GPIO4",
+          "use": "gpio",
+          "role": "ADC1, touch"
+        },
+        {
+          "name": "RST",
+          "use": "other",
+          "role": "pull low to reset"
+        },
+        {
+          "name": "3V3_2",
+          "use": "supply",
+          "voltage": 3.3,
+          "resistance": 0.2,
+          "role": "3.3 V supply"
+        },
+        {
+          "name": "3V3_1",
+          "use": "supply",
+          "voltage": 3.3,
+          "resistance": 0.2,
+          "role": "3.3 V supply"
+        }
+      ]
+    },
+    {
+      "side": "bottom",
+      "x_mm": -26.67,
+      "y_mm": -11.43,
+      "step_mm": 2.54,
+      "pins": [
+        {
+          "name": "GND2",
+          "use": "gnd"
+        },
+        {
+          "name": "GND3",
+          "use": "gnd"
+        },
+        {
+          "name": "GPIO19",
+          "use": "gpio",
+          "role": "USB D-"
+        },
+        {
+          "name": "GPIO20",
+          "use": "gpio",
+          "role": "USB D+"
+        },
+        {
+          "name": "GPIO21",
+          "use": "gpio"
+        },
+        {
+          "name": "GPIO47",
+          "use": "gpio"
+        },
+        {
+          "name": "GPIO48",
+          "use": "gpio",
+          "role": "RGB LED"
+        },
+        {
+          "name": "GPIO45",
+          "use": "gpio",
+          "role": "strapping pin, VDD_SPI"
+        },
+        {
+          "name": "GPIO0",
+          "use": "gpio",
+          "role": "BOOT button, strapping pin"
+        },
+        {
+          "name": "GPIO35",
+          "use": "reserved",
+          "role": "octal PSRAM, do not use"
+        },
+        {
+          "name": "GPIO36",
+          "use": "reserved",
+          "role": "octal PSRAM, do not use"
+        },
+        {
+          "name": "GPIO37",
+          "use": "reserved",
+          "role": "octal PSRAM, do not use"
+        },
+        {
+          "name": "GPIO38",
+          "use": "gpio"
+        },
+        {
+          "name": "GPIO39",
+          "use": "gpio",
+          "role": "JTAG MTCK"
+        },
+        {
+          "name": "GPIO40",
+          "use": "gpio",
+          "role": "JTAG MTDO"
+        },
+        {
+          "name": "GPIO41",
+          "use": "gpio",
+          "role": "JTAG MTDI"
+        },
+        {
+          "name": "GPIO42",
+          "use": "gpio",
+          "role": "JTAG MTMS"
+        },
+        {
+          "name": "GPIO2",
+          "use": "gpio",
+          "role": "ADC1, touch"
+        },
+        {
+          "name": "GPIO1",
+          "use": "gpio",
+          "role": "ADC1, touch"
+        },
+        {
+          "name": "GPIO44",
+          "use": "gpio",
+          "role": "UART0 RX"
+        },
+        {
+          "name": "GPIO43",
+          "use": "gpio",
+          "role": "UART0 TX"
+        },
+        {
+          "name": "GND4",
+          "use": "gnd"
+        }
+      ]
+    }
+  ]
+}
