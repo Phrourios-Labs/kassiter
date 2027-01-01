@@ -3,6 +3,8 @@ import {
   BB,
   BB_ROWS,
   UNO_BOARD,
+  breadboardSpec,
+  normalizeBreadboardSize,
   UNO_PINS,
   UNO_PIN_MAP,
   UNO_PWM_PINS,
@@ -13,6 +15,7 @@ import {
   isS3Board,
   type BoardDef,
 } from './layout';
+import type { BreadboardSize, ModuleDef } from '../types';
 import { UNO_CHIP } from './unoParts';
 
 function mulberry32(seed: number): () => number {
@@ -176,15 +179,23 @@ export function makeChipTexture(): THREE.CanvasTexture | null {
   });
 }
 
-export function makeBreadboardTexture(): THREE.CanvasTexture | null {
+export function makeBreadboardTexture(
+  size: BreadboardSize = '600',
+): THREE.CanvasTexture | null {
+  const spec = breadboardSpec(normalizeBreadboardSize(size));
+  const width = spec.width;
+  const depth = spec.depth;
+  const halfW = width / 2;
+  const halfD = depth / 2;
   const W = 2048;
-  const H = Math.round((W * 5.5) / 16.5);
-  const px = (x: number) => ((x + 8.25) / 16.5) * W;
-  const pz = (z: number) => ((z + 2.75) / 5.5) * H;
-  const scale = W / 16.5;
+  const H = Math.round((W * depth) / width);
+  const px = (x: number) => ((x + halfW) / width) * W;
+  const pz = (z: number) => ((z + halfD) / depth) * H;
+  const scale = W / width;
+  const label = spec.size === '400' ? 'KASSITER · BB-400' : 'KASSITER · BB-830';
 
   return makeCanvasTexture(W, H, (ctx, w, h) => {
-    const rnd = mulberry32(0xbb830);
+    const rnd = mulberry32(spec.size === '400' ? 0xbb400 : 0xbb830);
     ctx.fillStyle = '#e9e3d5';
     ctx.fillRect(0, 0, w, h);
 
@@ -206,14 +217,14 @@ export function makeBreadboardTexture(): THREE.CanvasTexture | null {
     groove.addColorStop(0.72, '#cec7b6');
     groove.addColorStop(1, '#aca594');
     ctx.fillStyle = groove;
-    ctx.fillRect(px(-7.92), gTop, px(7.92) - px(-7.92), gBot - gTop);
+    ctx.fillRect(px(-halfW + 0.33), gTop, px(halfW - 0.33) - px(-halfW + 0.33), gBot - gTop);
     ctx.fillStyle = 'rgba(246,242,232,0.55)';
-    ctx.fillRect(px(-7.92), gTop + 1.5, px(7.92) - px(-7.92), 1.5);
+    ctx.fillRect(px(-halfW + 0.33), gTop + 1.5, px(halfW - 0.33) - px(-halfW + 0.33), 1.5);
     ctx.font = `600 19px ${MONO}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = 'rgba(84,78,65,0.72)';
-    ctx.fillText('KASSITER · BB-830', px(5.05), pz(0));
+    ctx.fillText(label, px(Math.min(5.05, halfW * 0.45)), pz(0));
 
     // Red and blue rail lines beside the power rails.
     const rails: Array<[number, string]> = [
@@ -228,8 +239,8 @@ export function makeBreadboardTexture(): THREE.CanvasTexture | null {
       ctx.globalAlpha = 0.9;
       ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.moveTo(px(-7.86), pz(z));
-      ctx.lineTo(px(7.86), pz(z));
+      ctx.moveTo(px(-halfW + 0.39), pz(z));
+      ctx.lineTo(px(halfW - 0.39), pz(z));
       ctx.stroke();
       ctx.globalAlpha = 1;
     });
@@ -240,9 +251,9 @@ export function makeBreadboardTexture(): THREE.CanvasTexture | null {
     ctx.textBaseline = 'middle';
     for (const side of [-1, 1]) {
       ctx.fillStyle = 'rgba(176,65,58,0.92)';
-      ctx.fillText('+', px(side * 7.7), pz(side * 2.04));
+      ctx.fillText('+', px(side * (halfW - 0.55)), pz(side * 2.04));
       ctx.fillStyle = 'rgba(58,106,163,0.92)';
-      ctx.fillText('−', px(side * 7.7), pz(side * 2.52));
+      ctx.fillText('−', px(side * (halfW - 0.55)), pz(side * 2.52));
     }
 
     // Row letters on both sides of the terminal banks.
@@ -250,23 +261,23 @@ export function makeBreadboardTexture(): THREE.CanvasTexture | null {
     ctx.fillStyle = 'rgba(78,72,58,0.95)';
     for (const row of BB_ROWS) {
       const z = BB.rows[row];
-      ctx.fillText(row, px(-7.8), pz(z));
-      ctx.fillText(row, px(7.8), pz(z));
+      ctx.fillText(row, px(-halfW + 0.45), pz(z));
+      ctx.fillText(row, px(halfW - 0.45), pz(z));
     }
 
     // Column numbers every five positions.
     ctx.font = `600 18px ${MONO}`;
     ctx.fillStyle = 'rgba(88,82,68,0.95)';
     const columns: number[] = [1];
-    for (let col = 5; col <= 60; col += 5) columns.push(col);
+    for (let col = 5; col <= spec.cols; col += 5) columns.push(col);
     for (const col of columns) {
-      const x = holeColumnX(col);
+      const x = holeColumnX(col, spec.size);
       ctx.fillText(String(col), px(x), pz(-1.925));
       ctx.fillText(String(col), px(x), pz(1.925));
     }
 
     // Molded recess around every hole. The dark hole itself is instanced geometry.
-    for (const [x, z] of breadboardHolePositions()) {
+    for (const [x, z] of breadboardHolePositions(spec.size)) {
       const cx = px(x);
       const cy = pz(z);
       ctx.fillStyle = 'rgba(108,100,84,0.42)';
@@ -556,4 +567,82 @@ export function makeModuleTexture(board: BoardDef): THREE.CanvasTexture | null {
       ctx.restore();
     },
   );
+}
+
+/** PCB top texture for a catalog module: colour, silk name and pin labels. */
+export function makeModulePcbTexture(def: ModuleDef): THREE.CanvasTexture | null {
+  const sceneW = def.width_mm / 10;
+  const sceneH = def.height_mm / 10;
+  const pxPerUnit = Math.min(220, 1400 / Math.max(0.8, sceneW));
+  const W = Math.max(240, Math.round(sceneW * pxPerUnit));
+  const H = Math.max(180, Math.round(sceneH * pxPerUnit));
+  const scaleX = W / def.width_mm;
+  const scaleY = H / def.height_mm;
+  return makeCanvasTexture(W, H, (ctx, w, h) => {
+    const rnd = mulberry32(def.id.split('').reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7));
+    ctx.fillStyle = def.pcb_color || '#1f6f43';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i += 1) {
+      const light = rnd() > 0.5;
+      ctx.fillStyle = light ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.05)';
+      ctx.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 5, 1 + rnd() * 3);
+    }
+    // Simple copper traces from each pin toward the centre.
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+    ctx.lineWidth = Math.max(1.5, w * 0.003);
+    for (const pin of def.pins) {
+      const x = pin.x_mm * scaleX;
+      const y = pin.y_mm * scaleY;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(w * 0.5 + (x - w * 0.5) * 0.45, h * 0.5 + (y - h * 0.5) * 0.45);
+      ctx.stroke();
+    }
+    // Mounting holes at the corners.
+    ctx.fillStyle = 'rgba(12,16,14,0.55)';
+    const holeR = Math.max(3, 0.11 * Math.min(scaleX, scaleY));
+    const margin = Math.max(0.18 * scaleX, 0.18 * scaleY);
+    for (const [hx, hy] of [
+      [margin, margin],
+      [w - margin, margin],
+      [margin, h - margin],
+      [w - margin, h - margin],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(hx, hy, holeR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const cx = w / 2;
+    const cy = h / 2;
+    const fontPx = Math.max(11, Math.min(scaleX * 0.95, scaleY * 0.22, 30));
+    // Pin labels beside each pin, shifted toward the PCB centre.
+    for (const pin of def.pins) {
+      const x = pin.x_mm * scaleX;
+      const y = pin.y_mm * scaleY;
+      let dx = cx - x;
+      let dy = cy - y;
+      const len = Math.hypot(dx, dy) || 1;
+      dx /= len;
+      dy /= len;
+      const shift = Math.max(scaleX, scaleY) * 1.15;
+      const lx = Math.min(w - 3, Math.max(3, x + dx * shift));
+      const ly = Math.min(h - 3, Math.max(3, y + dy * shift));
+      ctx.font = `700 ${fontPx}px ${MONO}`;
+      ctx.textAlign = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'left' : 'right') : 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(245,248,242,0.95)';
+      ctx.fillText(pin.label || pin.name, lx, ly);
+    }
+    // Module name in the middle.
+    const namePx = Math.max(10, Math.min(scaleX * 0.95, scaleY * 0.3, 28));
+    ctx.font = `700 ${namePx}px ${MONO}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(246,250,245,0.92)';
+    ctx.fillText(def.short_name, cx, cy - namePx * 0.35);
+    ctx.font = `500 ${Math.max(8, namePx * 0.55)}px ${MONO}`;
+    ctx.fillStyle = 'rgba(238,244,238,0.72)';
+    ctx.fillText(def.category, cx, cy + namePx * 0.65);
+  });
 }

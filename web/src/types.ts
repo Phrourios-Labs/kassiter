@@ -19,6 +19,56 @@ export type BoardTemplateId =
 
 export type Vec3 = [number, number, number];
 
+export type BreadboardSize = '600' | '400';
+
+export type ModuleRotation = 0 | 90 | 180 | 270;
+
+export type ModuleInstance = {
+  id: string;
+  template: string;
+  position: Vec3;
+  rotation: ModuleRotation;
+};
+
+export type ModulePinUse = 'gnd' | 'supply' | 'input' | 'output' | 'bidirectional' | 'other';
+
+export type ModulePin = {
+  name: string;
+  label?: string;
+  x_mm: number;
+  y_mm: number;
+  use: ModulePinUse;
+  role: string;
+};
+
+export type ModuleSupply = {
+  min_v: number;
+  max_v: number;
+  nominal_v: number;
+};
+
+export type ModuleDef = {
+  id: string;
+  name: string;
+  short_name: string;
+  prefix: string;
+  category: string;
+  summary: string;
+  interface: string;
+  width_mm: number;
+  height_mm: number;
+  thickness_mm: number;
+  pcb_color: string;
+  logic_v: number;
+  inputs_5v_tolerant: boolean;
+  supply: ModuleSupply;
+  current_ma?: number | null;
+  pins: ModulePin[];
+  source: string;
+  source_urls: string[];
+  notes?: string[];
+};
+
 export type BoardInstance = {
   id: string;
   template: BoardTemplateId;
@@ -219,6 +269,8 @@ export type ProjectDoc = {
   updated_at: string;
   revision: number;
   boards: BoardInstance[];
+  modules: ModuleInstance[];
+  breadboard: BreadboardSize;
   parts: Part[];
   wires: Wire[];
   bench: BenchState;
@@ -248,6 +300,7 @@ export type CircuitWarning = {
   part_id?: string | null;
   wire_ids?: string[];
   net_id?: string | null;
+  module_id?: string | null;
   anchors?: string[];
 };
 
@@ -334,6 +387,23 @@ export type LessonProgress = {
   steps: LessonStep[];
 };
 
+export type CircuitModulePin = {
+  pin: string;
+  label: string;
+  net_id: string | null;
+  voltage: number | null;
+};
+
+export type CircuitModule = {
+  module_id: string;
+  template: string;
+  name: string;
+  powered: boolean;
+  supply_v: number | null;
+  ground_v: number | null;
+  pins: CircuitModulePin[];
+};
+
 export type CircuitResult = {
   status: CircuitStatus;
   powered: boolean;
@@ -347,6 +417,7 @@ export type CircuitResult = {
   capacitors: CapacitorReading[];
   diodes: DiodeReading[];
   buzzers: BuzzerReading[];
+  modules?: CircuitModule[];
   supply: { current_ma: number; d13_current_ma: number; output_currents_ma: Record<string, number> };
   net_voltages: Record<string, number>;
   probes: CircuitProbe[];
@@ -419,6 +490,7 @@ export type AgentChatResponse = {
 export type Selection =
   | { kind: 'part'; id: string }
   | { kind: 'wire'; id: string }
+  | { kind: 'module'; id: string; pin?: string }
   | { kind: 'none' };
 
 export type Tool = 'select' | 'place' | 'wire' | 'move';
@@ -461,6 +533,16 @@ export type BuildPartStep = {
   anchors: string[];
 };
 
+export type BuildModuleStep = {
+  number: number;
+  kind: 'module';
+  module_id: string;
+  ref: string;
+  title: string;
+  detail: string;
+  anchors: string[];
+};
+
 export type BuildWireStep = {
   number: number;
   kind: 'wire';
@@ -472,7 +554,7 @@ export type BuildWireStep = {
   to: BuildAnchorRef;
 };
 
-export type BuildStep = BuildPartStep | BuildWireStep;
+export type BuildStep = BuildPartStep | BuildModuleStep | BuildWireStep;
 
 export type BuildSteps = {
   project_id: string;

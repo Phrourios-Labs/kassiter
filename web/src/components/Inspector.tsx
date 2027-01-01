@@ -19,6 +19,8 @@ import {
 } from '../state/docOps';
 import { anchorLabel, projectBoard } from '../scene/layout';
 import { formatOhms } from '../scene/BreadboardParts';
+import { getModule, modulePin } from '../modules/catalog';
+import type { CircuitModule, ModuleInstance, ProjectDoc } from '../types';
 import type {
   ButtonPart,
   BuzzerPart,
@@ -762,6 +764,159 @@ function WireEditor({
   );
 }
 
+function ModuleEditor({
+  module,
+  project,
+  probeByAnchor,
+  circuitModule,
+}: {
+  module: ModuleInstance;
+  project: ProjectDoc;
+  probeByAnchor: Map<string, CircuitProbe>;
+  circuitModule: CircuitModule | undefined;
+}) {
+  const selection = useProject((state) => state.selection);
+  const selectModule = useProject((state) => state.selectModule);
+  const rotateModule = useProject((state) => state.rotateModule);
+  const removeModule = useProject((state) => state.removeModule);
+  const def = getModule(module.template);
+  if (!def) {
+    return (
+      <div className="inspector-editor">
+        <div className="inspector-title">
+          <span className="mono">{module.id}</span>
+          <span className="kind-tag">Module</span>
+        </div>
+        <p className="inline-error">Template {module.template} is not in the catalog.</p>
+        <div className="inspector-actions">
+          <button type="button" className="btn btn-danger" onClick={() => removeModule(module.id)}>
+            Remove
+          </button>
+        </div>
+      </div>
+    );
+  }
+  const activePin = selection.kind === 'module' && selection.id === module.id ? selection.pin : undefined;
+  const wired = new Set<string>();
+  const partners = new Map<string, string[]>();
+  for (const wire of project.wires) {
+    wired.add(wire.from);
+    wired.add(wire.to);
+    if (wire.from.startsWith(`${module.id}:`)) {
+      const list = partners.get(wire.from) ?? [];
+      list.push(wire.to);
+      partners.set(wire.from, list);
+    }
+    if (wire.to.startsWith(`${module.id}:`)) {
+      const list = partners.get(wire.to) ?? [];
+      list.push(wire.from);
+      partners.set(wire.to, list);
+    }
+  }
+  const activeDefPin = activePin ? modulePin(def, activePin) : null;
+  const activeAnchor = activePin ? `${module.id}:${activePin}` : null;
+  const activeProbe = activeAnchor ? probeByAnchor.get(activeAnchor) : undefined;
+  const poweredText = circuitModule
+    ? circuitModule.powered
+      ? `Powered${circuitModule.supply_v !== null ? `, supply ${formatVoltage(circuitModule.supply_v)}` : ''}`
+      : 'Not powered by a board supply'
+    : 'No circuit reading yet';
+
+  return (
+    <div className="inspector-editor module-editor" data-testid="module-inspector">
+      <div className="inspector-title">
+        <span className="mono">{def.name}</span>
+        <span className="kind-tag">{def.category}</span>
+      </div>
+      <p className="small-note">{def.summary}</p>
+      <ReadingRows
+        rows={[
+          ['Instance', module.id],
+          ['Interface', def.interface],
+          [
+            'Supply',
+            `${def.supply.min_v} to ${def.supply.max_v} V (nominal ${def.supply.nominal_v} V)`,
+          ],
+          ['Logic', `${def.logic_v} V${def.inputs_5v_tolerant ? ', 5 V tolerant inputs' : ', 5 V inputs not allowed'}`],
+          ['Power', poweredText],
+          ...(circuitModule?.ground_v !== null && circuitModule?.ground_v !== undefined
+            ? ([['Ground', formatVoltage(circuitModule.ground_v)]] as Array<[string, string]>)
+            : []),
+          ['Placement', `${module.rotation}° at ${module.position[0].toFixed(1)}, ${module.position[2].toFixed(1)}`],
+        ]}
+      />
+      <span className="field-label">Pins</span>
+      <div className="module-pin-list">
+        {def.pins.map((pin) => {
+          const anchor = `${module.id}:${pin.name}`;
+          const probe = probeByAnchor.get(anchor);
+          const isWired = wired.has(anchor);
+          const label = pin.label || pin.name;
+          const isActive = activePin === pin.name;
+          return (
+            <button
+              key={pin.name}
+              type="button"
+              className={isActive ? 'module-pin-row active' : 'module-pin-row'}
+              aria-pressed={isActive}
+              onClick={() => selectModule(module.id, pin.name)}
+            >
+              <span className="module-pin-main">
+                <span className="module-pin-name mono">{label}</span>
+                <span className={`module-use module-use-${pin.use}`}>{pin.use}</span>
+                <span className={isWired ? 'module-pin-state is-wired' : 'module-pin-state'}>
+                  {isWired ? 'wired' : 'unwired'}
+                </span>
+              </span>
+              <span className="module-pin-role">{pin.role}</span>
+              {probe && (
+                <span className="module-pin-probe">
+                  {probe.net_label}, {formatVoltage(probe.voltage)}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {activePin && activeDefPin && activeAnchor && (
+        <div className="module-pin-detail" data-testid="module-pin-detail">
+          <ReadingRows
+            rows={[
+              ['Pin', `${activeDefPin.label || activeDefPin.name} (${activeDefPin.name})`],
+              ['Use', activeDefPin.use],
+              ['Role', activeDefPin.role],
+              ['Wired', wired.has(activeAnchor) ? 'Yes' : 'No'],
+              [
+                'Connected to',
+                (partners.get(activeAnchor) ?? []).length > 0
+                  ? (partners.get(activeAnchor) ?? []).map((item) => anchorLabel(item)).join(', ')
+                  : 'Nothing yet',
+              ],
+              [
+                'Reading',
+                activeProbe
+                  ? `${activeProbe.net_label}, ${formatVoltage(activeProbe.voltage)}`
+                  : 'Not in the circuit check',
+              ],
+            ]}
+          />
+        </div>
+      )}
+      {def.notes && def.notes.length > 0 && (
+        <p className="small-note">{def.notes.join(' ')}</p>
+      )}
+      <div className="inspector-actions">
+        <button type="button" className="btn" onClick={() => rotateModule(module.id)}>
+          Rotate 90°
+        </button>
+        <button type="button" className="btn btn-danger" onClick={() => removeModule(module.id)}>
+          Remove module
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function Inspector() {
   const project = useProject((state) => state.project);
   const selection = useProject((state) => state.selection);
@@ -778,6 +933,13 @@ export function Inspector() {
     selection.kind === 'part' ? project.parts.find((item) => item.id === selection.id) : undefined;
   const wire =
     selection.kind === 'wire' ? project.wires.find((item) => item.id === selection.id) : undefined;
+  const module =
+    selection.kind === 'module'
+      ? project.modules.find((item) => item.id === selection.id)
+      : undefined;
+  const circuitModule = module
+    ? circuit?.modules?.find((item) => item.module_id === module.id)
+    : undefined;
   const issueCount = circuit?.warnings.length ?? 0;
 
   return (
@@ -798,10 +960,18 @@ export function Inspector() {
       {part?.kind === 'diode' && <DiodeEditor part={part} probeByAnchor={probeByAnchor} />}
       {part?.kind === 'buzzer' && <BuzzerEditor part={part} probeByAnchor={probeByAnchor} />}
       {wire && <WireEditor wire={wire} probeByAnchor={probeByAnchor} />}
-      {!part && !wire && (
+      {module && (
+        <ModuleEditor
+          module={module}
+          project={project}
+          probeByAnchor={probeByAnchor}
+          circuitModule={circuitModule}
+        />
+      )}
+      {!part && !wire && !module && (
         <div className="insp-empty">
           <p className="muted">
-            Select a part or wire on the bench to inspect pins, nets and live readings.
+            Select a part, module or wire on the bench to inspect pins, nets and live readings.
           </p>
           {circuit && (
             <p className="insp-quiet">

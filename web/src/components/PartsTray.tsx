@@ -1,8 +1,12 @@
 import { useProject } from '../state/project';
 import { WIRE_COLORS } from '../state/docOps';
+import { MODULES, MODULE_CATEGORIES } from '../modules/catalog';
 
 export function PartsTray() {
   const tool = useProject((state) => state.tool);
+  const project = useProject((state) => state.project);
+  const selection = useProject((state) => state.selection);
+  const addModule = useProject((state) => state.addModule);
   const placeDraft = useProject((state) => state.placeDraft);
   const wireColor = useProject((state) => state.wireColor);
   const beginPlace = useProject((state) => state.beginPlace);
@@ -168,6 +172,60 @@ export function PartsTray() {
         Pick a part, then click a breadboard hole. Esc cancels. Parts sit on terminal rows a to j.
         Wires also reach the rails TR, TB, BR and BN and the board pins.
       </p>
+
+      <div className="module-tray" data-testid="module-tray">
+        <div className="module-tray-head">
+          <h4>Modules</h4>
+          <span className="small-note">
+            {MODULES.length} in catalog, {project?.modules.length ?? 0} on the mat
+          </span>
+        </div>
+        {MODULES.length === 0 ? (
+          <p className="small-note">No module definitions are loaded.</p>
+        ) : (
+          MODULE_CATEGORIES.map((category) => (
+            <div key={category} className="module-group">
+              <span className="module-group-label">{category}</span>
+              <div className="module-list">
+                {MODULES.filter((def) => def.category === category).map((def) => {
+                  const selectedTemplate =
+                    selection.kind === 'module'
+                      ? project?.modules.find((item) => item.id === selection.id)?.template
+                      : undefined;
+                  const active = selectedTemplate === def.id;
+                  return (
+                    <button
+                      key={def.id}
+                      type="button"
+                      className={active ? 'module-btn active' : 'module-btn'}
+                      aria-pressed={active}
+                      title={`${def.name}: ${def.summary}`}
+                      onClick={() => addModule(def.id)}
+                    >
+                      <span
+                        className="module-chip"
+                        style={{ background: def.pcb_color }}
+                        aria-hidden="true"
+                      />
+                      <span className="module-btn-text">
+                        <span className="module-btn-name">
+                          {def.short_name}
+                          <span className="module-btn-cat">{def.category}</span>
+                        </span>
+                        <span className="module-btn-summary">{def.summary}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))
+        )}
+        <p className="small-note">
+          Modules sit on the mat beside the breadboard. Add one, then wire its pins to holes,
+          rails or board pins.
+        </p>
+      </div>
     </section>
   );
 }

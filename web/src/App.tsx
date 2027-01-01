@@ -453,7 +453,7 @@ export default function App() {
         <span className="status-mid">
           {mode === 'learn' ? 'Learn mode' : 'Lab mode'}
           {project
-            ? `, ${project.name}, ${project.parts.length} part${project.parts.length === 1 ? '' : 's'}, ${project.wires.length} wire${project.wires.length === 1 ? '' : 's'}`
+            ? `, ${project.name}, ${project.modules?.length ?? 0} module${(project.modules?.length ?? 0) === 1 ? '' : 's'}, ${project.parts.length} part${project.parts.length === 1 ? '' : 's'}, ${project.wires.length} wire${project.wires.length === 1 ? '' : 's'}, ${project.breadboard === '400' ? '400-point' : '600-point'} breadboard`
             : ''}
         </span>
         <span className="status-host">{window.location.host}</span>

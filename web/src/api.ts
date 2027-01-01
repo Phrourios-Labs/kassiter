@@ -1,4 +1,5 @@
 import type {
+  BreadboardSize,
   BoardTemplateId,
   BuildSteps,
   AgentChatRequest,
@@ -102,11 +103,14 @@ export async function listProjects(): Promise<ProjectSummary[]> {
 export async function createProject(
   template: 'blink-uno' | 'blank',
   board: BoardTemplateId = 'arduino-uno-r3',
+  breadboard: BreadboardSize = '600',
   name?: string,
 ): Promise<ProjectDoc> {
+  const payload: Record<string, string> = { template, board, breadboard };
+  if (name) payload.name = name;
   return jsonRequest<ProjectDoc>('/api/projects', {
     method: 'POST',
-    body: JSON.stringify(name ? { template, board, name } : { template, board }),
+    body: JSON.stringify(payload),
   });
 }
 
