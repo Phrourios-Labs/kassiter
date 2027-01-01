@@ -11,6 +11,7 @@ import { Mark } from './components/Mark';
 import { MechanicalPanel } from './components/MechanicalPanel';
 import { MeterPanel } from './components/MeterPanel';
 import { MobileDockTabs, type MobileDockTab } from './components/MobileDockTabs';
+import { formatCapacitanceNf, formatElectrolyticValue } from './state/docOps';
 import { PartsTray } from './components/PartsTray';
 import { PcbPanel } from './components/PcbPanel';
 import { PhotoPanel } from './components/PhotoPanel';
@@ -143,7 +144,15 @@ function StageOverlay() {
         ? `${placeDraft.value ?? 220} Ω resistor`
         : placeDraft.kind === 'led'
           ? `${placeDraft.color ?? 'red'} LED`
-          : 'pushbutton';
+          : placeDraft.kind === 'capacitor'
+            ? `${formatCapacitanceNf(placeDraft.capacitance_nf ?? 100)} capacitor`
+            : placeDraft.kind === 'electrolytic'
+              ? `${formatElectrolyticValue(placeDraft.capacitance_uf ?? 10, placeDraft.voltage ?? 25)} electrolytic capacitor`
+              : placeDraft.kind === 'diode'
+                ? `${placeDraft.model ?? '1N4007'} diode`
+                : placeDraft.kind === 'buzzer'
+                  ? `${placeDraft.rated_v ?? 5} V buzzer`
+                  : 'pushbutton';
     hintFine = `Click a hole to place the ${label}`;
     hintCoarse = `Tap a hole to place the ${label}`;
   } else if (tool === 'wire') {
