@@ -1,0 +1,185 @@
+{
+  "id": "lilygo-t-display-s3-amoled",
+  "instance": "tdisplay-1",
+  "name": "LilyGo T-Display S3 AMOLED",
+  "short_name": "T-Display",
+  "units": "mm",
+  "origin": "Board centre, seen from above with the USB socket on the left. +x points away from the USB socket, +y points to the row with GPIO16 and 3V3.",
+  "source": "Pin labels, functions and physical header order from the pinout diagram in the Xinyuan-LilyGO/T-Display-S3-AMOLED README (2 x 14 header, 1.91 inch 240 x 536 AMOLED, ESP32-S3). Board outline 58.8 x 25.5 mm from KeepOutLayer in DXF_file/T-DISPLAY-S3-AMOLED.dxf; header pitch 2.54 mm and row spacing 20.32 mm. Internal display pins (GPIO5 to 9, 15, 17, 18, 47, 48), the green LED GPIO38 and buttons GPIO0/21 come from examples/factory/pins_config.h and are not on the header.",
+  "logic_v": 3.3,
+  "drive_ohms": 30.0,
+  "drive_note": "Model estimate, not a datasheet value.",
+  "default_output": "GPIO1",
+  "width_mm": 58.8,
+  "height_mm": 25.5,
+  "thickness_mm": 1.6,
+  "mounting_holes": [],
+  "rows": [
+    {
+      "side": "top",
+      "x_mm": -16.51,
+      "y_mm": 10.16,
+      "step_mm": 2.54,
+      "pins": [
+        {
+          "name": "GPIO16",
+          "use": "gpio",
+          "role": "ADC2 CH5, U0CTS"
+        },
+        {
+          "name": "VBUS1",
+          "use": "supply",
+          "voltage": 5.0,
+          "resistance": 0.1,
+          "role": "USB 5 V rail (VSYS)"
+        },
+        {
+          "name": "VBUS2",
+          "use": "supply",
+          "voltage": 5.0,
+          "resistance": 0.1,
+          "role": "USB 5 V rail (VSYS)"
+        },
+        {
+          "name": "GND1",
+          "use": "gnd",
+          "role": "ground"
+        },
+        {
+          "name": "GPIO15",
+          "use": "gpio",
+          "role": "ADC2 CH4, U0RTS, touch"
+        },
+        {
+          "name": "GPIO14",
+          "use": "gpio",
+          "role": "ADC2 CH3, touch, FSPIWP"
+        },
+        {
+          "name": "GPIO13",
+          "use": "gpio",
+          "role": "ADC2 CH2, touch, FSPIQ"
+        },
+        {
+          "name": "GPIO12",
+          "use": "gpio",
+          "role": "ADC2 CH1, touch, FSPICLK"
+        },
+        {
+          "name": "GPIO11",
+          "use": "gpio",
+          "role": "ADC2 CH0, touch, FSPID"
+        },
+        {
+          "name": "GPIO10",
+          "use": "gpio",
+          "role": "ADC1 CH9, touch, FSPICS0"
+        },
+        {
+          "name": "GPIO3",
+          "use": "gpio",
+          "role": "ADC1 CH2, touch"
+        },
+        {
+          "name": "GPIO2",
+          "use": "gpio",
+          "role": "ADC1 CH1, touch"
+        },
+        {
+          "name": "GPIO1",
+          "use": "gpio",
+          "role": "ADC1 CH0, touch"
+        },
+        {
+          "name": "3V3_1",
+          "use": "supply",
+          "voltage": 3.3,
+          "resistance": 0.5,
+          "role": "3.3 V supply"
+        }
+      ]
+    },
+    {
+      "side": "bottom",
+      "x_mm": -16.51,
+      "y_mm": -10.16,
+      "step_mm": 2.54,
+      "pins": [
+        {
+          "name": "GPIO39",
+          "use": "gpio",
+          "role": "MTCK, JTAG"
+        },
+        {
+          "name": "3V3_2",
+          "use": "supply",
+          "voltage": 3.3,
+          "resistance": 0.5,
+          "role": "3.3 V supply"
+        },
+        {
+          "name": "3V3_3",
+          "use": "supply",
+          "voltage": 3.3,
+          "resistance": 0.5,
+          "role": "3.3 V supply"
+        },
+        {
+          "name": "GND2",
+          "use": "gnd",
+          "role": "ground"
+        },
+        {
+          "name": "GND3",
+          "use": "gnd",
+          "role": "ground"
+        },
+        {
+          "name": "GPIO40",
+          "use": "gpio",
+          "role": "MTDO, JTAG"
+        },
+        {
+          "name": "GPIO41",
+          "use": "gpio",
+          "role": "MTDI, JTAG"
+        },
+        {
+          "name": "GPIO42",
+          "use": "gpio",
+          "role": "MTMS, JTAG"
+        },
+        {
+          "name": "GPIO43",
+          "use": "gpio",
+          "role": "U0TXD"
+        },
+        {
+          "name": "GPIO44",
+          "use": "gpio",
+          "role": "U0RXD"
+        },
+        {
+          "name": "GPIO45",
+          "use": "gpio",
+          "role": "strapping pin"
+        },
+        {
+          "name": "GPIO46",
+          "use": "gpio",
+          "role": "strapping pin"
+        },
+        {
+          "name": "GND4",
+          "use": "gnd",
+          "role": "ground"
+        },
+        {
+          "name": "GND5",
+          "use": "gnd",
+          "role": "ground"
+        }
+      ]
+    }
+  ]
+}

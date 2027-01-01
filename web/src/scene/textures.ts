@@ -10,6 +10,7 @@ import {
   holeColumnX,
   isEsp32Board,
   isNanoBoard,
+  isS3Board,
   type BoardDef,
 } from './layout';
 import { UNO_CHIP } from './unoParts';
@@ -511,12 +512,14 @@ export function makeModuleTexture(board: BoardDef): THREE.CanvasTexture | null {
   const px = (x: number) => (x + board.width / 2) * scale;
   const pz = (z: number) => (z + board.depth / 2) * scale;
   const esp32 = isEsp32Board(board.template);
+  const s3 = isS3Board(board.template);
   const nano = isNanoBoard(board.template);
+  const dark = esp32 || s3;
   return makeCanvasTexture(
     Math.round(board.width * scale),
     Math.round(board.depth * scale),
     (ctx, w, h) => {
-      ctx.fillStyle = esp32 ? '#151b1a' : nano ? '#2463a8' : '#1e6a49';
+      ctx.fillStyle = dark ? '#151b1a' : nano ? '#2463a8' : '#1e6a49';
       ctx.fillRect(0, 0, w, h);
       ctx.textBaseline = 'middle';
       ctx.font = `600 38px ${MONO}`;
@@ -527,13 +530,26 @@ export function makeModuleTexture(board: BoardDef): THREE.CanvasTexture | null {
         ctx.rotate(top ? Math.PI / 2 : -Math.PI / 2);
         ctx.textAlign = 'left';
         ctx.fillStyle = 'rgba(240,246,241,0.96)';
-        ctx.fillText(pin.name.replace(/^GND\d$/, 'GND'), 0, 2);
+        ctx.fillText(
+          pin.name
+            .replace(/^GND\d$/, 'GND')
+            .replace(/^GPIO/, '')
+            .replace(/^(VBUS|3V3)_\d$/, '$1'),
+          0,
+          2,
+        );
         ctx.restore();
       }
       ctx.save();
-      ctx.translate(px(esp32 ? -1.08 : 1.55), pz(0));
-      ctx.textAlign = 'center';
-      ctx.font = `700 ${esp32 ? 64 : 84}px ${MONO}`;
+      if (s3) {
+        ctx.translate(px(0), pz(0));
+        ctx.textAlign = 'center';
+        ctx.font = `700 ${board.width < 3 ? 60 : 84}px ${MONO}`;
+      } else {
+        ctx.translate(px(esp32 ? -1.08 : 1.55), pz(0));
+        ctx.textAlign = 'center';
+        ctx.font = `700 ${esp32 ? 64 : 84}px ${MONO}`;
+      }
       ctx.fillStyle = 'rgba(236,242,237,0.9)';
       if (esp32) ctx.rotate(-Math.PI / 2);
       ctx.fillText(board.shortName, 0, 0);

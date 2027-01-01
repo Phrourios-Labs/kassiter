@@ -28,6 +28,9 @@ type CompileFailure = {
 const COMPILABLE_BOARDS: BoardTemplateId[] = [
   'arduino-uno-r3',
   'arduino-nano',
+  'xiao-esp32s3',
+  'lilygo-t-display-s3-amoled',
+  'esp32-s3-n16r8',
   'esp32-devkitc-v4',
   'esp32-devkit-v1',
   'raspberry-pi-pico',
@@ -36,6 +39,9 @@ const COMPILABLE_BOARDS: BoardTemplateId[] = [
 const BOARD_PORT_PROFILE: Record<BoardTemplateId, HardwarePortProfile> = {
   'arduino-uno-r3': 'uno',
   'arduino-nano': 'uno',
+  'xiao-esp32s3': 'esp32',
+  'lilygo-t-display-s3-amoled': 'esp32',
+  'esp32-s3-n16r8': 'esp32',
   'esp32-devkitc-v4': 'esp32',
   'esp32-devkit-v1': 'esp32',
   'raspberry-pi-pico': 'pico',

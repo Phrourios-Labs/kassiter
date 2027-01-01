@@ -2,7 +2,7 @@ import { RoundedBox } from '@react-three/drei';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { BoardPins } from './BoardPins';
-import { isEsp32Board, isNanoBoard, MODULE_SOCKET_HEIGHT, type BoardDef } from './layout';
+import { isEsp32Board, isNanoBoard, isS3Board, MODULE_SOCKET_HEIGHT, type BoardDef } from './layout';
 import { makeModuleTexture, moduleOutlineShape, moduleTopGeometry } from './textures';
 import { useProject } from '../state/project';
 
@@ -89,6 +89,15 @@ function Esp32Parts({ board }: { board: BoardDef }) {
   );
 }
 
+function SmallS3Parts({ board }: { board: BoardDef }) {
+  return (
+    <>
+      <Chip x={0.12} z={0} y={board.top} size={Math.min(0.62, board.width * 0.34)} />
+      <Chip x={-0.55} z={0.18} y={board.top} size={0.28} />
+    </>
+  );
+}
+
 /** A two-row board drawn from its pin file: sockets, labels and main parts. */
 export function ModuleBoard({ board, position, rotation }: Props) {
   const texture = useMemo(() => makeModuleTexture(board), [board]);
@@ -128,11 +137,13 @@ export function ModuleBoard({ board, position, rotation }: Props) {
   }, [board]);
 
   const esp32 = isEsp32Board(board.template);
+  const s3 = isS3Board(board.template);
   const nano = isNanoBoard(board.template);
+  const dark = esp32 || s3;
   return (
     <group position={position} rotation={rotation}>
       <mesh geometry={boardGeometry} rotation={[-Math.PI / 2, 0, 0]} castShadow receiveShadow>
-        <meshStandardMaterial color={esp32 ? '#0f1413' : nano ? '#1c5b9c' : '#17583c'} roughness={0.52} metalness={0.08} />
+        <meshStandardMaterial color={dark ? '#0f1413' : nano ? '#1c5b9c' : '#17583c'} roughness={0.52} metalness={0.08} />
       </mesh>
       <mesh
         position={[0, board.top + 0.0014, 0]}
@@ -168,8 +179,14 @@ export function ModuleBoard({ board, position, rotation }: Props) {
       </instancedMesh>
 
       <MicroUsb board={board} />
-      {esp32 ? <Esp32Parts board={board} /> : <PicoParts board={board} />}
-      {esp32 && (
+      {esp32 ? (
+        <Esp32Parts board={board} />
+      ) : s3 ? (
+        board.width < 3 ? <SmallS3Parts board={board} /> : <Esp32Parts board={board} />
+      ) : (
+        <PicoParts board={board} />
+      )}
+      {(esp32 || (s3 && board.width >= 3)) && (
         <mesh position={[-1.2, board.top + 0.04, 0.62]}>
           <boxGeometry args={[0.16, 0.06, 0.09]} />
           <meshStandardMaterial

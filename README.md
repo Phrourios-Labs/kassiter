@@ -4,39 +4,41 @@
 
 <p align="center"><sub>An ESP32-DevKitC V4 drives an LED from IO23. The circuit check solves 5.95 mA at 3.3 V.</sub></p>
 
-Kassiter is an open electronics workshop in your browser for Arduino Uno and Nano, ESP32 and Raspberry Pi Pico boards. Pick a board, wire it on a 3D breadboard and let the circuit check catch mistakes before you touch real parts. It runs on your machine or tailnet, with no cloud account.
+Kassiter is an open electronics workshop in your browser for Arduino Uno and Nano, ESP32, ESP32-S3 and Raspberry Pi Pico boards. Pick a board, wire it on a 3D breadboard and let the circuit check catch mistakes before you touch real parts. It runs on your machine or tailnet, with no cloud account.
 
-Status: December 2026, v0.6.0. A [Phrourios Labs](https://labs.phrourios.com/) project.
+Status: January 2027, v0.7.0. A [Phrourios Labs](https://labs.phrourios.com/) project.
 
 ## Boards
 
-| | ESP32-DevKitC V4 | ESP32 DevKit V1 | Raspberry Pi Pico | Arduino Uno R3 | Arduino Nano |
-| --- | :-: | :-: | :-: | :-: | :-: |
-| 3D bench, wiring and pin names | yes | yes | yes | yes | yes |
-| Circuit check, meter and schematic | yes, 3.3 V | yes, 3.3 V | yes, 3.3 V | yes, 5 V | yes, 5 V |
-| Warns when 5 V reaches a 3.3 V pin | yes | yes | yes | not needed | not needed |
-| Netlist, parts list and build sheet | yes | yes | yes | yes | yes |
-| Sketch editor | yes | yes | yes | yes | yes |
-| Compile the sketch | yes | yes | yes | yes | yes |
-| Upload to a real board | yes | yes | yes | yes | yes |
-| Carrier board design and exports | yes | yes | shield only | shield only | not yet |
-| Simulate the sketch on the bench | not yet | not yet | not yet | yes | not yet |
-| Case and guided lessons | not yet | not yet | not yet | yes | not yet |
+| | ESP32-DevKitC V4 | ESP32 DevKit V1 | ESP32-S3 N16R8 | LilyGo T-Display S3 AMOLED | Seeed XIAO ESP32S3 | Raspberry Pi Pico | Arduino Uno R3 | Arduino Nano |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| 3D bench, wiring and pin names | yes | yes | yes | yes | yes | yes | yes | yes |
+| Circuit check, meter and schematic | yes, 3.3 V | yes, 3.3 V | yes, 3.3 V | yes, 3.3 V | yes, 3.3 V | yes, 3.3 V | yes, 5 V | yes, 5 V |
+| Warns when 5 V reaches a 3.3 V pin | yes | yes | yes | yes | yes | yes | not needed | not needed |
+| Netlist, parts list and build sheet | yes | yes | yes | yes | yes | yes | yes | yes |
+| Sketch editor | yes | yes | yes | yes | yes | yes | yes | yes |
+| Compile the sketch | yes | yes | yes | yes | yes | yes | yes | yes |
+| Upload to a real board | yes | yes | yes | yes | yes | yes | yes | yes |
+| Carrier board design and exports | yes | yes | not yet | not yet | not yet | not yet | shield only | not yet |
+| Simulate the sketch on the bench | not yet | not yet | not yet | not yet | not yet | not yet | yes | not yet |
+| Case and guided lessons | not yet | not yet | not yet | not yet | not yet | not yet | yes | not yet |
 
 Upload runs on the computer that runs the server: plug the board into that computer. On Linux your user needs access to its serial port (usually the `dialout` group). A Pico resets into BOOTSEL mode and uploads through the RPI-RP2 drive, which must mount on that computer. No upload has been tried on real hardware yet, so tell us what worked.
 
-The Arduino Nano uses its 30-pin DIP layout and 5 V logic. Compile uses `arduino:avr:nano` for the newer bootloader; many Nano clones ship the older bootloader (`cpu=atmega328old`) and the upload panel does not switch it yet. The ESP32 DevKit V1 is the common 30-pin DOIT board with the CP2102 or CH340 USB-serial chip, which many kits (including Elegoo's) ship as their ESP32 board. Other ESP32 boards, ESP32-S3 included, need their own pin map.
+The Arduino Nano uses its 30-pin DIP layout and 5 V logic. Compile uses `arduino:avr:nano` for the newer bootloader; many Nano clones ship the older bootloader (`cpu=atmega328old`) and the upload panel does not switch it yet. The ESP32 DevKit V1 is the common 30-pin DOIT board with the CP2102 or CH340 USB-serial chip, which many kits (including Elegoo's) ship as their ESP32 board.
 
-Next: more footprints and headers for carrier boards (USB-C, SMD parts, sensor breakouts), ESP32-S3 and Pico carrier boards, a 3D board preview, cases for the ESP32, and more boards and modules (sensors, servos, small displays). A new two-row board starts with one JSON file: see [CONTRIBUTING.md](CONTRIBUTING.md).
+The three ESP32-S3 boards are the Seeed XIAO ESP32S3 (14 pins), the LilyGo T-Display S3 AMOLED (28-pin 2 x 14 header) and the Lonely Binary ESP32-S3 N16R8 (44 pins, ESP32-S3-DevKitC-1 V1.6 layout). Pin maps come from the Seeed wiki pinout image, the LilyGo pinout diagram and the Lonely Binary net-list pinout. XIAO compiles with `esp32:esp32:XIAO_ESP32S3`; the other two use `esp32:esp32:esp32s3` with 16 MB flash, OPI PSRAM, QIO 80 MHz and the 16M (3 MB APP/9.9 MB FATFS) partition, as both makers instruct. GPIO35 to GPIO37 on the N16R8 are marked reserved for the octal PSRAM. The boards, pin labels and compile targets are verified; no upload was tried on these boards. Other ESP32 boards need their own pin map.
+
+Next: bench modules with named pins for the CC1101 radio, PN532 NFC and RDM6300 RFID boards, a 400-point breadboard option, more footprints and headers for carrier boards (USB-C, SMD parts, sensor breakouts), ESP32-S3 and Pico carrier boards, a 3D board preview and cases for the ESP32. A new two-row board starts with one JSON file: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What it does
 
-- **Breadboard bench.** Five boards and a 600-hole breadboard in Three.js. Place resistors, ceramic and electrolytic capacitors, diodes, buzzers, LEDs and pushbuttons, route wires to holes, rails and pins, rotate the camera and select parts. No model files or remote assets.
+- **Breadboard bench.** Eight boards and a 600-hole breadboard in Three.js. Place resistors, ceramic and electrolytic capacitors, diodes, buzzers, LEDs and pushbuttons, route wires to holes, rails and pins, rotate the camera and select parts. No model files or remote assets.
 - **Circuit check.** DC nodal solver for board supplies, output pins at the board's own logic voltage, resistors, capacitors, electrolytic capacitors, diodes, buzzers, LEDs and buttons, with labeled nets, node voltages, part currents, supply current and probes. Detects 5 V on a 3.3 V pin, wires on the ESP32 flash pins, supply shorts, output shorts, reversed LEDs, electrolytic capacitors and buzzers, over voltage on electrolytic capacitors and buzzers, diode overcurrent, missing current limiting, floating pins, orphan wires and overcurrent. Capacitors are open at DC; diodes use a 0.7 V silicon drop. Click an issue to reveal it on the bench.
 - **Virtual meter.** Probe any two anchors for voltage, resistance or continuity, or select a part for current and power. Resistance measurements require bench power off and state their limits.
 - **Guided lessons (Uno).** Five solver-graded lessons: Blink on Uno, Ohm's law, series resistors, parallel resistors and LED current. Each step checks the real circuit and offers a hint.
 - **Live schematic.** Generates an SVG schematic from the solved netlist with resistor, capacitor, electrolytic capacitor, diode, buzzer, LED, pushbutton, supply and ground symbols, value labels, current labels and SVG download.
-- **Firmware (all boards; simulation on the Uno).** Edit `main.ino`, compile on the server with `arduino-cli` for the project's board (`arduino:avr:uno`, `arduino:avr:nano`, `esp32:esp32:esp32`, `esp32:esp32:esp32doit-devkit-v1` or `rp2040:rp2040:rpipico`), and upload the result to a board over USB. On the Uno the returned Intel HEX also runs in `avr8js` with Timer0/1/2; PB5 drives D13 on the bench. Compiler errors show in the panel. A built-in Blink image works on the Uno without the toolchain.
+- **Firmware (all boards; simulation on the Uno).** Edit `main.ino`, compile on the server with `arduino-cli` for the project's board (`arduino:avr:uno`, `arduino:avr:nano`, `esp32:esp32:XIAO_ESP32S3`, `esp32:esp32:esp32s3` with 16 MB flash and OPI PSRAM, `esp32:esp32:esp32`, `esp32:esp32:esp32doit-devkit-v1` or `rp2040:rp2040:rpipico`), and upload the result to a board over USB. On the Uno the returned Intel HEX also runs in `avr8js` with Timer0/1/2; PB5 drives D13 on the bench. Compiler errors show in the panel. A built-in Blink image works on the Uno without the toolchain.
 - **Carrier board design (ESP32).** Turns the bench circuit into a custom carrier board around the ESP32-DevKitC V4 or ESP32 DevKit V1. The design saves with the project: outline size, thickness, corner radius, mounting holes, module position and rotation, and each part's position and rotation. Drag parts, the module and holes in the PCB panel, rotate in 90 degree steps, add holes and watch the board checks for overlaps, overhangs and holes under the module. Exports tscircuit TSX, Gerbers, KiCad project, PCB and schematic SVG, Circuit JSON, readable netlist, BOM CSV and placement CSV.
 - **Carrier PCB (Uno).** Builds an Uno R3 shield spec from the project parts, headers and nets with fixed header positions. Same exports as the ESP32 carrier board, plus a true-scale fit check that prints on Letter or A4 paper to compare with your real board.
 - **Casing (Uno) and build review.** Generates a two-part Replicator BuildProgram with standoffs, M3 screw holes and port openings. Import a `kassiter-casing/v1` package from Replicator to check fit, alignment, openings, component clearance and print report. Build review combines circuit, firmware compile, casing, print and export checks into one Ready, Review warnings or Not ready result.

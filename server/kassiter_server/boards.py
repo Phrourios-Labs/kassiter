@@ -138,6 +138,9 @@ RASPBERRY_PI_PICO, _PICO_INSTANCE = _load_board("raspberry_pi_pico.json")
 ESP32_DEVKITC_V4, _ESP32_INSTANCE = _load_board("esp32_devkitc_v4.json")
 ESP32_DEVKIT_V1, _ESP32_V1_INSTANCE = _load_board("esp32_devkit_v1.json")
 ARDUINO_NANO, _NANO_INSTANCE = _load_board("arduino_nano.json")
+XIAO_ESP32S3, _XIAO_INSTANCE = _load_board("xiao_esp32s3.json")
+LILYGO_T_DISPLAY_S3_AMOLED, _TDISPLAY_INSTANCE = _load_board("lilygo_t_display_s3_amoled.json")
+ESP32_S3_N16R8, _S3_INSTANCE = _load_board("esp32_s3_n16r8.json")
 
 BOARD_TEMPLATES: dict[str, BoardTemplate] = {
     ARDUINO_UNO_R3["id"]: ARDUINO_UNO_R3,
@@ -145,6 +148,9 @@ BOARD_TEMPLATES: dict[str, BoardTemplate] = {
     ESP32_DEVKITC_V4["id"]: ESP32_DEVKITC_V4,
     ESP32_DEVKIT_V1["id"]: ESP32_DEVKIT_V1,
     ARDUINO_NANO["id"]: ARDUINO_NANO,
+    XIAO_ESP32S3["id"]: XIAO_ESP32S3,
+    LILYGO_T_DISPLAY_S3_AMOLED["id"]: LILYGO_T_DISPLAY_S3_AMOLED,
+    ESP32_S3_N16R8["id"]: ESP32_S3_N16R8,
 }
 
 # The bench id of each board. The web bench uses the same ids.
@@ -154,6 +160,9 @@ BOARD_INSTANCES: dict[str, str] = {
     ESP32_DEVKITC_V4["id"]: _ESP32_INSTANCE,
     ESP32_DEVKIT_V1["id"]: _ESP32_V1_INSTANCE,
     ARDUINO_NANO["id"]: _NANO_INSTANCE,
+    XIAO_ESP32S3["id"]: _XIAO_INSTANCE,
+    LILYGO_T_DISPLAY_S3_AMOLED["id"]: _TDISPLAY_INSTANCE,
+    ESP32_S3_N16R8["id"]: _S3_INSTANCE,
 }
 
 

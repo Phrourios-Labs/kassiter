@@ -18,6 +18,9 @@ from typing import Any, Mapping
 from .boards import (
     ARDUINO_NANO,
     ARDUINO_UNO_R3,
+    ESP32_S3_N16R8,
+    LILYGO_T_DISPLAY_S3_AMOLED,
+    XIAO_ESP32S3,
     ESP32_DEVKITC_V4,
     ESP32_DEVKIT_V1,
     RASPBERRY_PI_PICO,
@@ -27,6 +30,10 @@ from .boards import (
 from .store import MAX_FIRMWARE_PATH, ProjectValidationError, _validate_firmware
 
 FQBN = "arduino:avr:uno"
+S3_FQBN = (
+    "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashMode=qio,FlashSize=16M,"
+    "PartitionScheme=app3M_fat9M_16MB,PSRAM=opi"
+)
 ARDUINO_CLI_ENV = "KASSITER_ARDUINO_CLI"
 COMPILE_TIMEOUT_S = 60.0
 TOOLCHAIN_TIMEOUT_S = 15.0
@@ -129,6 +136,33 @@ BOARD_TARGETS: dict[str, BoardTarget] = {
         True,
         MAX_HEX_BYTES,
         COMPILE_TIMEOUT_S,
+    ),
+    XIAO_ESP32S3["id"]: BoardTarget(
+        XIAO_ESP32S3["id"],
+        "esp32:esp32",
+        "esp32:esp32:XIAO_ESP32S3",
+        (".bin", ".bootloader.bin", ".partitions.bin"),
+        False,
+        MAX_IMAGE_BYTES,
+        240.0,
+    ),
+    LILYGO_T_DISPLAY_S3_AMOLED["id"]: BoardTarget(
+        LILYGO_T_DISPLAY_S3_AMOLED["id"],
+        "esp32:esp32",
+        S3_FQBN,
+        (".bin", ".bootloader.bin", ".partitions.bin"),
+        False,
+        MAX_IMAGE_BYTES,
+        240.0,
+    ),
+    ESP32_S3_N16R8["id"]: BoardTarget(
+        ESP32_S3_N16R8["id"],
+        "esp32:esp32",
+        S3_FQBN,
+        (".bin", ".bootloader.bin", ".partitions.bin"),
+        False,
+        MAX_IMAGE_BYTES,
+        240.0,
     ),
 }
 DEFAULT_TARGET = BOARD_TARGETS[ARDUINO_UNO_R3["id"]]
