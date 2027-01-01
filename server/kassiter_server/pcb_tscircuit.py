@@ -147,6 +147,10 @@ def _one_line(value: Any) -> str:
     return " ".join(str(value).split())
 
 
+def _pin_labels_attr(labels: dict[str, str]) -> str:
+    return "pinLabels={" + json.dumps(labels, ensure_ascii=False) + "}"
+
+
 def _node_selector(node: dict[str, Any]) -> str:
     ref = _one_line(node.get("ref", ""))
     if node.get("kind") == "header":
@@ -317,6 +321,28 @@ def render_spec_tsx(spec: dict[str, Any]) -> str:
         elif kind == "button":
             lines.append(
                 f"    <pushbutton {name_attr} "
+                f"{footprint_attr} {position} />"
+            )
+        elif kind == "diode":
+            lines.append(
+                f"    <diode {name_attr} {footprint_attr} {position} />"
+            )
+        elif kind == "capacitor":
+            labels = _pin_labels_attr({"pin1": "a", "pin2": "b"})
+            lines.append(
+                f"    <chip {name_attr} {labels} "
+                f"{footprint_attr} {position} />"
+            )
+        elif kind == "electrolytic":
+            labels = _pin_labels_attr({"pin1": "plus", "pin2": "minus"})
+            lines.append(
+                f"    <chip {name_attr} {labels} "
+                f"{footprint_attr} {position} />"
+            )
+        elif kind == "buzzer":
+            labels = _pin_labels_attr({"pin1": "plus", "pin2": "minus"})
+            lines.append(
+                f"    <chip {name_attr} {labels} "
                 f"{footprint_attr} {position} />"
             )
         else:

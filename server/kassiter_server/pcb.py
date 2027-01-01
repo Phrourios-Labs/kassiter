@@ -20,10 +20,18 @@ from .boards import (
     project_board,
     require_uno,
 )
-from .circuit import analyze_project, build_nets
+from .circuit import (
+    PART_KINDS,
+    analyze_project,
+    build_nets_full,
+    format_buzzer_voltage,
+    format_capacitance_nf,
+    format_electrolytic_value,
+)
 from .geometry import PIN_POSITIONS_MM, UNO_R3
-from .pcb_checks import check_carrier
+from .pcb_checks import PART_COURTYARD_MM, PART_GAP_MM, check_carrier
 from .pcb_design import (
+    DIODE_PAD_OFFSETS_MM,
     PART_PAD_OFFSETS_MM,
     resolve_design,
     rotate_point,
@@ -76,18 +84,46 @@ PART_FOOTPRINTS: dict[str, dict[str, Any]] = {
         "footprint": "pushbutton",
         "height_mm": 5.0,
     },
+    "capacitor": {
+        "footprint": "radial_p5.08mm_id0.7mm_od1.4mm",
+        "height_mm": 5.0,
+    },
+    "electrolytic": {
+        "footprint": "radial_p2.5mm_id0.8mm_od1.6mm_electrolytic",
+        "height_mm": 11.0,
+    },
+    "diode": {
+        "footprint": "axial_p10.16mm_id0.9mm_od1.4mm",
+        "height_mm": 3.2,
+    },
+    "diode_1n4148": {
+        "footprint": "axial_p7.62mm_id0.7mm_od1.4mm",
+        "height_mm": 3.2,
+    },
+    "buzzer": {
+        "footprint": "radial_p7.62mm_id0.9mm_od1.8mm_electrolytic",
+        "height_mm": 9.5,
+    },
 }
 
 PART_PIN_NAMES: dict[str, tuple[str, ...]] = {
     "resistor": ("a", "b"),
     "led": ("anode", "cathode"),
     "button": ("a", "b"),
+    "capacitor": ("a", "b"),
+    "electrolytic": ("plus", "minus"),
+    "diode": ("anode", "cathode"),
+    "buzzer": ("plus", "minus"),
 }
 
 PART_PCB_PINS: dict[str, dict[str, str]] = {
     "resistor": {"a": "pin1", "b": "pin2"},
     "led": {"anode": "anode", "cathode": "cathode"},
     "button": {"a": "pin1", "b": "pin2"},
+    "capacitor": {"a": "a", "b": "b"},
+    "electrolytic": {"plus": "plus", "minus": "minus"},
+    "diode": {"anode": "anode", "cathode": "cathode"},
+    "buzzer": {"plus": "plus", "minus": "minus"},
 }
 
 # Deterministic placement slots inside the header rows, mounting holes and
@@ -196,7 +232,7 @@ def _ordered_parsed_parts(
     project: dict[str, Any] | None = None,
 ) -> list[tuple[str, dict[str, Any]]]:
     by_id: dict[str, tuple[str, dict[str, Any]]] = {}
-    for kind in ("resistor", "led", "button"):
+    for kind in PART_KINDS:
         for entry in parsed[kind]:
             by_id[entry["part_id"]] = (kind, entry)
     ordered: list[tuple[str, dict[str, Any]]] = []
@@ -210,7 +246,7 @@ def _ordered_parsed_parts(
             if isinstance(part_id, str) and part_id in by_id and part_id not in seen:
                 seen.add(part_id)
                 ordered.append(by_id[part_id])
-    for kind in ("resistor", "led", "button"):
+    for kind in PART_KINDS:
         for entry in parsed[kind]:
             if entry["part_id"] not in seen:
                 seen.add(entry["part_id"])
@@ -244,7 +280,102 @@ def _format_part_value(kind: str, entry: dict[str, Any]) -> tuple[Any, str | Non
     if kind == "led":
         color = str(entry["color"])
         return color, color
+    if kind == "capacitor":
+        return format_capacitance_nf(float(entry["capacitance_nf"])), None
+    if kind == "electrolytic":
+        return (
+            format_electrolytic_value(
+                float(entry["capacitance_uf"]), float(entry["voltage"])
+            ),
+            None,
+        )
+    if kind == "diode":
+        return str(entry["model"]), None
+    if kind == "buzzer":
+        return format_buzzer_voltage(float(entry["rated_v"])), None
     return "pushbutton", None
+
+
+def _part_footprint(kind: str, entry: dict[str, Any]) -> dict[str, Any]:
+    if kind == "diode" and entry.get("model") == "1N4148":
+        return PART_FOOTPRINTS["diode_1n4148"]
+    return PART_FOOTPRINTS[kind]
+
+
+def _extra_part_fields(kind: str, entry: dict[str, Any]) -> dict[str, Any]:
+    if kind == "capacitor":
+        return {
+            "capacitance_nf": _plain_number(float(entry["capacitance_nf"])),
+        }
+    if kind == "electrolytic":
+        return {
+            "capacitance_uf": _plain_number(float(entry["capacitance_uf"])),
+            "voltage": _plain_number(float(entry["voltage"])),
+        }
+    if kind == "diode":
+        return {"model": str(entry["model"])}
+    if kind == "buzzer":
+        return {"rated_v": _plain_number(float(entry["rated_v"]))}
+    return {}
+
+
+def _part_pad_offsets(kind: str, entry: dict[str, Any]) -> dict[str, tuple[float, float]]:
+    if kind == "diode":
+        return DIODE_PAD_OFFSETS_MM[str(entry.get("model", "1N4007"))]
+    return PART_PAD_OFFSETS_MM[kind]
+
+
+def _boxes_within_gap(
+    first: tuple[float, float, float, float],
+    second: tuple[float, float, float, float],
+    gap: float,
+) -> bool:
+    gap_x = max(first[0] - second[2], second[0] - first[2])
+    gap_y = max(first[1] - second[3], second[1] - first[3])
+    return gap_x < gap - 1e-9 and gap_y < gap - 1e-9
+
+
+def _circle_meets_bbox(
+    cx: float, cy: float, radius: float, box: tuple[float, float, float, float]
+) -> bool:
+    dx = max(box[0] - cx, 0.0, cx - box[2])
+    dy = max(box[1] - cy, 0.0, cy - box[3])
+    return dx * dx + dy * dy < (radius - 1e-9) ** 2
+
+
+_NEW_PART_KINDS = ("capacitor", "electrolytic", "diode", "buzzer")
+
+
+def _shield_slot(
+    kind: str,
+    placed: list[tuple[float, float, float, float]],
+) -> tuple[float, float] | None:
+    half_x, half_y = PART_COURTYARD_MM[kind]
+    half_w = BOARD_WIDTH_MM / 2.0 - 0.5
+    half_h = BOARD_HEIGHT_MM / 2.0 - 0.5
+    for x_mm, y_mm in PART_SLOTS:
+        box = (
+            x_mm - half_x,
+            y_mm - half_y,
+            x_mm + half_x,
+            y_mm + half_y,
+        )
+        if box[0] < -half_w or box[2] > half_w or box[1] < -half_h or box[3] > half_h:
+            continue
+        if any(_boxes_within_gap(box, other, PART_GAP_MM) for other in placed):
+            continue
+        if any(
+            _circle_meets_bbox(
+                float(hole["x_mm"]),
+                float(hole["y_mm"]),
+                float(hole["diameter_mm"]) / 2.0 + PART_GAP_MM,
+                box,
+            )
+            for hole in MOUNTING_HOLES
+        ):
+            continue
+        return x_mm, y_mm
+    return None
 
 
 def _build_parts(
@@ -256,6 +387,7 @@ def _build_parts(
     parts: list[dict[str, Any]] = []
     used_names = set(_RESERVED_NAMES)
     overflow_warned = False
+    placed_boxes: list[tuple[float, float, float, float]] = []
     for index, (kind, entry) in enumerate(_ordered_parsed_parts(parsed, project)):
         ref = str(entry["name"])
         name = _safe_component_name(ref, kind, entry["part_id"], used_names)
@@ -269,9 +401,8 @@ def _build_parts(
                     part_id=entry["part_id"],
                 )
             )
-        if index < len(PART_SLOTS):
-            x_mm, y_mm = PART_SLOTS[index]
-        else:
+        slot = _shield_slot(kind, placed_boxes)
+        if slot is None:
             if not overflow_warned:
                 warnings.append(
                     _warning(
@@ -282,7 +413,12 @@ def _build_parts(
                     )
                 )
                 overflow_warned = True
-            x_mm, y_mm = PART_SLOTS[index % len(PART_SLOTS)]
+            slot = PART_SLOTS[index % len(PART_SLOTS)]
+        x_mm, y_mm = slot
+        half_x, half_y = PART_COURTYARD_MM[kind]
+        placed_boxes.append(
+            (x_mm - half_x, y_mm - half_y, x_mm + half_x, y_mm + half_y)
+        )
         value, color = _format_part_value(kind, entry)
         pins: dict[str, str] = {}
         pin_anchors: dict[str, str] = {}
@@ -290,25 +426,34 @@ def _build_parts(
             anchor = str(entry["pins"][pin_name])
             pin_anchors[pin_name] = anchor
             pins[pin_name] = net_of.get(anchor, "")
-        footprint = PART_FOOTPRINTS[kind]
-        parts.append(
-            {
-                "id": entry["part_id"],
-                "ref": ref,
-                "name": name,
-                "kind": kind,
-                "value": value,
-                "color": color,
-                "pins": pins,
-                "pin_anchors": pin_anchors,
-                "pcb_pins": dict(PART_PCB_PINS[kind]),
-                "footprint": footprint["footprint"],
-                "height_mm": footprint["height_mm"],
-                "x_mm": x_mm,
-                "y_mm": y_mm,
-                "rotation_deg": 0,
+        footprint = _part_footprint(kind, entry)
+        part_entry: dict[str, Any] = {
+            "id": entry["part_id"],
+            "ref": ref,
+            "name": name,
+            "kind": kind,
+            "value": value,
+            "color": color,
+            **_extra_part_fields(kind, entry),
+            "pins": pins,
+            "pin_anchors": pin_anchors,
+            "pcb_pins": dict(PART_PCB_PINS[kind]),
+            "footprint": footprint["footprint"],
+            "height_mm": footprint["height_mm"],
+            "x_mm": x_mm,
+            "y_mm": y_mm,
+            "rotation_deg": 0,
+        }
+        if kind in _NEW_PART_KINDS:
+            offsets = _part_pad_offsets(kind, entry)
+            part_entry["pads"] = {
+                pin_name: {
+                    "x_mm": round_mm(x_mm + offsets[pin_name][0]),
+                    "y_mm": round_mm(y_mm + offsets[pin_name][1]),
+                }
+                for pin_name in PART_PIN_NAMES[kind]
             }
-        )
+        parts.append(part_entry)
     return parts
 
 
@@ -371,11 +516,9 @@ def _build_uno_board_spec(project: dict[str, Any]) -> dict[str, Any]:
         net_of,
         board_map,
         board_order,
-        resistors,
-        leds,
-        buttons,
+        parsed,
         _build_warnings,
-    ) = build_nets(project)
+    ) = build_nets_full(project)
 
     warnings.extend(
         dict(warning)
@@ -408,7 +551,6 @@ def _build_uno_board_spec(project: dict[str, Any]) -> dict[str, Any]:
         )
 
     headers = _build_headers(board_id)
-    parsed = {"resistor": resistors, "led": leds, "button": buttons}
     parts = _build_parts(project, parsed, net_of, warnings)
 
     board_pin_lookup: dict[str, dict[str, Any]] = {}
@@ -679,7 +821,7 @@ def _build_carrier_parts(
         pins: dict[str, str] = {}
         pin_anchors: dict[str, str] = {}
         pads: dict[str, dict[str, float]] = {}
-        offsets = PART_PAD_OFFSETS_MM[kind]
+        offsets = _part_pad_offsets(kind, entry)
         for pin_name in PART_PIN_NAMES[kind]:
             anchor = str(entry["pins"][pin_name])
             pin_anchors[pin_name] = anchor
@@ -690,7 +832,7 @@ def _build_carrier_parts(
                 "x_mm": round_mm(x_mm + rotated_x),
                 "y_mm": round_mm(y_mm + rotated_y),
             }
-        footprint = PART_FOOTPRINTS[kind]
+        footprint = _part_footprint(kind, entry)
         parts.append(
             {
                 "id": entry["part_id"],
@@ -699,6 +841,7 @@ def _build_carrier_parts(
                 "kind": kind,
                 "value": value,
                 "color": color,
+                **_extra_part_fields(kind, entry),
                 "pins": pins,
                 "pin_anchors": pin_anchors,
                 "pcb_pins": dict(PART_PCB_PINS[kind]),
@@ -725,11 +868,9 @@ def build_carrier_spec(
         net_of,
         board_map,
         board_order,
-        resistors,
-        leds,
-        buttons,
+        parsed,
         _build_warnings,
-    ) = build_nets(project)
+    ) = build_nets_full(project)
     warnings.extend(
         dict(warning)
         for warning in analysis.get("warnings", [])
@@ -739,7 +880,6 @@ def build_carrier_spec(
     project_name = (
         project.get("name") if isinstance(project.get("name"), str) else None
     )
-    parsed = {"resistor": resistors, "led": leds, "button": buttons}
     ordered = _ordered_parsed_parts(parsed, project)
     parts_meta = [
         {"id": str(entry["part_id"]), "kind": kind} for kind, entry in ordered

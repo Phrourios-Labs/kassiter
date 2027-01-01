@@ -19,6 +19,10 @@ PART_COURTYARD_MM: dict[str, tuple[float, float]] = {
     "resistor": (3.6, 1.4),
     "led": (2.6, 2.6),
     "button": (3.3, 3.3),
+    "capacitor": (3.2, 1.7),
+    "electrolytic": (3.3, 3.3),
+    "diode": (6.0, 1.6),
+    "buzzer": (6.2, 6.2),
 }
 
 BBox = tuple[float, float, float, float]

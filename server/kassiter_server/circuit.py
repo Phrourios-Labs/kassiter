@@ -18,6 +18,14 @@ LED_VF: dict[str, float] = {
 }
 
 LED_SERIES_OHMS = 2.0
+DIODE_VF = 0.7
+DIODE_SERIES_OHMS = 0.5
+DIODE_MODELS: dict[str, dict[str, float]] = {
+    "1N4148": {"vf": DIODE_VF, "max_forward_a": 0.2},
+    "1N4007": {"vf": DIODE_VF, "max_forward_a": 1.0},
+}
+BUZZER_OHMS = 150.0
+BUZZER_SOUND_RATIO = 0.6
 OFF_LED_OHMS = 1e9
 BUTTON_CLOSED_OHMS = 1e-4
 GMIN = 1e-12
@@ -26,6 +34,20 @@ OVERVOLTAGE_MARGIN_V = 0.3
 LED_OVERCURRENT_A = 0.030
 LED_DIM_A = 0.001
 SUPPLY_OVERCURRENT_A = 0.5
+ELECTROLYTIC_REVERSE_MARGIN_V = 0.3
+ELECTROLYTIC_OVERVOLTAGE_MARGIN_V = 0.01
+BUZZER_REVERSE_MARGIN_V = 0.3
+BUZZER_OVERVOLTAGE_MARGIN_V = 0.25
+
+PART_KINDS: tuple[str, ...] = (
+    "resistor",
+    "led",
+    "button",
+    "capacitor",
+    "electrolytic",
+    "diode",
+    "buzzer",
+)
 
 _HOLE_RE = re.compile(r"^([a-j])([1-9]|[1-5][0-9]|60)$")
 _RAIL_RE = re.compile(r"^(TR|TB|BR|BN)([1-9]|[1-4][0-9]|50)$")
@@ -35,6 +57,10 @@ _REQUIRED_PINS = {
     "resistor": ("a", "b"),
     "led": ("anode", "cathode"),
     "button": ("a", "b"),
+    "capacitor": ("a", "b"),
+    "electrolytic": ("plus", "minus"),
+    "diode": ("anode", "cathode"),
+    "buzzer": ("plus", "minus"),
 }
 
 _WARNING_TITLES: dict[str, str] = {
@@ -54,6 +80,11 @@ _WARNING_TITLES: dict[str, str] = {
     "led_reversed": "LED reversed",
     "led_no_resistor": "LED without resistor",
     "supply_overcurrent": "Supply overcurrent",
+    "electrolytic_reversed": "Electrolytic capacitor reversed",
+    "electrolytic_overvoltage": "Electrolytic capacitor over voltage",
+    "diode_overcurrent": "Diode overcurrent",
+    "buzzer_reversed": "Buzzer reversed",
+    "buzzer_overvoltage": "Buzzer over voltage",
     "floating_pin": "Floating pin",
     "orphan_wire": "Orphan wire",
     "open_circuit": "Open circuit",
@@ -62,7 +93,7 @@ _WARNING_TITLES: dict[str, str] = {
 
 _WARNING_SUGGESTIONS: dict[str, str] = {
     "unknown_anchor": "Use a board pin or breadboard hole that exists, then draw the wire again.",
-    "unknown_part": "Use a resistor, LED or pushbutton.",
+    "unknown_part": "Use resistors, capacitors, electrolytic capacitors, diodes, buzzers, LEDs or pushbuttons.",
     "invalid_part": "Check the part id, pins and value, then place it again.",
     "short_5v_gnd": "Remove the connection between 5V and ground.",
     "short_3v3_gnd": "Remove the connection between 3V3 and ground.",
@@ -75,6 +106,11 @@ _WARNING_SUGGESTIONS: dict[str, str] = {
     "led_reversed": "Swap the LED pins or wire its anode toward the driver and cathode toward ground.",
     "led_no_resistor": "Add a series resistor, for example 150 to 330 ohms on 5V.",
     "supply_overcurrent": "Check for a short or too many loads on the supply.",
+    "electrolytic_reversed": "Swap the plus and minus pins, or turn the capacitor around on the breadboard.",
+    "electrolytic_overvoltage": "Use a capacitor with a higher voltage rating or lower the supply voltage.",
+    "diode_overcurrent": "Add or increase the series resistor to limit the diode current.",
+    "buzzer_reversed": "Swap the plus and minus pins, or turn the buzzer around on the breadboard.",
+    "buzzer_overvoltage": "Use a buzzer with a higher voltage rating or lower the supply voltage.",
     "floating_pin": "Wire the pin to a board pin or another part, or remove the part.",
     "orphan_wire": "Connect the wire to a part or board pin, or delete it.",
     "open_circuit": "Connect the open pin or part to complete the current path.",
@@ -90,6 +126,56 @@ def _ma(amps: float) -> float:
 def _volts(value: float) -> float:
     rounded = round(value, 6)
     return 0.0 if abs(rounded) < 1e-9 else rounded
+
+
+def _plain_number(value: float) -> int | float:
+    return int(value) if float(value).is_integer() else float(value)
+
+
+def _trim_number(value: float) -> str:
+    text = f"{float(value):.6f}".rstrip("0").rstrip(".")
+    return "0" if text in ("", "-0") else text
+
+
+def _format_sig(value: float, digits: int = 3) -> str:
+    if value == 0:
+        return "0"
+    exponent = math.floor(math.log10(abs(value)))
+    decimals = max(0, digits - 1 - exponent)
+    text = f"{value:.{decimals}f}"
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text
+
+
+def _is_finite_number(value: Any) -> bool:
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, (int, float))
+        and math.isfinite(float(value))
+    )
+
+
+def format_capacitance_nf(capacitance_nf: float) -> str:
+    value = float(capacitance_nf)
+    if value < 1000:
+        return f"{_trim_number(value)} nF"
+    return f"{_format_sig(value / 1000.0)} µF"
+
+
+def format_capacitance_uf(capacitance_uf: float) -> str:
+    return f"{_trim_number(capacitance_uf)} µF"
+
+
+def format_electrolytic_value(capacitance_uf: float, voltage: float) -> str:
+    return (
+        f"{format_capacitance_uf(capacitance_uf)} "
+        f"{_trim_number(voltage)} V"
+    )
+
+
+def format_buzzer_voltage(rated_v: float) -> str:
+    return f"{_trim_number(rated_v)} V"
 
 
 def _warning(
@@ -186,7 +272,15 @@ def _network_solve(
     sources: list[dict[str, Any]],
     ground_net: str | None,
     led_states: list[bool],
+    diodes: list[dict[str, Any]] | None = None,
+    diode_states: list[bool] | None = None,
+    buzzers: list[dict[str, Any]] | None = None,
+    open_pairs: list[tuple[str, str]] | None = None,
 ) -> dict[str, float]:
+    diodes = diodes or []
+    diode_states = diode_states or [False] * len(diodes)
+    buzzers = buzzers or []
+    open_pairs = open_pairs or []
     nodes: set[str] = set()
     if ground_net is not None:
         nodes.add(ground_net)
@@ -196,6 +290,15 @@ def _network_solve(
     for led in leds:
         nodes.add(led["anode"])
         nodes.add(led["cathode"])
+    for diode in diodes:
+        nodes.add(diode["anode"])
+        nodes.add(diode["cathode"])
+    for buzzer in buzzers:
+        nodes.add(buzzer["plus"])
+        nodes.add(buzzer["minus"])
+    for node_a, node_b in open_pairs:
+        nodes.add(node_a)
+        nodes.add(node_b)
     for button in buttons:
         if button["pressed"]:
             nodes.add(button["a"])
@@ -238,6 +341,21 @@ def _network_solve(
                 rhs[ic] -= offset
         else:
             add_conductance(led["anode"], led["cathode"], 1.0 / OFF_LED_OHMS)
+    for diode, is_on in zip(diodes, diode_states):
+        if is_on:
+            conductance = 1.0 / diode["series_ohms"]
+            add_conductance(diode["anode"], diode["cathode"], conductance)
+            ia = index.get(diode["anode"])
+            ic = index.get(diode["cathode"])
+            offset = conductance * diode["vf"]
+            if ia is not None:
+                rhs[ia] += offset
+            if ic is not None:
+                rhs[ic] -= offset
+        else:
+            add_conductance(diode["anode"], diode["cathode"], 1.0 / OFF_LED_OHMS)
+    for buzzer in buzzers:
+        add_conductance(buzzer["plus"], buzzer["minus"], 1.0 / BUZZER_OHMS)
     for button in buttons:
         if button["pressed"]:
             add_conductance(button["a"], button["b"], 1.0 / BUTTON_CLOSED_OHMS)
@@ -263,9 +381,25 @@ def _solve_electrical(
     buttons: list[dict[str, Any]],
     sources: list[dict[str, Any]],
     ground_net: str | None,
-) -> tuple[dict[str, float], list[bool]]:
+    diodes: list[dict[str, Any]] | None = None,
+    buzzers: list[dict[str, Any]] | None = None,
+    open_pairs: list[tuple[str, str]] | None = None,
+) -> tuple[dict[str, float], list[bool], list[bool]]:
+    diodes = diodes or []
     states = [False] * len(leds)
-    voltages = _network_solve(resistors, leds, buttons, sources, ground_net, states)
+    diode_states = [False] * len(diodes)
+    voltages = _network_solve(
+        resistors,
+        leds,
+        buttons,
+        sources,
+        ground_net,
+        states,
+        diodes,
+        diode_states,
+        buzzers,
+        open_pairs,
+    )
     for _ in range(80):
         new_states: list[bool] = []
         for led, is_on in zip(leds, states):
@@ -275,26 +409,44 @@ def _solve_electrical(
                 new_states.append(current > 1e-9)
             else:
                 new_states.append(vdiff > led["vf"] + 1e-9)
-        if new_states == states:
+        new_diode_states: list[bool] = []
+        for diode, is_on in zip(diodes, diode_states):
+            vdiff = voltages[diode["anode"]] - voltages[diode["cathode"]]
+            if is_on:
+                current = (vdiff - diode["vf"]) / diode["series_ohms"]
+                new_diode_states.append(current > 1e-9)
+            else:
+                new_diode_states.append(vdiff > diode["vf"] + 1e-9)
+        if new_states == states and new_diode_states == diode_states:
             break
         states = new_states
-        voltages = _network_solve(resistors, leds, buttons, sources, ground_net, states)
-    return voltages, states
+        diode_states = new_diode_states
+        voltages = _network_solve(
+            resistors,
+            leds,
+            buttons,
+            sources,
+            ground_net,
+            states,
+            diodes,
+            diode_states,
+            buzzers,
+            open_pairs,
+        )
+    return voltages, states, diode_states
 
 
-def build_nets(
+def build_nets_full(
     project: dict[str, Any],
 ) -> tuple[
     list[dict[str, Any]],
     dict[str, str],
     dict[str, BoardTemplate],
     list[str],
-    list[dict[str, Any]],
-    list[dict[str, Any]],
-    list[dict[str, Any]],
+    dict[str, list[dict[str, Any]]],
     list[dict[str, Any]],
 ]:
-    """Build nets and parsed parts. Returns warnings alongside nets and parts."""
+    """Build nets and every parsed part kind. Returns warnings alongside them."""
     warnings: list[dict[str, Any]] = []
 
     board_map: dict[str, BoardTemplate] = {}
@@ -364,11 +516,7 @@ def build_nets(
             anchors.add(end)
             wire_pairs.append((start, end))
 
-    parsed: dict[str, list[dict[str, Any]]] = {
-        "resistor": [],
-        "led": [],
-        "button": [],
-    }
+    parsed: dict[str, list[dict[str, Any]]] = {kind: [] for kind in PART_KINDS}
     seen_ids: set[str] = set()
     raw_parts = project.get("parts")
     if isinstance(raw_parts, list):
@@ -429,32 +577,64 @@ def build_nets(
                 continue
 
             invalid_reason = None
-            value: float | None = None
-            color: str | None = None
-            pressed = False
+            fields: dict[str, Any] = {}
             if kind == "resistor":
                 raw_value = part.get("value")
-                if (
-                    isinstance(raw_value, bool)
-                    or not isinstance(raw_value, (int, float))
-                    or not math.isfinite(float(raw_value))
-                    or not (1 <= raw_value <= 10_000_000)
+                if not _is_finite_number(raw_value) or not (
+                    1 <= float(raw_value) <= 10_000_000
                 ):
                     invalid_reason = "resistor value must be 1 to 10000000 ohms"
                 else:
-                    value = float(raw_value)
+                    fields["value"] = float(raw_value)
             elif kind == "led":
                 raw_color = part.get("color")
                 if raw_color not in LED_VF:
                     invalid_reason = "LED color is invalid"
                 else:
-                    color = raw_color
-            else:
+                    fields["color"] = raw_color
+            elif kind == "button":
                 raw_pressed = part.get("pressed", False)
                 if not isinstance(raw_pressed, bool):
                     invalid_reason = "button pressed must be a boolean"
                 else:
-                    pressed = raw_pressed
+                    fields["pressed"] = raw_pressed
+            elif kind == "capacitor":
+                raw_cap = part.get("capacitance_nf")
+                if not _is_finite_number(raw_cap) or not (
+                    0.1 <= float(raw_cap) <= 10_000_000
+                ):
+                    invalid_reason = "capacitor capacitance_nf must be 0.1 to 10000000"
+                else:
+                    fields["capacitance_nf"] = float(raw_cap)
+            elif kind == "electrolytic":
+                raw_cap = part.get("capacitance_uf")
+                raw_voltage = part.get("voltage")
+                if not _is_finite_number(raw_cap) or not (
+                    0.1 <= float(raw_cap) <= 100_000
+                ):
+                    invalid_reason = "electrolytic capacitance_uf must be 0.1 to 100000"
+                elif not _is_finite_number(raw_voltage) or not (
+                    1 <= float(raw_voltage) <= 100
+                ):
+                    invalid_reason = "electrolytic voltage must be 1 to 100"
+                else:
+                    fields["capacitance_uf"] = float(raw_cap)
+                    fields["voltage"] = float(raw_voltage)
+            elif kind == "diode":
+                raw_model = part.get("model")
+                if not isinstance(raw_model, str) or raw_model not in DIODE_MODELS:
+                    invalid_reason = "diode model must be 1N4148 or 1N4007"
+                else:
+                    fields["model"] = raw_model
+            else:
+                raw_rated = part.get("rated_v")
+                if (
+                    not _is_finite_number(raw_rated)
+                    or float(raw_rated) not in (3.3, 5.0, 12.0)
+                ):
+                    invalid_reason = "buzzer rated_v must be 3.3, 5 or 12"
+                else:
+                    fields["rated_v"] = float(raw_rated)
 
             if invalid_reason is not None:
                 warnings.append(
@@ -493,12 +673,7 @@ def build_nets(
                 "name": name,
                 "pins": {pin_name: pins[pin_name] for pin_name in required},
             }
-            if kind == "resistor":
-                entry["value"] = value
-            elif kind == "led":
-                entry["color"] = color
-            else:
-                entry["pressed"] = pressed
+            entry.update(fields)
             parsed[kind].append(entry)
 
     for anchor in anchors:
@@ -535,6 +710,37 @@ def build_nets(
         net_of,
         board_map,
         board_order,
+        parsed,
+        warnings,
+    )
+
+
+def build_nets(
+    project: dict[str, Any],
+) -> tuple[
+    list[dict[str, Any]],
+    dict[str, str],
+    dict[str, BoardTemplate],
+    list[str],
+    list[dict[str, Any]],
+    list[dict[str, Any]],
+    list[dict[str, Any]],
+    list[dict[str, Any]],
+]:
+    """Build nets and the classic three parsed part kinds."""
+    (
+        nets,
+        net_of,
+        board_map,
+        board_order,
+        parsed,
+        warnings,
+    ) = build_nets_full(project)
+    return (
+        nets,
+        net_of,
+        board_map,
+        board_order,
         parsed["resistor"],
         parsed["led"],
         parsed["button"],
@@ -558,17 +764,11 @@ def _board_pin_info(
 
 
 def _part_entries(
-    resistors: list[dict[str, Any]],
-    leds: list[dict[str, Any]],
-    buttons: list[dict[str, Any]],
+    parsed: dict[str, list[dict[str, Any]]],
 ) -> list[dict[str, Any]]:
     entries: list[dict[str, Any]] = []
-    for kind, parts in (
-        ("resistor", resistors),
-        ("led", leds),
-        ("button", buttons),
-    ):
-        for part in parts:
+    for kind in PART_KINDS:
+        for part in parsed.get(kind, []):
             for pin_name, anchor in part["pins"].items():
                 entries.append(
                     {
@@ -750,11 +950,16 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
         net_of,
         board_map,
         board_order,
-        resistors_in,
-        leds_in,
-        buttons_in,
+        parsed,
         warnings,
-    ) = build_nets(project)
+    ) = build_nets_full(project)
+    resistors_in = parsed["resistor"]
+    leds_in = parsed["led"]
+    buttons_in = parsed["button"]
+    capacitors_in = parsed["capacitor"]
+    electrolytics_in = parsed["electrolytic"]
+    diodes_in = parsed["diode"]
+    buzzers_in = parsed["buzzer"]
 
     bench = project.get("bench")
     if not isinstance(bench, dict):
@@ -768,7 +973,7 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
     main_template = board_map[main_board_id] if main_board_id is not None else None
 
     board_pin_info = _board_pin_info(board_map, board_order)
-    part_entries = _part_entries(resistors_in, leds_in, buttons_in)
+    part_entries = _part_entries(parsed)
     part_pin_lookup: dict[str, list[dict[str, Any]]] = {}
     for entry in part_entries:
         part_pin_lookup.setdefault(entry["anchor"], []).append(entry)
@@ -868,6 +1073,53 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                 "b": net_of[part["pins"]["b"]],
             }
         )
+    capacitors: list[dict[str, Any]] = []
+    for part in capacitors_in:
+        capacitors.append(
+            {
+                **part,
+                "positive": net_of[part["pins"]["a"]],
+                "negative": net_of[part["pins"]["b"]],
+            }
+        )
+    electrolytics: list[dict[str, Any]] = []
+    for part in electrolytics_in:
+        electrolytics.append(
+            {
+                **part,
+                "positive": net_of[part["pins"]["plus"]],
+                "negative": net_of[part["pins"]["minus"]],
+            }
+        )
+    diodes: list[dict[str, Any]] = []
+    for part in diodes_in:
+        model = part["model"]
+        diodes.append(
+            {
+                **part,
+                "anode": net_of[part["pins"]["anode"]],
+                "cathode": net_of[part["pins"]["cathode"]],
+                "vf": DIODE_MODELS[model]["vf"],
+                "series_ohms": DIODE_SERIES_OHMS,
+                "max_forward_a": DIODE_MODELS[model]["max_forward_a"],
+            }
+        )
+    buzzers: list[dict[str, Any]] = []
+    for part in buzzers_in:
+        buzzers.append(
+            {
+                **part,
+                "plus": net_of[part["pins"]["plus"]],
+                "minus": net_of[part["pins"]["minus"]],
+            }
+        )
+    open_pairs = [
+        (capacitor["positive"], capacitor["negative"])
+        for capacitor in capacitors
+    ] + [
+        (electrolytic["positive"], electrolytic["negative"])
+        for electrolytic in electrolytics
+    ]
 
     short = False
     emitted_short: set[tuple[str, str]] = set()
@@ -1071,12 +1323,8 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
         )
 
     part_records: list[tuple[str, dict[str, Any]]] = []
-    for kind, parts in (
-        ("resistor", resistors_in),
-        ("led", leds_in),
-        ("button", buttons_in),
-    ):
-        for part in parts:
+    for kind in PART_KINDS:
+        for part in parsed[kind]:
             part_records.append((kind, part))
     part_name_by_id = {part["part_id"]: part["name"] for _, part in part_records}
 
@@ -1176,6 +1424,24 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
         _edge_add(adjacency_series, button["a"], button["b"], button["part_id"])
     for led in leds:
         _edge_add(adjacency_parts, led["anode"], led["cathode"], led["part_id"])
+    for diode in diodes:
+        _edge_add(adjacency_parts, diode["anode"], diode["cathode"], diode["part_id"])
+    for capacitor in capacitors:
+        _edge_add(
+            adjacency_parts,
+            capacitor["positive"],
+            capacitor["negative"],
+            capacitor["part_id"],
+        )
+    for electrolytic in electrolytics:
+        _edge_add(
+            adjacency_parts,
+            electrolytic["positive"],
+            electrolytic["negative"],
+            electrolytic["part_id"],
+        )
+    for buzzer in buzzers:
+        _edge_add(adjacency_parts, buzzer["plus"], buzzer["minus"], buzzer["part_id"])
 
     part_net_ids = sorted({net_of[entry["anchor"]] for entry in part_entries})
     visited_nets: set[str] = set()
@@ -1396,9 +1662,17 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
 
     voltages: dict[str, float] = {}
     led_states: list[bool] = [False] * len(leds)
+    diode_states: list[bool] = [False] * len(diodes)
     if powered and sources:
-        voltages, led_states = _solve_electrical(
-            resistors, leds, buttons, sources, main_gnd_net
+        voltages, led_states, diode_states = _solve_electrical(
+            resistors,
+            leds,
+            buttons,
+            sources,
+            main_gnd_net,
+            diodes,
+            buzzers,
+            open_pairs,
         )
 
     solved = powered and bool(sources)
@@ -1469,6 +1743,183 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
                         anchors=anchors,
                     )
                 )
+
+    raw_parts = project.get("parts")
+    part_order: dict[str, int] = {}
+    if isinstance(raw_parts, list):
+        for index, part in enumerate(raw_parts):
+            if isinstance(part, dict) and isinstance(part.get("id"), str):
+                part_order.setdefault(part["id"], index)
+    capacitor_entries: list[tuple[str, dict[str, Any]]] = [
+        ("capacitor", part) for part in capacitors
+    ] + [("electrolytic", part) for part in electrolytics]
+    capacitor_entries.sort(
+        key=lambda item: part_order.get(item[1]["part_id"], len(part_order))
+    )
+
+    capacitor_results: list[dict[str, Any]] = []
+    for kind, part in capacitor_entries:
+        vplus = voltages.get(part["positive"], 0.0) if solved else 0.0
+        vminus = voltages.get(part["negative"], 0.0) if solved else 0.0
+        vdiff = vplus - vminus
+        if kind == "capacitor":
+            capacitor_results.append(
+                {
+                    "part_id": part["part_id"],
+                    "name": part["name"],
+                    "kind": "capacitor",
+                    "capacitance_nf": _plain_number(part["capacitance_nf"]),
+                    "voltage_drop_v": _volts(vdiff) if solved else 0.0,
+                }
+            )
+            continue
+        rated = float(part["voltage"])
+        reverse = bool(
+            solved and (vminus - vplus) > ELECTROLYTIC_REVERSE_MARGIN_V
+        )
+        overvoltage = bool(
+            solved
+            and (vplus - vminus)
+            > rated + ELECTROLYTIC_OVERVOLTAGE_MARGIN_V
+        )
+        capacitor_results.append(
+            {
+                "part_id": part["part_id"],
+                "name": part["name"],
+                "kind": "electrolytic",
+                "voltage_drop_v": _volts(vdiff) if solved else 0.0,
+                "reverse": reverse,
+                "overvoltage": overvoltage,
+            }
+        )
+        anchors = [part["pins"]["plus"], part["pins"]["minus"]]
+        wire_ids = wires_for_nets(part["positive"], part["negative"])
+        if reverse:
+            warnings.append(
+                _warning(
+                    "electrolytic_reversed",
+                    "error",
+                    f"Electrolytic capacitor {part['name']} is reversed: its minus pin is "
+                    f"{_volts(vminus - vplus):g} V above its plus pin.",
+                    part["part_id"],
+                    title="Electrolytic capacitor reversed",
+                    suggestion="Swap the plus and minus pins, or turn the capacitor around on the breadboard.",
+                    wire_ids=wire_ids,
+                    net_id=part["positive"],
+                    anchors=anchors,
+                )
+            )
+        if overvoltage:
+            warnings.append(
+                _warning(
+                    "electrolytic_overvoltage",
+                    "error",
+                    f"Electrolytic capacitor {part['name']} has {_volts(vplus - vminus):g} V "
+                    f"across it (rating {_trim_number(rated)} V).",
+                    part["part_id"],
+                    title="Electrolytic capacitor over voltage",
+                    suggestion="Use a capacitor with a higher voltage rating or lower the supply voltage.",
+                    wire_ids=wire_ids,
+                    net_id=part["positive"],
+                    anchors=anchors,
+                )
+            )
+
+    diode_results: list[dict[str, Any]] = []
+    for diode, is_on in zip(diodes, diode_states):
+        current = 0.0
+        forward = False
+        vanode = voltages.get(diode["anode"], 0.0) if solved else 0.0
+        vcathode = voltages.get(diode["cathode"], 0.0) if solved else 0.0
+        vdiff = vanode - vcathode
+        if is_on:
+            raw_current = (vdiff - diode["vf"]) / diode["series_ohms"]
+            if raw_current > 0.0:
+                current = raw_current
+                forward = True
+        diode_results.append(
+            {
+                "part_id": diode["part_id"],
+                "name": diode["name"],
+                "model": diode["model"],
+                "forward": forward,
+                "current_ma": _ma(current),
+                "voltage_drop_v": _volts(vdiff) if solved else 0.0,
+            }
+        )
+        if forward and powered and current > diode["max_forward_a"]:
+            anchors = [diode["pins"]["anode"], diode["pins"]["cathode"]]
+            wire_ids = wires_for_nets(diode["anode"], diode["cathode"])
+            limit_ma = _ma(diode["max_forward_a"])
+            warnings.append(
+                _warning(
+                    "diode_overcurrent",
+                    "error",
+                    f"Diode {diode['name']} ({diode['model']}) draws {_ma(current)} mA "
+                    f"(limit {limit_ma:g} mA).",
+                    diode["part_id"],
+                    title="Diode overcurrent",
+                    suggestion="Add or increase the series resistor to limit the diode current.",
+                    wire_ids=wire_ids,
+                    net_id=diode["anode"],
+                    anchors=anchors,
+                )
+            )
+
+    buzzer_results: list[dict[str, Any]] = []
+    for buzzer in buzzers:
+        vplus = voltages.get(buzzer["plus"], 0.0) if solved else 0.0
+        vminus = voltages.get(buzzer["minus"], 0.0) if solved else 0.0
+        voltage_v = vplus - vminus
+        current = abs(voltage_v) / BUZZER_OHMS if solved else 0.0
+        rated = float(buzzer["rated_v"])
+        sounding = bool(
+            solved and voltage_v >= BUZZER_SOUND_RATIO * rated
+        )
+        buzzer_results.append(
+            {
+                "part_id": buzzer["part_id"],
+                "name": buzzer["name"],
+                "rated_v": _plain_number(rated),
+                "sounding": sounding,
+                "voltage_v": _volts(voltage_v) if solved else 0.0,
+                "current_ma": _ma(current),
+            }
+        )
+        if not solved:
+            continue
+        anchors = [buzzer["pins"]["plus"], buzzer["pins"]["minus"]]
+        wire_ids = wires_for_nets(buzzer["plus"], buzzer["minus"])
+        if vminus - vplus > BUZZER_REVERSE_MARGIN_V:
+            warnings.append(
+                _warning(
+                    "buzzer_reversed",
+                    "error",
+                    f"Buzzer {buzzer['name']} is reversed: its minus pin is "
+                    f"{_volts(vminus - vplus):g} V above its plus pin.",
+                    buzzer["part_id"],
+                    title="Buzzer reversed",
+                    suggestion="Swap the plus and minus pins, or turn the buzzer around on the breadboard.",
+                    wire_ids=wire_ids,
+                    net_id=buzzer["plus"],
+                    anchors=anchors,
+                )
+            )
+        if vplus - vminus > rated + BUZZER_OVERVOLTAGE_MARGIN_V:
+            warnings.append(
+                _warning(
+                    "buzzer_overvoltage",
+                    "error",
+                    f"Buzzer {buzzer['name']} has {_volts(vplus - vminus):g} V "
+                    f"across it (rating {_trim_number(rated)} V).",
+                    buzzer["part_id"],
+                    title="Buzzer over voltage",
+                    suggestion="Use a buzzer with a higher voltage rating or lower the supply voltage.",
+                    wire_ids=wire_ids,
+                    net_id=buzzer["plus"],
+                    anchors=anchors,
+                )
+            )
 
     resistor_results: list[dict[str, Any]] = []
     for resistor in resistors:
@@ -1646,6 +2097,9 @@ def analyze_project(project: dict[str, Any]) -> dict[str, Any]:
         "leds": led_results,
         "resistors": resistor_results,
         "buttons": button_results,
+        "capacitors": capacitor_results,
+        "diodes": diode_results,
+        "buzzers": buzzer_results,
         "supply": {
             "current_ma": _ma(supply_current),
             "d13_current_ma": output_currents_ma.get("D13", 0.0),

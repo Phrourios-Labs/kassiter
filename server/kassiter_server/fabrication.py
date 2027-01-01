@@ -12,7 +12,14 @@ import re
 from typing import Any
 
 from .boards import BoardTemplate, pin_anchor
-from .circuit import analyze_project, build_nets
+from .circuit import (
+    PART_KINDS,
+    analyze_project,
+    build_nets_full,
+    format_buzzer_voltage,
+    format_capacitance_nf,
+    format_electrolytic_value,
+)
 
 NETLIST_VERSION = 1
 
@@ -39,7 +46,7 @@ def _ordered_parsed_parts(
     project: dict[str, Any], parsed: dict[str, list[dict[str, Any]]]
 ) -> list[tuple[str, dict[str, Any]]]:
     by_id: dict[str, tuple[str, dict[str, Any]]] = {}
-    for kind in ("resistor", "led", "button"):
+    for kind in PART_KINDS:
         for entry in parsed[kind]:
             by_id[entry["part_id"]] = (kind, entry)
     ordered: list[tuple[str, dict[str, Any]]] = []
@@ -53,7 +60,7 @@ def _ordered_parsed_parts(
             if isinstance(part_id, str) and part_id in by_id and part_id not in seen:
                 seen.add(part_id)
                 ordered.append(by_id[part_id])
-    for kind in ("resistor", "led", "button"):
+    for kind in PART_KINDS:
         for entry in parsed[kind]:
             if entry["part_id"] not in seen:
                 seen.add(entry["part_id"])
@@ -118,8 +125,21 @@ def _components(
             component["value"] = _plain_value(float(entry["value"]))
         elif kind == "led":
             component["color"] = entry["color"]
-        else:
+        elif kind == "button":
             component["pressed"] = bool(entry["pressed"])
+        elif kind == "capacitor":
+            component["capacitance_nf"] = _plain_value(
+                float(entry["capacitance_nf"])
+            )
+        elif kind == "electrolytic":
+            component["capacitance_uf"] = _plain_value(
+                float(entry["capacitance_uf"])
+            )
+            component["voltage"] = _plain_value(float(entry["voltage"]))
+        elif kind == "diode":
+            component["model"] = entry["model"]
+        else:
+            component["rated_v"] = _plain_value(float(entry["rated_v"]))
         component["pins"] = {
             pin_name: net_of[anchor]
             for pin_name, anchor in entry["pins"].items()
@@ -135,13 +155,10 @@ def build_netlist(project: dict[str, Any]) -> dict[str, Any]:
         net_of,
         board_map,
         board_order,
-        resistors,
-        leds,
-        buttons,
+        parsed,
         _build_warnings,
-    ) = build_nets(project)
+    ) = build_nets_full(project)
     analysis = analyze_project(project)
-    parsed = {"resistor": resistors, "led": leds, "button": buttons}
 
     boards = [
         {
@@ -193,12 +210,9 @@ def build_bom_rows(project: dict[str, Any]) -> list[dict[str, str]]:
         _net_of,
         board_map,
         board_order,
-        resistors,
-        leds,
-        buttons,
+        parsed,
         _warnings,
-    ) = build_nets(project)
-    parsed = {"resistor": resistors, "led": leds, "button": buttons}
+    ) = build_nets_full(project)
     rows: list[dict[str, str]] = []
     for board_id in board_order:
         template = board_map[board_id]
@@ -223,11 +237,38 @@ def build_bom_rows(project: dict[str, Any]) -> list[dict[str, str]]:
                 f"anode {pins['anode']}, cathode {pins['cathode']}"
             )
             row_kind = "LED"
-        else:
+        elif kind == "button":
             value = "Pushbutton"
             state = "pressed" if entry["pressed"] else "released"
             notes = f"part {entry['part_id']}; {state}; {pins['a']} to {pins['b']}"
             row_kind = "Button"
+        elif kind == "capacitor":
+            value = format_capacitance_nf(float(entry["capacitance_nf"]))
+            notes = f"part {entry['part_id']}; {pins['a']} to {pins['b']}"
+            row_kind = "Capacitor"
+        elif kind == "electrolytic":
+            value = format_electrolytic_value(
+                float(entry["capacitance_uf"]), float(entry["voltage"])
+            )
+            notes = (
+                f"part {entry['part_id']}; "
+                f"plus {pins['plus']}, minus {pins['minus']}"
+            )
+            row_kind = "Electrolytic capacitor"
+        elif kind == "diode":
+            value = str(entry["model"])
+            notes = (
+                f"part {entry['part_id']}; "
+                f"anode {pins['anode']}, cathode {pins['cathode']}"
+            )
+            row_kind = "Diode"
+        else:
+            value = format_buzzer_voltage(float(entry["rated_v"]))
+            notes = (
+                f"part {entry['part_id']}; "
+                f"plus {pins['plus']}, minus {pins['minus']}"
+            )
+            row_kind = "Buzzer"
         rows.append(
             {
                 "Reference": str(entry["name"]),
